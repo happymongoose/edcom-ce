@@ -15,6 +15,7 @@ export default class TestButton extends Component {
 
     this.state = {
       showModal: false,
+      subjectVariant: 0,
       to: '',
       route: props.routes && props.routes.length ? props.routes[0].id : null,
       alert: '',
@@ -137,7 +138,7 @@ export default class TestButton extends Component {
     this.setState(p);
 
     if (yes) {
-      this.props.onConfirm(this.state.to || this.emailDefault(), this.state.route, this.state.json, this.state.includeInLog);
+      this.props.onConfirm(this.state.to || this.emailDefault(), this.state.route, this.state.json, this.state.includeInLog, Number(this.state.subjectVariant));
     }
   }
 
@@ -153,6 +154,10 @@ export default class TestButton extends Component {
             <Modal.Title>Send Test Email</Modal.Title>
           </Modal.Header>
           <Modal.Body>
+            {this.props.subjectVariants && <div className="form-group"><label htmlFor="subjectVariant">Preview subject (excluded from experiment results)</label>
+              <select id="subjectVariant" className="form-control" value={this.state.subjectVariant} onChange={this.handleChange}>
+                {this.props.subjectVariants.map((v, i) => <option key={i} value={i}>{v.subject}</option>)}
+              </select></div>}
             {
               this.state.alert &&
               <div className="text-center">

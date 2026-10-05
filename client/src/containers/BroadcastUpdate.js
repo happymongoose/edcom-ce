@@ -125,6 +125,11 @@ class BroadcastUpdate extends Component {
   }
 
   render() {
+    if (this.props.data.sent_at && this.props.data.subject_test && this.props.data.subject_test.enabled) {
+      return <LoaderPanel isLoading={this.props.isLoading}><EDTableSection><h3>Subject test content is frozen</h3>
+        <p>Subjects, body, sender and tracking settings cannot change after this experiment starts. Duplicate the broadcast to edit them.</p>
+        <a href={'/broadcasts/summary?id='+this.props.id}>View subject test results</a></EDTableSection></LoaderPanel>;
+    }
     var finished = this.props.data.finished_at;
 
     var dataName = this.state.dataName;

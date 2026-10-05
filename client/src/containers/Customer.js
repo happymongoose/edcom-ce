@@ -255,7 +255,7 @@ class Customer extends Component {
 
     return (
       <EDFormBox>
-        <h3>Automation Operations</h3>
+        <h3>Automation and Broadcast Operations</h3>
         <CheckboxLabel
           id="automation_processing_enabled"
           label="Enable automation processing for this customer"
@@ -272,6 +272,9 @@ class Customer extends Component {
           help="Admin impersonation can view diagnostics regardless of this setting."
           space
         />
+        <CheckboxLabel id="broadcast_subject_tests_enabled" label="Enable optional broadcast subject A/B testing"
+          obj={this.props.data} onChange={this.handleChange}
+          help="Off by default. Disabling this holds unreleased experiment sends." space />
         {
           operations ?
             <div>
@@ -579,6 +582,7 @@ export default withLoadSave({
     skip_list_validation: true,
     automation_processing_enabled: false,
     automation_diagnostics_visible: false,
+    broadcast_subject_tests_enabled: false,
   },
   get: async ({id}) => (await axios.get('/api/companies/' + id)).data,
   post: ({data}) => axios.post('/api/companies', data),

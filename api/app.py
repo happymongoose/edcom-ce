@@ -22,6 +22,7 @@ import boto3
 from .falcon_swagger_ui import register_swaggerui_app  # type: ignore
 
 from .automation_subject_tests import SubjectTests
+from .broadcast_subject_tests import SubjectTests as BroadcastSubjectTests
 from .shared import config
 
 from .shared.db import open_db, json_obj, DB, JsonObj
@@ -69,6 +70,7 @@ log = get_logger()
 AUTOMATION_COMPANY_SETTING_FIELDS = (
     "automation_processing_enabled",
     "automation_diagnostics_visible",
+    "broadcast_subject_tests_enabled",
 )
 
 
@@ -3167,6 +3169,7 @@ class User(object):
                     r["frontend"] = fe
             r["paid"] = pc.get("paid")
             r["automation_diagnostics_visible"] = pc.get("automation_diagnostics_visible") is True
+            r["broadcast_subject_tests_enabled"] = pc.get("broadcast_subject_tests_enabled") is True
             r["hasmoderation"] = pc.get("moderation") is not None
             r["limit"] = fix_empty_limit(pc.get("daylimit"))
             r["inreview"] = pc.get("inreview")
@@ -4052,6 +4055,7 @@ app.add_route("/api/broadcasts/{id}/clientstats", campaigns.CampaignClientStats(
 app.add_route("/api/broadcasts/{id}/duplicate", campaigns.CampaignDuplicate())
 app.add_route("/api/broadcasts/{id}/start", campaigns.CampaignStart())
 app.add_route("/api/broadcasts/{id}/test", campaigns.CampaignTest())
+app.add_route("/api/broadcasts/{id}/subject-tests", BroadcastSubjectTests())
 app.add_route("/api/broadcasts/{id}/calculate", campaigns.CampaignCalculate())
 app.add_route("/api/broadcasts/{id}/cancel", campaigns.CampaignCancel())
 app.add_route("/api/broadcasts/{id}/domainstats", CampaignDomainStats())

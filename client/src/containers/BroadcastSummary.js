@@ -6,6 +6,7 @@ import LoaderPanel from "../components/LoaderPanel";
 import axios from "axios";
 import SaveNavbar from "../components/SaveNavbar";
 import { EDTabs, EDTableSection } from "../components/EDDOM";
+import BroadcastSubjectReport from "../components/BroadcastSubjectReport";
 import TitlePage from "../components/TitlePage";
 import _ from "underscore";
 import notify from "../utils/notify";
@@ -117,6 +118,7 @@ class BroadcastSummary extends Component {
               <Button bsStyle="primary" onClick={this.exportClicked}>Export Data</Button>
             }/>
             <EDTableSection>
+              {c.subject_test && c.subject_test.enabled && <BroadcastSubjectReport id={this.props.id} available={this.props.user.broadcast_subject_tests_enabled} />}
               <div className="bc-container space50">
                 <div className="bc-box space10">
                   <h4 className="text-center">Delivery</h4>

@@ -95,12 +95,13 @@ class BroadcastTemplate extends Component {
     axios.patch('/api/testemails', emails);
   }
 
-  sendTest = async (to, route) => {
+  sendTest = async (to, route, json, includeInLog, subjectVariant) => {
     await this.save();
 
     await axios.post('/api/broadcasts/' + this.props.id + '/test', {
       to: to,
       route: route,
+      ...(this.props.data.subject_test && this.props.data.subject_test.enabled ? {subject_variant: subjectVariant} : {}),
     });
 
     await this.props.reloadUser();
@@ -184,6 +185,7 @@ class BroadcastTemplate extends Component {
 	  <span style={{display: 'none'}}>
 	    <TestButton
 	      emails={this.props.testemails}
+              subjectVariants={this.props.data.subject_test && this.props.data.subject_test.enabled ? this.props.data.subject_test.variants : undefined}
 	      onConfirm={this.sendTest}
 	      onUpdate={this.updateEmails}
 	      disabled={ro || this.props.isSaving}

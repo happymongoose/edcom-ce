@@ -3,6 +3,7 @@ import BroadcastNavbar from "../components/BroadcastNavbar";
 import axios from "axios";
 import NewTemplate from "../components/NewTemplate";
 import TemplateHeader from "../components/TemplateHeader";
+import BroadcastSubjectSettings from "../components/BroadcastSubjectSettings";
 import { FormControlLabel } from "../components/FormControls";
 import withLoadSave from "../components/LoadSave";
 import LoaderPanel from "../components/LoaderPanel";
@@ -163,6 +164,7 @@ class BroadcastSettings extends Component {
           </EDFormBox>
           <EDFormBox space className="campaign_edit" style={{display:this.state.isSubmitting?'none':undefined}}>
             <TemplateHeader user={this.props.user} data={this.props.data} update={this.props.update} readOnly={ro} fields={this.props.allfields} />
+            <BroadcastSubjectSettings data={this.props.data} update={this.props.update} readOnly={ro} available={this.props.user.broadcast_subject_tests_enabled} />
           </EDFormBox>
           <div className={(this.props.id === 'new' && this.props.user.hasbeefree)?'split-design-btn':''}>
             <LoaderButton
@@ -202,6 +204,7 @@ export default withLoadSave({
     fromemail: '',
     replyto: '',
     subject: '',
+    subject_test: {enabled: false},
     preheader: '',
     parts: [],
     bodyStyle: {version: 3},

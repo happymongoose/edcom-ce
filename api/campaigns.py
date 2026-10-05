@@ -18,6 +18,7 @@ from datetime import datetime, timedelta
 from io import BytesIO
 
 from .shared import config as config_module_side_effects  # noqa: F401
+from . import broadcast_subject_tests
 from .shared.db import open_db, json_iter, json_obj, JsonObj, DB
 from .shared.crud import (
     CRUDCollection,
@@ -76,6 +77,7 @@ from .shared.send import (
     get_frontend_params,
     load_domain_throttles,
     validate_sender_domains,
+    record_debug_email,
 )
 from .shared.s3 import (
     s3_write_stream,
@@ -388,6 +390,7 @@ def write_campaign_lists(
                             allsinkobjs.append((mr["sinkobjs"], mr["settingsid"]))
                         fake_hour_stats(db, campid, camp["cid"], allsinkobjs)
                     else:
+                        ingested_files = set()
                         bodyutf8 = html.encode("utf-8")
                         bodykey = "templates/camp/%s/%s-%s.html" % (
                             camp["cid"],
@@ -460,6 +463,19 @@ def write_campaign_lists(
                                         for todomain, cnt in countsbydomain.get(
                                             sendid, {}
                                         ).items():
+                                            payload = {
+                                                "policytype": obj.get("policytype") or "mta",
+                                                "sinkid": obj["id"], "sendid": sendid,
+                                                "from": frm, "returnpath": fromemail,
+                                                "fromdomain": fromdomain, "replyto": replyto,
+                                                "subject": subject, "template": bodykey,
+                                                "listkey": listkey, "settingsid": settingsid,
+                                            }
+                                            if camp.get("subject_test", {}).get("enabled"):
+                                                if listkey not in ingested_files:
+                                                    broadcast_subject_tests.ingest(db, camp, payload)
+                                                    ingested_files.add(listkey)
+                                                continue
                                             db.execute(
                                                 """insert into campqueue (cid, campid, sendid, domain, count, remaining, data)
                                                         values (%s, %s, %s, %s, %s, %s, %s)""",
@@ -484,6 +500,8 @@ def write_campaign_lists(
                                                 },
                                             )
 
+                    if camp.get("subject_test", {}).get("enabled"):
+                        broadcast_subject_tests.finalize(db, camp)
                     p = {"sinks_pushed": True}
                     if not c:
                         p["finished_at"] = datetime.utcnow().isoformat() + "Z"
@@ -493,6 +511,7 @@ def write_campaign_lists(
                         fake_stats(db, campid, c, len(linkurls))
         except Exception as e:
             log.exception("error")
+            broadcast_subject_tests.fail_preparation(db, segment["cid"], campid)
             db.campaigns.patch(
                 campid,
                 {"finished_at": datetime.utcnow().isoformat() + "Z", "error": str(e)},
@@ -909,7 +928,11 @@ def campaign_start(campid: str) -> None:
             if camp is None or camp.get("started"):
                 return
             validate_campaign_sender(db, camp)
-            db.campaigns.patch(campid, {"started": True})
+            broadcast_subject_tests.preflight(db, camp)
+            if camp.get("subject_test", {}).get("enabled"):
+                broadcast_subject_tests.prepare(db, camp)
+            if not db.single("update campaigns set data=data||%s where id=%s and not coalesce((data->>'started')::boolean,false) returning true", {"started": True}, campid):
+                return
 
             if not camp.get("type") or camp["type"] == "beefree":
                 run_task(get_camp_screenshot, campid)
@@ -984,7 +1007,13 @@ def campaign_start(campid: str) -> None:
                                     if el is None:
                                         smtp = db.smtprelays.get(split["policy"])
                                         if smtp is None:
-                                            continue
+                                            debug = db.debug_email_backends.get(split["policy"])
+                                            if debug is None:
+                                                continue
+                                            debug["pct"] = 100
+                                            debug["policytype"] = "debug_log"
+                                            policy = debug
+                                            sinkobjs = [debug]
                                         else:
                                             smtp["pct"] = 100
                                             policy = smtp
@@ -1134,6 +1163,7 @@ class CampaignStart(object):
             raise falcon.HTTPForbidden()
 
         validate_campaign_sender(db, camp)
+        broadcast_subject_tests.preflight(db, camp)
 
         campcid = camp["cid"]
 
@@ -1156,6 +1186,8 @@ class CampaignStart(object):
             id,
         )
         if ok:
+            if camp.get("subject_test", {}).get("enabled"):
+                broadcast_subject_tests.prepare(db, camp)
             run_task(campaign_start, id)
 
         req.context["result"] = {"result": "ok"}
@@ -1180,6 +1212,7 @@ class CampaignCancel(object):
                 title="Not started", description="Campaign was not started"
             )
 
+        broadcast_subject_tests.cancel(db, camp["cid"], id)
         db.campaigns.patch(id, {"canceled": True})
 
         db.execute(
@@ -1322,6 +1355,12 @@ class CampaignUpdate(object):
             )
 
         db = req.context["db"]
+
+        existing = db.campaigns.get(id)
+        if existing is None:
+            raise falcon.HTTPForbidden()
+        if existing.get("sent_at") and existing.get("subject_test", {}).get("enabled"):
+            raise falcon.HTTPConflict(title="Subject test content is frozen", description="Duplicate this broadcast to edit its subjects or shared content.")
 
         doc.pop("when", None)
         doc.pop("scheduled_for", None)
@@ -1511,6 +1550,9 @@ class CampaignExport(object):
 
 
 def dupe_campaign(db: DB, camp: JsonObj) -> str:
+    camp.pop("subject_test_status", None)
+    if "subject_test" in camp:
+        camp["subject_test_revision"] = 0
     camp.pop("error", None)
     camp.pop("sent_at", None)
     camp.pop("started", None)
@@ -1864,6 +1906,13 @@ class CampaignTest(object):
         if camp is None:
             raise falcon.HTTPForbidden()
 
+        if "subject_variant" in doc:
+            cfg = broadcast_subject_tests.configuration(camp.get("subject_test"), camp.get("disableopens", False))
+            index = doc["subject_variant"]
+            if not cfg["enabled"] or type(index) is not int or not 0 <= index < len(cfg["variants"]):
+                broadcast_subject_tests.error("Choose a valid preview subject.")
+            camp["subject"] = cfg["variants"][index]["subject"]
+
         validate_campaign_sender(db, camp)
 
         db.set_cid(None)
@@ -2030,6 +2079,8 @@ BROADCAST_SCHEMA = {
     "type": "object",
     "required": ["name", "when", "subject", "fromname", "returnpath", "rawText"],
     "properties": {
+        "subject_test": {"type": "object"},
+        "subject_test_revision": {"type": "integer", "minimum": 0},
         "name": {
             "type": "string",
             "maxLength": 1024,
@@ -2287,6 +2338,11 @@ class Campaigns(CRUDCollection):
             doc.get("returnpath"),
         )
 
+        db = req.context["db"]
+        broadcast_subject_tests.validate_draft(db, db.get_cid(), doc)
+        if send:
+            broadcast_subject_tests.preflight(db, dict(doc, cid=db.get_cid()))
+
         CRUDCollection.on_post(self, req, resp)
 
         if send:
@@ -2313,6 +2369,8 @@ class Campaigns(CRUDCollection):
                 camp["id"],
             )
             if ok:
+                if camp.get("subject_test", {}).get("enabled"):
+                    broadcast_subject_tests.prepare(db, camp)
                 run_task(campaign_start, camp["id"])
 
     def on_get(self, req: falcon.Request, resp: falcon.Response) -> None:
@@ -2513,6 +2571,12 @@ class Campaign(CRUDSingle):
         self.api = True
 
     def on_patch(self, req: falcon.Request, resp: falcon.Response, id: str) -> None:
+        db = req.context["db"]
+        with db.transaction():
+            db.execute("select id from campaigns where id=%s and cid=%s for update", id, db.get_cid())
+            self._patch(req, resp, id)
+
+    def _patch(self, req: falcon.Request, resp: falcon.Response, id: str) -> None:
         doc = req.context.get("doc")
         if not doc:
             raise falcon.HTTPBadRequest(
@@ -2539,6 +2603,7 @@ class Campaign(CRUDSingle):
         doc.pop("type", None)
 
         validate_campaign_sender(db, {**exist, **doc})
+        broadcast_subject_tests.validate_draft(db, db.get_cid(), doc, exist)
 
         CRUDSingle.on_patch(self, req, resp, id)
 
@@ -2781,6 +2846,8 @@ def check_resends() -> None:
                         or coalesce((data->>'canceled')::boolean, false)
                        )
                        and data->>'processed_resend' is null
+                       and (data->'subject_test'->>'enabled' is distinct from 'true'
+                            or data->>'subject_test_status' = 'complete')
                        and coalesce((data->>'resend')::boolean, false)
                        and data->>'is_resend' is null
                        and data->>'resendwhennum' is not null
@@ -2806,12 +2873,16 @@ def check_resends() -> None:
                         else:
                             ts = timedelta(hours=camp["resendwhennum"])
 
+                        experiment = broadcast_subject_tests.experiment(db, camp["cid"], id)
+                        winner_subject = next((v["subject"] for v in (experiment or {}).get("variants", [])
+                            if v["id"] == (experiment or {}).get("winner_id")), camp["subject"])
                         dupeid = dupe_campaign(db, camp)
                         db.campaigns.patch(
                             dupeid,
                             {
                                 "name": origname + " (resend)",
-                                "subject": camp.get("resendsubject") or camp["subject"],
+                                "subject": camp.get("resendsubject") or winner_subject,
+                                "subject_test": {"enabled": False},
                                 "preheader": camp.get("resendpreheader")
                                 or camp["preheader"],
                                 "resendsubject": "",
@@ -2833,6 +2904,7 @@ RUN_SCHEDULED_LOCK = 97136366
 
 
 def run_scheduled() -> None:
+    deferred_subject_tests = []
     with open_db() as db:
         with db.transaction():
             if not db.single(f"select pg_try_advisory_xact_lock({RUN_SCHEDULED_LOCK})"):
@@ -2875,6 +2947,10 @@ def run_scheduled() -> None:
                         id,
                     )
                     if ok:
+                        if camp.get("subject_test", {}).get("enabled"):
+                            broadcast_subject_tests.prepare(db, camp)
+                            deferred_subject_tests.append(id)
+                            continue
                         run_task(campaign_start, id)
 
                         db.campaigns.patch(
@@ -2895,6 +2971,10 @@ def run_scheduled() -> None:
                             "error": str(e),
                         },
                     )
+
+    # The audience builder needs the campaign row; publish after its claim commits.
+    for id in deferred_subject_tests:
+        run_task(campaign_start, id)
 
 try:
     MAX_SEND_LIMIT = max(1, int(os.environ.get("max_send_limit", "1000")))
@@ -3103,6 +3183,7 @@ def send_queued_camp(
     data: JsonObj,
     offset: int,
     tosend: int,
+    strict: bool = False,
 ) -> None:
     with open_db() as db:
         try:
@@ -3141,7 +3222,9 @@ def send_queued_camp(
                     subjectencoding = frontend.get("subjectencoding", "")
                     usedkim = frontend.get("usedkim", True)
 
-            if policytype == "mailgun":
+            if policytype == "debug_log":
+                obj = db.debug_email_backends.get(sinkid)
+            elif policytype == "mailgun":
                 obj = db.mailgun.get(sinkid)
             elif policytype == "ses":
                 obj = db.ses.get(sinkid)
@@ -3239,7 +3322,21 @@ def send_queued_camp(
             ):
                 return
 
-            if policytype == "mailgun":
+            if policytype == "debug_log":
+                # Use the same merge-field substitutions as provider batch adapters.
+                from .shared.send import get_defval, varre
+                outfile.seek(0)
+                for row in MPDictReader(outfile):
+                    def substitute(match):
+                        lookup, fallback = get_defval(match.group(1))
+                        special = {"!!to": row["Email"], "!!from": frm, "!!replyto": replyto}
+                        return str(special.get(lookup, row.get(lookup) or fallback))
+                    record_debug_email(db, cid, {"id": (db.campaigns.get(campid) or {}).get("route") or company.get("routes", [""])[0]}, obj,
+                        row["Email"], row["Email"], frm, returnpath, replyto,
+                        varre.sub(substitute, subject), varre.sub(substitute, html),
+                        source_type="broadcast", source_ids={"campaign_id": campid},
+                        metadata={"sendid": sendid})
+            elif policytype == "mailgun":
                 mailgun_send(
                     obj,
                     client_domain(db, fromdomain, cid, obj["id"]),
@@ -3251,7 +3348,8 @@ def send_queued_camp(
                     cid,
                     True,
                     recipkey=newlistkey,
-                    write_err=True,
+                    write_err=not strict,
+                    **({"sync": True, "raise_err": True} if strict else {}),
                 )
             elif policytype == "ses":
                 ses_send(
@@ -3264,7 +3362,8 @@ def send_queued_camp(
                     cid,
                     True,
                     recipkey=newlistkey,
-                    write_err=True,
+                    write_err=not strict,
+                    **({"sync": True, "raise_err": True} if strict else {}),
                 )
             elif policytype == "sparkpost":
                 sparkpost_send(
@@ -3277,7 +3376,8 @@ def send_queued_camp(
                     cid,
                     True,
                     recipkey=newlistkey,
-                    write_err=True,
+                    write_err=not strict,
+                    **({"sync": True, "raise_err": True} if strict else {}),
                 )
             elif policytype == "easylink":
                 easylink_send(
@@ -3366,6 +3466,8 @@ def send_queued_camp(
                 r.raise_for_status()
         except Exception as e:
             log.exception("error")
+            if strict:
+                raise
             db.campaigns.patch(
                 campid,
                 {"finished_at": datetime.utcnow().isoformat() + "Z", "error": str(e)},

@@ -1,4 +1,5 @@
 from . import automation_subject_tests as subject_tests
+from . import broadcast_subject_tests
 import os
 import json
 import requests
@@ -283,6 +284,9 @@ def write_txn(
     ct = t
     if ct == "hard":
         ct = "bounce"
+
+    if is_camp and (ct != "click" or linktrack):
+        broadcast_subject_tests.record_event(db, campcid, c, email, ct)
 
     if not ts:
         insertts = datetime.utcnow()
@@ -984,6 +988,11 @@ class Events(object):
                         if camp is not None:
                             campcid = camp["cid"]
 
+                    if t == "send" and camp is not None and is_camp:
+                        owner = db.companies.get(campcid)
+                        if owner and owner["cid"] == sendingsink["cid"]:
+                            broadcast_subject_tests.record_event(db, campcid, c, email, "send")
+
                     if not eventsinkid:
                         eventsinkid = sendingsink["id"]
 
@@ -1353,6 +1362,9 @@ class Queue(object):
             for campid in doc["completecampaigns"]:
                 if len(campid) > 30:
                     continue
+                # A sink draining the sample cannot finish the waiting parent.
+                if db.single("select data->'subject_test'->>'enabled'='true' from campaigns where id=%s", campid):
+                    continue
 
                 if db.single(
                     "select count(sendid) from campqueue where campid = %s and data->>'sinkid' = %s",
@@ -1644,6 +1656,11 @@ class SendLogs(object):
                 if line.strip()
             ]
             if len(emails):
+                camp = json_obj(db.row("select id,cid,data from campaigns where id=%s", doc["campid"]))
+                owner = db.companies.get(camp["cid"]) if camp else None
+                if owner and owner["cid"] == sink["cid"] and camp.get("subject_test", {}).get("enabled"):
+                    for email in emails:
+                        broadcast_subject_tests.record_event(db, camp["cid"], camp["id"], email, "send")
                 contacts.add_send(db, doc["campid"], emails)
 
             s3_delete(transferbucket, doc["key"])
@@ -2056,6 +2073,8 @@ def process_ses_webhook(db: DB, jsonobj: JsonObj) -> None:
     settingsid, usercid, campid, is_camp, trackingid, msgts = row
     if eventtype == "Delivery":
         subject_tests.delivery(db, campid, email, usercid)
+        if is_camp:
+            broadcast_subject_tests.record_event(db, usercid, campid, email, "send")
 
     co = db.companies.get(usercid)
     if co is None:
@@ -2254,6 +2273,8 @@ def process_sp_webhook(db: DB, rdb: redis.StrictRedis, jsonobj: JsonObj) -> None
     trackingid = jsonobj["trackingid"]
     if eventtype == "delivery":
         subject_tests.delivery(db, campid, email, usercid)
+        if is_camp:
+            broadcast_subject_tests.record_event(db, usercid, campid, email, "send")
 
     is_new = db.single(
         "insert into sparkpost_events (id) values (%s) on conflict (id) do nothing returning id",
@@ -2513,6 +2534,8 @@ def process_mg_webhook(db: DB, rdb: redis.StrictRedis, jsonobj: JsonObj) -> None
     trackingid = jsonobj["trackingid"]
     if eventtype == "delivered":
         subject_tests.delivery(db, campid, email, usercid)
+        if is_camp:
+            broadcast_subject_tests.record_event(db, usercid, campid, email, "send")
 
     ts = datetime.utcfromtimestamp(ts)
 

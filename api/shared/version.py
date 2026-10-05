@@ -1,1 +1,1 @@
-VERSION = '1.20260827.2219'
+VERSION = '1.20261005.broadcastab'

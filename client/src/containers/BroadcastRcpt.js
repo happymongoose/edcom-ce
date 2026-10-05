@@ -59,7 +59,7 @@ class BroadcastRcpt extends Component {
   handleSubmit = async event => {
     event.preventDefault();
 
-    if (!this.validateForm() || this.props.isSaving) {
+    if (!this.validateForm() || this.props.isSaving || this.state.calculating) {
       return;
     }
 
@@ -67,6 +67,31 @@ class BroadcastRcpt extends Component {
 
     if (!ro) {
       await this.props.save();
+    }
+
+    if (!ro && this.props.data.subject_test && this.props.data.subject_test.enabled) {
+      this.setState({calculating: true});
+      try {
+        const id = (await axios.post('/api/broadcasts/' + this.props.id + '/calculate')).data.id;
+        let results = null;
+        for (let i = 0; i < 60; i++) {
+          const value = (await axios.get('/api/broadcastcalculate/' + id)).data;
+          if (value.error) throw new Error(value.error);
+          if (value.complete) { results = value; break; }
+          await delay(500);
+        }
+        if (!results) throw new Error('Audience calculation is still running. Try Review Broadcast again shortly.');
+        await new Promise(resolve => this.props.update({last_calc: {$set: results}}, resolve));
+        await this.props.save();
+        const active = this.props.data.subject_test.variants.filter(v => v.weight > 0).length;
+        if (results.remaining < active) {
+          notify.show('Only '+results.remaining+' recipients are eligible. This subject test needs at least '+active+'. Adjust recipients or turn off A/B testing in Settings.', 'error');
+          return;
+        }
+      } catch (e) {
+        notify.show(e.message || 'Could not calculate the subject test audience.', 'error');
+        return;
+      } finally { this.setState({calculating: false}); }
     }
 
     this.props.history.push('/broadcasts/review?id=' + this.props.id);
@@ -158,6 +183,7 @@ class BroadcastRcpt extends Component {
         text={ro ? 'Exit' : 'Review Broadcast'}
         loadingText="Saving..."
         className="green"
+        disabled={this.props.isSaving || this.state.calculating}
         onClick={this.handleSubmit}
         splitItems={[
           { text: 'Edit Settings', onClick: this.onLinkClick.bind(null, '/broadcasts/settings?id=' + this.props.id) },

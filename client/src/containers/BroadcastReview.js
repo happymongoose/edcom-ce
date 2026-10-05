@@ -9,6 +9,7 @@ import axios from "axios";
 import MenuNavbar from "../components/MenuNavbar";
 import _ from "underscore";
 import TemplateHeader from "../components/TemplateHeader";
+import BroadcastSubjectSettings, {subjectTestReview} from "../components/BroadcastSubjectSettings";
 import { ReadOnlyTemplateEditor } from "../components/TemplateEditor";
 import TemplateRawEditor from "../components/TemplateRawEditor";
 import TemplateWYSIWYGEditor from "../components/TemplateWYSIWYGEditor";
@@ -95,7 +96,7 @@ class BroadcastReview extends Component {
     var p = {};
 
     if (this.props.data.when === 'now') {
-      this.setState({showConfirm: true, confirmMsg: 'Are you sure you want to send this broadcast now?'});
+      this.setState({showConfirm: true, confirmMsg: 'Are you sure you want to send this broadcast now? ' + subjectTestReview(this.props.data)});
       return;
     } else if (this.props.data.when === 'schedule') {
       var dt = this.props.data.scheduled_for;
@@ -109,7 +110,7 @@ class BroadcastReview extends Component {
       }
 
       this.setState({showConfirm: true,
-                     confirmMsg: msg});
+                     confirmMsg: msg + ' ' + subjectTestReview(this.props.data)});
       return;
     } else {
       p.scheduled_for = null;
@@ -570,6 +571,7 @@ class BroadcastReview extends Component {
                     </h4>
                     }
                     <TemplateHeader readOnly={!this.state.headerEditing} user={this.props.user} data={this.props.data} update={this.props.update} />
+                    <BroadcastSubjectSettings readOnly={!this.state.headerEditing} available={this.props.user.broadcast_subject_tests_enabled} data={this.props.data} update={this.props.update} />
                   </div>
                 </EDFormBox>
                 <div className="space20"></div>

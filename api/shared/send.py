@@ -1525,6 +1525,8 @@ def do_ses_send(
         try:
             data = s3_read(os.environ["s3_transferbucket"], htmlkey)
         except:
+            if raise_err:
+                raise
             return
 
         html = data.decode("utf-8")
@@ -2548,6 +2550,8 @@ def do_sparkpost_send(
         try:
             data = s3_read(os.environ["s3_transferbucket"], htmlkey)
         except:
+            if raise_err:
+                raise
             return
 
         html = data.decode("utf-8")
@@ -2759,6 +2763,8 @@ def do_mailgun_send(
         try:
             data = s3_read(os.environ["s3_transferbucket"], htmlkey)
         except:
+            if raise_err:
+                raise
             return
 
         html = data.decode("utf-8")

@@ -319,6 +319,8 @@ export default class Broadcasts extends Component {
   status(c) {
     if (c.canceled) {
       return 'Canceled';
+    } else if (c.subject_test_status) {
+      return 'Subject test: ' + c.subject_test_status.replace(/_/g, ' ');
     } else if (c.error) {
       return 'Error';
     } else if (c.finished_at) {

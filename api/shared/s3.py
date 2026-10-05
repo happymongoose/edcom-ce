@@ -123,7 +123,8 @@ def s3_write(bucket: str, key: str, data: bytes) -> None:
 
 
 def s3_read(bucket: str, key: str) -> bytes:
-    return open(os.path.join(bucket, key), "rb").read()
+    with open(os.path.join(bucket, key), "rb") as stream:
+        return stream.read()
 
 
 def s3_open_write(bucket: str, key: str) -> IOBase:

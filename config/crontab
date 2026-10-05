@@ -13,3 +13,4 @@
 0 0 * * * /usr/sbin/logrotate /etc/logrotate.conf -s /config/logrotate.status
 
 * * * * * /scripts/cron.py api.automations check_automation_subject_tests 30
+* * * * * /scripts/cron.py api.broadcast_subject_tests tick 32

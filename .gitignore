@@ -22,6 +22,7 @@ AGENTS.md
 /docs/*migration*.md
 /docs/pre-transfer-handover.md
 /docs/roadmap.md
+/docs/*roadmap*.md
 /dev/migration*
 /dev/*rehearsal*
 /dev/check_migration*
@@ -68,3 +69,17 @@ AGENTS.md
 /services/migration-capture.Dockerfile
 /docs/deployment-guide.md
 /docs/fresh-install-archive-prebuild-checklist.md
+
+# Private build/deployment tooling, settings, and operator documentation.
+/build-images.sh
+/deploy.sh
+/.deploy.local.json
+/dev/release_tools/
+/test/test_release_tools.py
+/test/test_deployment_tools.py
+/docs/image-builds.md
+/docs/automated-deployment.md
+/deploy-git.sh
+/test/test_git_deployment.py
+/docs/git-deployment.md
+/.vscode/tasks.json
