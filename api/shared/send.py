@@ -114,9 +114,26 @@ def validate_sender_domains(db: DB, cid: str, *addresses: str | None) -> None:
             domain,
         )
         if not verified:
+            # Legacy administrator keys belong to the sending infrastructure's
+            # owner, rather than the customer. Only trust keys on a published
+            # route assigned to this customer, with generation completed.
+            verified = db.single(
+                """select true from dkimentries d
+                   join routes r on r.cid = d.cid
+                   join companies c on c.id = %s
+                   where c.data->'routes' ? r.id
+                   and jsonb_typeof(r.data->'published') = 'object'
+                   and coalesce(d.data->'entries'->%s->>'txtvalue', '') <> ''
+                   and coalesce(d.data->'entries'->%s->>'private', '') <> ''
+                   limit 1""",
+                cid,
+                domain,
+                domain,
+            )
+        if not verified:
             raise falcon.HTTPBadRequest(
                 title="Sender domain is not verified",
-                description="Add and verify this domain in Custom Domains before sending email from it.",
+                description="Add and verify this domain in Custom Domains, or configure its DKIM on an assigned sending route in the admin panel.",
             )
 
 

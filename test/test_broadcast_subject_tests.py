@@ -15,6 +15,7 @@ from api import broadcast_subject_tests as ab, campaigns, events
 from api.shared.db import DB
 from api.shared.utils import MPDictWriter, redis_connect
 from api.shared.s3 import s3_write_stream, s3_write
+from api.shared.send import validate_sender_domains
 from api.migrations import add_broadcast_subject_tests
 
 
@@ -108,6 +109,35 @@ class TestBroadcastSubjects(test_base.TestBase):
             events.write_list(self.db, recipient, kind, self.camp, broadcast,
                 "", "", "example.invalid", self.cid, "", None, "", -1,
                 tracked, "127.0.0.1", "Synthetic test")
+
+    def install_admin_dkim(self, entry):
+        self.db.set_cid(self.route["cid"])
+        old = self.db.dkimentries.get_singleton()
+        self.db.dkimentries.patch_singleton({"entries": {"example.invalid": entry}})
+        self.db.set_cid(None)
+        self.addCleanup(lambda: self.db.execute("update dkimentries set data=%s where id=%s", {k: v for k, v in old.items() if k not in ("id", "cid")}, old["id"]))
+
+    def test_sender_accepts_completed_admin_dkim_on_assigned_route(self):
+        self.install_admin_dkim({"txtvalue": "v=DKIM1; p=synthetic", "private": "synthetic"})
+        validate_sender_domains(self.db, self.cid, self.camp["fromemail"], self.camp["returnpath"])
+
+    def test_sender_rejects_incomplete_admin_dkim(self):
+        for entry in ({}, {"txtvalue": "v=DKIM1; p=synthetic"}, {"private": "synthetic"}):
+            self.install_admin_dkim(entry)
+            with self.assertRaises(falcon.HTTPBadRequest):
+                validate_sender_domains(self.db, self.cid, self.camp["fromemail"], self.camp["returnpath"])
+
+    def test_sender_rejects_admin_dkim_without_assigned_published_route(self):
+        self.install_admin_dkim({"txtvalue": "v=DKIM1; p=synthetic", "private": "synthetic"})
+        self.db.companies.patch(self.cid, {"routes": []})
+        self.addCleanup(lambda: self.db.companies.patch(self.cid, {"routes": self.company["routes"]}))
+        with self.assertRaises(falcon.HTTPBadRequest):
+            validate_sender_domains(self.db, self.cid, self.camp["fromemail"], self.camp["returnpath"])
+
+    def test_sender_rejects_admin_dkim_for_another_domain(self):
+        self.install_admin_dkim({"txtvalue": "v=DKIM1; p=synthetic", "private": "synthetic"})
+        with self.assertRaises(falcon.HTTPBadRequest):
+            validate_sender_domains(self.db, self.cid, "sender@other.invalid", self.camp["returnpath"])
 
     def test_broadcast_handler_attributes_tracked_click_once(self):
         self.stage()
