@@ -306,6 +306,67 @@ class TestBroadcastSubjects(test_base.TestBase):
         self.user_patch(self.path, json={"subject_test": {"enabled": False}, "subject_test_revision": 1})
         self.assertFalse(self.user_get(self.path)["subject_test"]["enabled"])
 
+    def test_unverified_sender_can_create_and_edit_both_editor_drafts(self):
+        validation=patch("api.campaigns.validate_campaign_sender",side_effect=AssertionError("Drafts must not validate sending domains")).start()
+        for editor in ("beefree", "wysiwyg"):
+            draft=self.user_post("/api/broadcasts", json={
+                "name": "Unverified draft "+editor, "subject": "Draft",
+                "fromemail": "sender@unverified.invalid", "fromname": "Synthetic",
+                "returnpath": "bounces@unverified.invalid", "type": editor,
+                "when": "draft", "parts": [], "bodyStyle": {}, "rawText": ""})
+            try:
+                self.user_patch("/api/broadcasts/"+draft["id"], json={
+                    "subject": "Edited draft", "fromemail": "changed@unverified.invalid"})
+                self.assertEqual("Edited draft",self.user_get("/api/broadcasts/"+draft["id"])["subject"])
+            finally:
+                self.db.execute("delete from campaigns where id=%s",draft["id"])
+        validation.assert_not_called()
+
+    def test_unverified_sender_still_blocks_immediate_creation(self):
+        with patch("api.campaigns.run_task") as dispatch:
+            response=self.simulate_post("/api/broadcasts",headers=self.headers(),json={
+                "name": "Rejected immediate send", "subject": "Draft",
+                "fromemail": "sender@unverified.invalid", "fromname": "Synthetic",
+                "returnpath":"sender@unverified.invalid", "rawText":"", "when": "sendnow"})
+        self.assertEqual(400,response.status_code)
+        self.assertIn("Custom Domains",response.text)
+        dispatch.assert_not_called()
+
+    def test_unverified_draft_still_blocks_broadcast_start(self):
+        self.db.set_cid(self.cid)
+        self.db.campaigns.patch(self.campaign_id,{"fromemail":"sender@unverified.invalid"})
+        def validate(db,camp):
+            campaigns.validate_sender_domains(db,camp["cid"],camp.get("fromemail"),camp.get("returnpath"))
+        with patch("api.campaigns.validate_campaign_sender",side_effect=validate),patch("api.campaigns.run_task") as dispatch:
+            response=self.simulate_post(self.path+"/start",headers=self.headers())
+        self.assertEqual(400,response.status_code)
+        self.assertIn("Custom Domains",response.text)
+        dispatch.assert_not_called()
+
+    def test_unverified_draft_still_blocks_preview_send(self):
+        self.db.set_cid(self.cid)
+        self.db.campaigns.patch(self.campaign_id,{"fromemail":"sender@unverified.invalid"})
+        def validate(db,camp):
+            campaigns.validate_sender_domains(db,camp["cid"],camp.get("fromemail"),camp.get("returnpath"))
+        with patch("api.campaigns.validate_campaign_sender",side_effect=validate),patch("api.campaigns.send_backend_mail") as dispatch:
+            response=self.simulate_post(self.path+"/test",headers=self.headers(),json={
+                "to":"preview@example.invalid","route":self.route_id})
+        self.assertEqual(400,response.status_code)
+        dispatch.assert_not_called()
+
+    def test_update_endpoint_allows_drafts_but_checks_active_senders(self):
+        def validate(db,camp):
+            campaigns.validate_sender_domains(db,camp["cid"],camp.get("fromemail"),camp.get("returnpath"))
+        with patch("api.campaigns.validate_campaign_sender",side_effect=validate):
+            self.user_post(self.path+"/update",json={"fromemail":"sender@unverified.invalid"})
+            self.db.set_cid(self.cid)
+            self.db.campaigns.patch(self.campaign_id,{
+                "sent_at":"2026-01-01T00:00:00Z","subject_test":{"enabled":False}})
+            response=self.simulate_post(self.path+"/update",headers=self.headers(),json={
+                "fromemail":"changed@unverified.invalid"})
+        self.assertEqual(400,response.status_code)
+        self.assertIn("Custom Domains",response.text)
+
     def test_preview_selects_subject_without_experiment(self):
         with patch("api.campaigns.generate_html", return_value=("<p>Test</p>", [])), patch("api.campaigns.send_backend_mail") as send:
             self.user_post(self.path+"/test", json={"to": "preview@example.invalid", "route": self.route_id, "subject_variant": 1})

@@ -1413,7 +1413,8 @@ class CampaignUpdate(object):
         oldcamp = db.campaigns.get(id)
         if oldcamp is None:
             raise falcon.HTTPForbidden()
-        validate_campaign_sender(db, {**oldcamp, **p})
+        if oldcamp.get("sent_at") and not oldcamp.get("finished_at"):
+            validate_campaign_sender(db, {**oldcamp, **p})
 
         db.campaigns.patch(id, p)
 
@@ -2331,12 +2332,13 @@ class Campaigns(CRUDCollection):
         if "scheduled_for" not in doc:
             doc["scheduled_for"] = None
 
-        validate_sender_domains(
-            req.context["db"],
-            req.context["db"].get_cid(),
-            doc.get("fromemail"),
-            doc.get("returnpath"),
-        )
+        if send:
+            validate_sender_domains(
+                req.context["db"],
+                req.context["db"].get_cid(),
+                doc.get("fromemail"),
+                doc.get("returnpath"),
+            )
 
         db = req.context["db"]
         broadcast_subject_tests.validate_draft(db, db.get_cid(), doc)
@@ -2602,7 +2604,6 @@ class Campaign(CRUDSingle):
         doc["modified"] = datetime.utcnow().isoformat() + "Z"
         doc.pop("type", None)
 
-        validate_campaign_sender(db, {**exist, **doc})
         broadcast_subject_tests.validate_draft(db, db.get_cid(), doc, exist)
 
         CRUDSingle.on_patch(self, req, resp, id)
