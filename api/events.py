@@ -285,9 +285,6 @@ def write_txn(
     if ct == "hard":
         ct = "bounce"
 
-    if is_camp and (ct != "click" or linktrack):
-        broadcast_subject_tests.record_event(db, campcid, c, email, ct)
-
     if not ts:
         insertts = datetime.utcnow()
     elif not isinstance(ts, datetime):
@@ -444,6 +441,9 @@ def write_list(
     ct = t
     if ct == "hard":
         ct = "bounce"
+
+    if is_camp and (ct != "click" or linktrack):
+        broadcast_subject_tests.record_event(db, campcid, c, email, ct)
 
     if not ts:
         insertts = datetime.utcnow()

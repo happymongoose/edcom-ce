@@ -102,6 +102,44 @@ class TestBroadcastSubjects(test_base.TestBase):
         doc["deadline"] = ab.stamp(ab.now()-timedelta(hours=1))
         ab.save(self.db, self.cid, self.campaign_id, doc)
 
+    def tracking_event(self, recipient, kind, *, tracked=True, broadcast=True):
+        with patch("api.events.get_geoloc", return_value=(None,) * 7), \
+             patch("api.events.contacts.update"), patch("api.events.send_webhooks"):
+            events.write_list(self.db, recipient, kind, self.camp, broadcast,
+                "", "", "example.invalid", self.cid, "", None, "", -1,
+                tracked, "127.0.0.1", "Synthetic test")
+
+    def test_broadcast_handler_attributes_tracked_click_once(self):
+        self.stage()
+        self.db.execute("update broadcast_subject_recipients set status='accepted' where campaign_id=%s and cohort='sample'", self.campaign_id)
+        recipient = self.db.single("select recipient from broadcast_subject_recipients where campaign_id=%s and cohort='sample' limit 1", self.campaign_id)
+        self.tracking_event(recipient, "click")
+        first = self.db.single("select data from broadcast_subject_recipients where campaign_id=%s and recipient=%s", self.campaign_id, recipient)
+        self.assertIn("clicked_at", first)
+        self.assertIn("opened_at", first)
+        self.tracking_event(recipient, "click")
+        self.tracking_event(recipient, "open")
+        self.assertEqual(first, self.db.single("select data from broadcast_subject_recipients where campaign_id=%s and recipient=%s", self.campaign_id, recipient))
+
+    def test_broadcast_handler_excludes_untracked_click_and_funnel(self):
+        self.stage()
+        self.db.execute("update broadcast_subject_recipients set status='accepted' where campaign_id=%s and cohort='sample'", self.campaign_id)
+        recipient = self.db.single("select recipient from broadcast_subject_recipients where campaign_id=%s and cohort='sample' limit 1", self.campaign_id)
+        self.tracking_event(recipient, "click", tracked=False)
+        self.tracking_event(recipient, "click", broadcast=False)
+        data = self.db.single("select data from broadcast_subject_recipients where campaign_id=%s and recipient=%s", self.campaign_id, recipient)
+        self.assertNotIn("clicked_at", data)
+        self.assertNotIn("opened_at", data)
+
+    def test_transactional_handler_does_not_attribute_broadcast(self):
+        db = Mock()
+        db.single.return_value = None
+        with patch("api.events.broadcast_subject_tests.record_event") as record:
+            events.write_txn(db, "person@example.invalid", "click", "txn" + self.cid,
+                "synthetic", "synthetic", "", "", "example.invalid", self.cid,
+                "", None, "", -1, True, "127.0.0.1", "Synthetic test")
+        record.assert_not_called()
+
     def test_disabled_default_and_user_timeframe(self):
         self.assertEqual(ab.configuration(None), {"enabled": False})
         self.assertEqual(ab.configuration({"enabled": False}), {"enabled": False})
