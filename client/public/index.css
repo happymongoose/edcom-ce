@@ -885,6 +885,10 @@ section.campaign{
 	cursor: pointer;
 	font-weight: 600;
 }
+.campaign_box .edit_txt + .form-group {
+    /* Reserve the full height of the tag/list picker before the selected items. */
+    min-height: 43px;
+}
 .contact_box .edit_txt{
 	color: #4c84ff;
 	font-size: 12px;
@@ -964,6 +968,8 @@ section.campaign{
 }
 
 .color_tag a {
+    display: inline-block;
+    margin-bottom: 6px;
     text-decoration: none;
     padding: 10px 17px;
     border-radius: 4px;
