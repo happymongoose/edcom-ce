@@ -57,6 +57,8 @@ from . import funnels
 from . import events
 from . import transactional
 from . import automations
+from .backup_health import BackupHealth
+from .backup_admin import BackupOverview, BackupAction, BackupOAuthCallback
 
 import logging
 
@@ -111,20 +113,25 @@ class JSONTranslator(object):
         ):
             return
 
-        body = req.bounded_stream.read()
+        private_backup_request = req.path.startswith('/api/admin/backups/')
+        body = req.bounded_stream.read(128 * 1024 + 1) if private_backup_request else req.bounded_stream.read()
+        if private_backup_request and len(body) > 128 * 1024:
+            raise falcon.HTTPBadRequest(title='Backup request is too large')
         if not body:
             raise falcon.HTTPBadRequest(
                 title="Empty request body",
                 description="A valid JSON document is required.",
             )
-        req.context["body_raw"] = body
-        if body:
+        if not private_backup_request:
+            req.context["body_raw"] = body
+        if body and not private_backup_request:
             log.debug("request body: %s", body)
         try:
             req.context["doc"] = json.loads(body.decode("utf-8"))
         except (ValueError, UnicodeDecodeError):
-            log.info("Invalid body:")
-            log.info(repr(body))
+            if not private_backup_request:
+                log.info("Invalid body:")
+                log.info(repr(body))
             raise falcon.HTTPBadRequest(
                 title="Malformed JSON",
                 description="Could not decode the request body. The "
@@ -192,6 +199,7 @@ class RateLimit(object):
 
 
 allowedpaths = [
+    re.compile(r"^/api/admin/backups/oauth/callback$"),
     re.compile(r"^/api/links/"),
     re.compile(r"^/api/events/"),
     re.compile(r"^/api/stats/"),
@@ -3868,6 +3876,10 @@ app.add_route("/api/healthy", Healthy())
 app.add_route("/api/invite", Invite())
 app.add_route("/api/resendcode", ResendCode())
 app.add_route("/api/login", Login())
+app.add_route("/api/admin/backup-health", BackupHealth())
+app.add_route("/api/admin/backups", BackupOverview())
+app.add_route("/api/admin/backups/actions/{action}", BackupAction())
+app.add_route("/api/admin/backups/oauth/callback", BackupOAuthCallback())
 app.add_route("/api/register", Register())
 app.add_route("/api/logout", Logout())
 app.add_route("/api/reset/sendemail", SendResetEmail())

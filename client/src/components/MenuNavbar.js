@@ -291,6 +291,10 @@ export default class MenuNavbar extends Component {
                           <BackendDropdownMenuSignupPageIcon className="dropdown-icon signup-page"/>
                           Sign-up Page
                         </RouteNavItem>
+                        <RouteNavItem href="/backups">
+                          <i className="fa fa-database dropdown-icon" aria-hidden="true" />
+                          Backups &amp; Restore
+                        </RouteNavItem>
                       </NavDropdown>
                       <NavDropdown id="hosted" title={<span>
                         <BackendNavigationMTAIcon className="nav-icon strategy"/>

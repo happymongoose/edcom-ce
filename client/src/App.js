@@ -8,6 +8,7 @@ import notify from "./utils/notify";
 import _ from "underscore";
 import parse from "./utils/parse";
 import LoaderPanel from "./components/LoaderPanel";
+import BackupHealthNotice from "./components/BackupHealthNotice";
 
 import './App.css';
 
@@ -212,6 +213,7 @@ class App extends Component {
       <LoaderPanel isLoading={this.state.loggedInUID && !this.state.user}>
         <div className="App">
           <Notifications />
+          {this.state.user && this.state.user.admin === true && !this.state.loggedInImpersonate && <BackupHealthNotice />}
           <Routes childProps={childProps} />
         </div>
       </LoaderPanel>
