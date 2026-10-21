@@ -28,7 +28,7 @@ function automationIsEnrollable(automation) {
   return automation.status === 'published' || (automation.status === 'paused' && (automation.published || automation.published_at));
 }
 
-class ContactEdit extends Component {
+export class ContactEdit extends Component {
   constructor(props) {
     super(props);
 
@@ -44,6 +44,8 @@ class ContactEdit extends Component {
       isAutomationEnrolmentsLoading: false,
       cancellingEnrolment: null,
       isCancellingAutomation: false,
+      deletingContact: null,
+      isDeleting: false,
     };
     this.emailHistoryRequest = 0;
     this.membershipsRequest = 0;
@@ -88,23 +90,59 @@ class ContactEdit extends Component {
 
   goBack = () => {
     var p = parse(this);
-    this.props.history.push("/contacts/find?id=" + p.listid);
+    this.props.history.push(p.listid ? "/contacts/find?id=" + encodeURIComponent(p.listid) : "/contacts");
+  }
+
+  confirmDeleteContact = () => {
+    this.setState({deletingContact: this.props.id});
+  }
+
+  closeDeleteContact = () => {
+    if (!this.state.isDeleting) {
+      this.setState({deletingContact: null});
+    }
+  }
+
+  deleteContact = async () => {
+    const email = this.state.deletingContact;
+    if (!email || this.state.isDeleting || this.props.isSaving) {
+      return;
+    }
+    this.setState({isDeleting: true});
+    try {
+      await axios.delete('/api/contactdata/' + encodeURIComponent(email));
+    } catch (error) {
+      this.setState({isDeleting: false});
+      notify.show(errorMessage(error, 'Unable to delete contact'), 'error');
+      return;
+    }
+    notify.show('Contact deleted', 'success');
+    this.goBack();
   }
 
   navbarButtons = () => {
     return (
+      <span>
+      <Button
+        type="button"
+        bsStyle="danger"
+        style={{marginRight: 10}}
+        disabled={this.props.isLoading || this.props.isSaving || this.state.isDeleting || !this.props.data.email}
+        onClick={this.confirmDeleteContact}
+      >Delete contact</Button>
       <LoaderButton
         id="contacts-list-buttons-dropdown"
         text="Save and Close"
         loadingText="Saving..."
         className="green"
-        disabled={this.props.isSaving}
+        disabled={this.props.isSaving || this.state.isDeleting}
         onClick={this.props.formSubmit.bind(null, true)}
         splitItems={[
           { text: 'Save', onClick: this.props.formSubmit },
           { text: 'Cancel', onClick: this.goBack }
         ]}
       />
+      </span>
     )
   }
 
@@ -656,6 +694,21 @@ class ContactEdit extends Component {
               {this.renderEmailHistory()}
             </EDFormBox>
           </EDFormSection>
+          <Modal show={!!this.state.deletingContact} onHide={this.closeDeleteContact}>
+            <Modal.Header closeButton>
+              <Modal.Title>Delete contact?</Modal.Title>
+            </Modal.Header>
+            <Modal.Body>
+              <p>Are you sure you want to delete <strong>{this.state.deletingContact}</strong>?</p>
+              <p>This will delete the contact from your account and all its lists. This cannot be undone.</p>
+            </Modal.Body>
+            <Modal.Footer>
+              <Button type="button" bsStyle="danger" disabled={this.state.isDeleting || this.props.isSaving} onClick={this.deleteContact}>
+                {this.state.isDeleting ? 'Deleting...' : 'Delete contact'}
+              </Button>
+              <Button type="button" disabled={this.state.isDeleting} onClick={this.closeDeleteContact}>Cancel</Button>
+            </Modal.Footer>
+          </Modal>
           <Modal show={!!this.state.cancellingEnrolment} onHide={this.closeCancelAutomation}>
             <Modal.Header closeButton>
               <Modal.Title>End automation?</Modal.Title>
