@@ -430,7 +430,7 @@ class Link extends Component {
       underline = style.linkUnderline;
     }
     return (
-      <a href={url} target="_blank" style={{color: color, textDecoration: underline?'underline':'none'}} onClick={this.doNothing}>
+      <a href={url} target="_blank" style={{color: color, textDecoration: underline?'underline':'none', fontSize: 'inherit'}} onClick={this.doNothing}>
         {props.children}
       </a>
     );
@@ -1296,13 +1296,7 @@ class ImagePartDisplay extends Component {
 
 const { styles, customStyleFn, exporter } = createStyles(['font-family', 'font-size', 'color']);
 
-function withPartStyle(C, style) {
-  return ({...props}) => (
-    <C style={style} {...props} /> 
-  );
-}
-
-class TextPartDisplay extends Component {
+export class TextPartDisplay extends Component {
   constructor(props) {
     super(props);
 
@@ -1313,17 +1307,20 @@ class TextPartDisplay extends Component {
     this.editorRef = null;
   }
 
-  getEditorState(props) {
+  renderLink = props => <Link {...props} style={this.props.getPartStyles(this.props)} />;
+
+  getLinkDecorator(props) {
     const style = props.getPartStyles(props);
+    if (!this.linkDecorator || this.linkColor !== style.linkColor || this.linkUnderline !== style.linkUnderline) {
+      this.linkColor = style.linkColor;
+      this.linkUnderline = style.linkUnderline;
+      this.linkDecorator = new CompositeDecorator([{strategy: findLinkEntities, component: this.renderLink}]);
+    }
+    return this.linkDecorator;
+  }
 
-    const decorator = new CompositeDecorator([
-      {
-        strategy: findLinkEntities,
-        component: withPartStyle(Link, style),
-      }
-    ]);
-
-    return EditorState.createWithContent(convertFromRaw(props.content), decorator);
+  getEditorState(props) {
+    return EditorState.createWithContent(convertFromRaw(props.content), this.getLinkDecorator(props));
   }
 
   componentWillReceiveProps(props) {
@@ -1333,9 +1330,12 @@ class TextPartDisplay extends Component {
   }
 
   handleChange = (editorState, cb) => {
-    this.setState({editorState: editorState});
-    const content = convertToRaw(editorState.getCurrentContent());
-    this.props.updatePart(this.props.id, {content: content}, cb);
+    const contentChanged = editorState.getCurrentContent() !== this.state.editorState.getCurrentContent();
+    this.setState({editorState: editorState}, contentChanged ? undefined : cb);
+    if (contentChanged) {
+      const content = convertToRaw(editorState.getCurrentContent());
+      this.props.updatePart(this.props.id, {content: content}, cb);
+    }
   }
 
   handlePropChange = event => {
@@ -1348,6 +1348,7 @@ class TextPartDisplay extends Component {
 
   onLink = () => {
     const {editorState} = this.state;
+    this.linkSelection = editorState.getSelection();
     const contentState = editorState.getCurrentContent();
     const startKey = editorState.getSelection().getStartKey();
     const startOffset = editorState.getSelection().getStartOffset();
@@ -1392,7 +1393,9 @@ class TextPartDisplay extends Component {
 
     const entityKey = contentStateWithEntity.getLastCreatedEntityKey();
     const newEditorState = EditorState.set(editorState, {currentContent: contentStateWithEntity});
-    this.handleChange(RichUtils.toggleLink(newEditorState, newEditorState.getSelection(), entityKey), () => {
+    const selection = this.linkSelection || editorState.getSelection();
+    this.linkSelection = null;
+    this.handleChange(EditorState.forceSelection(RichUtils.toggleLink(newEditorState, selection, entityKey), selection), () => {
       if (this.editorRef) {
         this.editorRef.focus();
       }
@@ -1499,6 +1502,7 @@ class TextPartDisplay extends Component {
         style: {
           color: color,
           textDecoration: underline?'underline':'none',
+          fontSize: 'inherit',
         }
       };
     }
@@ -1523,17 +1527,13 @@ class TextPartDisplay extends Component {
 
     var selection = this.state.editorState.getSelection()
 
-    var nosel = selection.getStartOffset() === selection.getEndOffset();
+    var nosel = selection.isCollapsed();
 
     var inlineStyles = exporter(this.state.editorState);
 
-    const decorator = new CompositeDecorator([
-      {
-        strategy: findLinkEntities,
-        component: withPartStyle(Link, style),
-      }
-    ]);
-    var stateWithLinks = EditorState.set(this.state.editorState, {decorator: decorator});
+    const decorator = this.getLinkDecorator(this.props);
+    var stateWithLinks = this.state.editorState.getDecorator() === decorator
+      ? this.state.editorState : EditorState.set(this.state.editorState, {decorator: decorator});
 
     return (
       <InnerPartDisplay form={this.props.form} noDrag={this.props.footer} isInCol={this.props.isInCol} popupToolbarLeft={this.props.popupToolbarLeft} onBorderSelect={this.props.onBorderSelect} selected={selected} selectedCol={selectedCol} disabled={this.props.disabled} displayOnly={displayOnly} toolbar={
