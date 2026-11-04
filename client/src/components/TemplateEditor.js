@@ -70,7 +70,9 @@ const needsPixels = {
 function draftStyles(s) {
   // Draft's empty-block <br> is a placeholder, not an extra blank line.
   s = s.replace(/<p>(?:<br>\s*)?<\/p>/g, '<p>&nbsp;</p>');
-  return s.replace(/<p>/g,  '<p style="margin:0; Margin: 0">');
+  return s.replace(/<p>/g, '<p style="margin:0; Margin: 0">')
+    .replace(/<(ul|ol)>/g, '<$1 style="margin:0; padding-left:1.5em; font-family:inherit; font-size:inherit; line-height:inherit; color:inherit">')
+    .replace(/<li>/g, '<li style="margin:0; font-family:inherit; font-size:inherit; line-height:inherit; color:inherit">');
 }
 
 function emailExportContent(content) {
@@ -1452,6 +1454,35 @@ export class TextPartDisplay extends Component {
     });
   }
 
+  handleKeyCommand = (command, editorState) => {
+    const next = RichUtils.handleKeyCommand(editorState, command);
+    if (!next) return 'not-handled';
+    this.handleChange(next);
+    return 'handled';
+  }
+
+  handleReturn = (event, editorState) => {
+    const selection = editorState.getSelection();
+    const block = editorState.getCurrentContent().getBlockForKey(selection.getStartKey());
+    const emptyList = selection.isCollapsed() && block.getLength() === 0 &&
+      (block.getType() === 'unordered-list-item' || block.getType() === 'ordered-list-item');
+    if (!event.shiftKey && !emptyList) return 'not-handled';
+    if (event.shiftKey) {
+      const content = Modifier.replaceText(editorState.getCurrentContent(), selection, '\n', editorState.getCurrentInlineStyle());
+      this.handleChange(EditorState.forceSelection(EditorState.push(editorState, content, 'insert-characters'), content.getSelectionAfter()));
+    } else {
+      this.handleChange(RichUtils.toggleBlockType(editorState, block.getType()));
+    }
+    return 'handled';
+  }
+
+  onList = type => {
+    const {editorState} = this.state;
+    this.handleChange(EditorState.forceSelection(RichUtils.toggleBlockType(editorState, type), editorState.getSelection()), () => {
+      if (this.editorRef) this.editorRef.focus();
+    });
+  }
+
   onAlignLeft = () => {
     this.props.updatePart(this.props.id, {align: 'left'}, () => {
       if (this.editorRef) {
@@ -1490,7 +1521,19 @@ export class TextPartDisplay extends Component {
   }
 
   handlePastedText = (text, html, state) => {
-    this.handleChange(EditorState.push(state, Modifier.replaceText(state.getCurrentContent(), state.getSelection(), text), 'paste'));
+    // Paste paragraphs as Draft blocks, not literal newlines in one DOM leaf.
+    // Chrome/Draft's input reconciliation can otherwise remove a pasted break
+    // when that leaf is edited later. Keep empty/trailing paragraphs as blocks.
+    const selection = state.getSelection();
+    const target = state.getCurrentContent().getBlockForKey(selection.getStartKey());
+    const metadata = CharacterMetadata.create({style: state.getCurrentInlineStyle()});
+    const fragment = ContentState.createFromText(text.replace(/\r\n?/g, '\n')).getBlockMap().map(block => block.merge({
+      type: target.getType(),
+      depth: target.getDepth(),
+      characterList: block.getCharacterList().map(() => metadata),
+    }));
+    const content = Modifier.replaceWithFragment(state.getCurrentContent(), selection, fragment);
+    this.handleChange(EditorState.push(state, content, 'insert-fragment'));
     return 'handled';
   }
 
@@ -1539,6 +1582,7 @@ export class TextPartDisplay extends Component {
     var selection = this.state.editorState.getSelection()
 
     var nosel = selection.isCollapsed();
+    const blockType = this.state.editorState.getCurrentContent().getBlockForKey(selection.getStartKey()).getType();
 
     var inlineStyles = exporter(this.state.editorState);
 
@@ -1555,9 +1599,9 @@ export class TextPartDisplay extends Component {
             <Button disabled={stateWithLinks.getSelection().isCollapsed()} onClick={this.onUnlink}><i className="fa fa-unlink"></i></Button>
           </ButtonGroup>
           <ButtonGroup>
-            <Button disabled={nosel} onClick={this.onBold} active={currentStyle.has('BOLD')}><Glyphicon glyph="bold"/></Button>
-            <Button disabled={nosel} onClick={this.onItalic} active={currentStyle.has('ITALIC')}><Glyphicon glyph="italic"/></Button>
-            <Button disabled={nosel} onClick={this.onUnderline} active={currentStyle.has('UNDERLINE')}><span className="fa fa-underline"></span></Button>
+            <Button title="Bold (Cmd/Ctrl+B)" aria-label="Bold" disabled={nosel} onClick={this.onBold} active={currentStyle.has('BOLD')}><Glyphicon glyph="bold"/></Button>
+            <Button title="Italic (Cmd/Ctrl+I)" aria-label="Italic" disabled={nosel} onClick={this.onItalic} active={currentStyle.has('ITALIC')}><Glyphicon glyph="italic"/></Button>
+            <Button title="Underline (Cmd/Ctrl+U)" aria-label="Underline" disabled={nosel} onClick={this.onUnderline} active={currentStyle.has('UNDERLINE')}><span className="fa fa-underline"></span></Button>
             <Button disabled={nosel} onClick={this.onStrikethrough} active={currentStyle.has('STRIKETHROUGH')}><span className="fa fa-strikethrough"></span></Button>
             <Dropdown id="fonts" disabled={nosel} onToggle={open => !open && this.editorRef && setTimeout(() => this.editorRef.focus())}>
               <Dropdown.Toggle>
@@ -1581,6 +1625,10 @@ export class TextPartDisplay extends Component {
                 }
               }
             } />
+          </ButtonGroup>
+          <ButtonGroup>
+            <Button title="Bulleted list" aria-label="Bulleted list" onMouseDown={event => event.preventDefault()} onClick={() => this.onList('unordered-list-item')} active={blockType === 'unordered-list-item'}><span className="fa fa-list-ul"></span></Button>
+            <Button title="Numbered list" aria-label="Numbered list" onMouseDown={event => event.preventDefault()} onClick={() => this.onList('ordered-list-item')} active={blockType === 'ordered-list-item'}><span className="fa fa-list-ol"></span></Button>
           </ButtonGroup>
           <ButtonGroup>
             <FormControlPopup id="lineHeight" label="Line Height" obj={style} text={<span className="fa fa-arrows-v"></span>} onChange={this.handlePropChange} type="number" min="0" step="0.1" style={{width: '75px'}} onBlur={ () => {
@@ -1633,8 +1681,8 @@ export class TextPartDisplay extends Component {
             displayOnly || this.props.disabled ?
               <DivTable style={{textAlign:f.align}} innerHTML={{__html: draftStyles(stateToHTML(emailExportContent(stateWithLinks.getCurrentContent()), { entityStyleFn: this.linkExporter.bind(null, style), inlineStyles }))}}/>
             :
-              <div className={selected && selectedCol === null ? 'classic-text-editing' : undefined}>
-                <Editor customStyleFn={customStyleFn} editorState={stateWithLinks} onChange={this.handleChange} textAlignment={align} handleDrop={() => 'handled'} ref={r => this.editorRef = r} handlePastedText={this.handlePastedText} />
+              <div className={'classic-text-content' + (selected && selectedCol === null ? ' classic-text-editing' : '')}>
+                <Editor customStyleFn={customStyleFn} editorState={stateWithLinks} onChange={this.handleChange} textAlignment={align} handleDrop={() => 'handled'} ref={r => this.editorRef = r} handlePastedText={this.handlePastedText} handleKeyCommand={this.handleKeyCommand} handleReturn={this.handleReturn} />
               </div>
           }
         </Wrapper>

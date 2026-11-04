@@ -638,3 +638,19 @@ button#themes+ul.dropdown-menu {
   max-height: 230px;
   overflow-y: scroll;
 }
+
+/* Draft list containers and markers follow the text component's typography. */
+#Viewer .classic-text-content ul,
+#Viewer .classic-text-content ol,
+#Viewer .classic-text-content li {
+  font-family: inherit;
+  font-size: inherit;
+  line-height: inherit;
+  color: inherit;
+}
+
+#Viewer .classic-text-content ul,
+#Viewer .classic-text-content ol {
+  margin-top: 0;
+  margin-bottom: 0;
+}

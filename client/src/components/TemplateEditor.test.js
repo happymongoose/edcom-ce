@@ -1,7 +1,7 @@
 import React from 'react';
 import ReactDOM from 'react-dom';
 import TestUtils from 'react-dom/test-utils';
-import {ContentState, Editor, EditorState, Modifier, convertToRaw} from 'draft-js';
+import {ContentState, Editor, EditorState, Modifier, RichUtils, convertToRaw} from 'draft-js';
 import {TextPartDisplay} from './TemplateEditor';
 
 jest.mock('react-codemirror2', () => ({Controlled: () => null}));
@@ -104,4 +104,71 @@ it('preserves newline-only blocks without modifying the saved Draft content', ()
     ReactDOM.render(<TextPartDisplay key="export-fixture" {...props} />, root), TextPartDisplay);
   expect(convertToRaw(instance.state.editorState.getCurrentContent()).blocks.map(b => b.text))
     .toEqual(['\n', '\n\n', 'Next paragraph.']);
+});
+
+it('pastes paragraphs as separate blocks, preserving blank lines and trailing breaks after later edits', () => {
+  selectAll();
+  expect(editor.handlePastedText('First\r\n\r\nSecond\rThird\n', '<p>ignored formatting</p>', editor.state.editorState)).toBe('handled');
+  let state = editor.state.editorState, content = state.getCurrentContent();
+  expect(content.getBlocksAsArray().map(b => b.getText())).toEqual(['First', '', 'Second', 'Third', '']);
+  const block = content.getBlocksAsArray()[2];
+  const selection = state.getSelection().merge({anchorKey: block.getKey(), focusKey: block.getKey(), anchorOffset: 0, focusOffset: 0});
+  editor.handleChange(EditorState.push(state, Modifier.insertText(content, selection, 'Edited '), 'insert-characters'));
+  expect(editor.state.editorState.getCurrentContent().getBlocksAsArray().map(b => b.getText()))
+    .toEqual(['First', '', 'Edited Second', 'Third', '']);
+  editor.handleChange(EditorState.undo(editor.state.editorState));
+  expect(editor.state.editorState.getCurrentContent().getPlainText()).toBe('First\n\nSecond\nThird\n');
+});
+it('handles bold, italic and underline commands without changing text or line breaks', () => {
+  selectAll();
+  const text = editor.state.editorState.getCurrentContent().getPlainText();
+  ['bold', 'italic', 'underline'].forEach(command => expect(editor.handleKeyCommand(command, editor.state.editorState)).toBe('handled'));
+  const blocks = convertToRaw(editor.state.editorState.getCurrentContent()).blocks;
+  blocks.forEach(block => expect(block.inlineStyleRanges.map(r => r.style).sort()).toEqual(['BOLD', 'ITALIC', 'UNDERLINE']));
+  expect(editor.state.editorState.getCurrentContent().getPlainText()).toBe(text);
+  expect(editor.handleKeyCommand('unsupported-command', editor.state.editorState)).toBe('not-handled');
+});
+it('toggles list types across the saved selection and back without losing inline styles', () => {
+  selectAll();editor.onBold();
+  const before = convertToRaw(editor.state.editorState.getCurrentContent());
+  editor.onList('unordered-list-item');
+  expect(convertToRaw(editor.state.editorState.getCurrentContent()).blocks.map(b => b.type)).toEqual(['unordered-list-item', 'unordered-list-item']);
+  editor.onList('ordered-list-item');
+  expect(convertToRaw(editor.state.editorState.getCurrentContent()).blocks.map(b => b.type)).toEqual(['ordered-list-item', 'ordered-list-item']);
+  editor.onList('ordered-list-item');
+  expect(convertToRaw(editor.state.editorState.getCurrentContent()).blocks.map(b => b.type)).toEqual(['unstyled', 'unstyled']);
+  expect(convertToRaw(editor.state.editorState.getCurrentContent()).blocks.map(b => b.inlineStyleRanges)).toEqual(before.blocks.map(b => b.inlineStyleRanges));
+});
+it('pastes list items with the current inline style and list depth', () => {
+  editor.handleChange(RichUtils.toggleBlockType(editor.state.editorState, 'ordered-list-item'));
+  editor.handleChange(RichUtils.toggleInlineStyle(editor.state.editorState, 'BOLD'));
+  editor.handlePastedText('One\nTwo', null, editor.state.editorState);
+  const blocks = convertToRaw(editor.state.editorState.getCurrentContent()).blocks;
+  expect(blocks[0].type).toBe('ordered-list-item');expect(blocks[1].type).toBe('ordered-list-item');
+  expect(blocks[0].inlineStyleRanges).toContainEqual({offset: 0, length: 3, style: 'BOLD'});
+  expect(blocks[1].inlineStyleRanges).toContainEqual({offset: 0, length: 3, style: 'BOLD'});
+});
+it('exits an empty list item with Enter and preserves Shift+Enter as a soft break', () => {
+  const empty = EditorState.createWithContent(ContentState.createFromText(''));
+  editor.handleChange(RichUtils.toggleBlockType(empty, 'unordered-list-item'));
+  expect(editor.handleReturn({shiftKey: false}, editor.state.editorState)).toBe('handled');
+  expect(editor.state.editorState.getCurrentContent().getFirstBlock().getType()).toBe('unstyled');
+  expect(editor.handleReturn({shiftKey: true}, editor.state.editorState)).toBe('handled');
+  expect(editor.state.editorState.getCurrentContent().getFirstBlock().getText()).toBe('\n');
+});
+it('exports semantic lists with inherited typography and no paragraph-spacing changes', () => {
+  const content = {...props.content, blocks: props.content.blocks.map(b => ({...b, type: 'unordered-list-item'}))};
+  const display = {...style, displayOnly: true};
+  ReactDOM.render(<TextPartDisplay key="list-export" {...props} content={content} getPartStyles={() => display} getPartStylesDisplay={() => display}/>, root);
+  const list = root.querySelector('ul');expect(list).not.toBe(null);expect(list.querySelectorAll('li')).toHaveLength(2);
+  [list, ...Array.from(list.querySelectorAll('li'))].forEach(el => {
+    expect(el.style.fontFamily).toBe('inherit');expect(el.style.fontSize).toBe('inherit');expect(el.style.lineHeight).toBe('inherit');
+  });
+});
+
+it('replaces selected text with a soft break instead of failing on Shift+Enter', () => {
+  selectAll();
+  expect(editor.handleReturn({shiftKey: true}, editor.state.editorState)).toBe('handled');
+  expect(editor.state.editorState.getCurrentContent().getPlainText()).toBe('\n');
+  expect(editor.state.editorState.getSelection().isCollapsed()).toBe(true);
 });
