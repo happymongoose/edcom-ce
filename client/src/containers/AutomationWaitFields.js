@@ -1,5 +1,5 @@
 import React from 'react';
-import { FormControl } from 'react-bootstrap';
+import { Button, FormControl } from 'react-bootstrap';
 import moment from 'moment';
 
 const units = ['days', 'hours', 'minutes'];
@@ -89,6 +89,8 @@ export default function AutomationWaitFields({duration, waitUntil, calendar, onC
         <label htmlFor={idPrefix + '-calendar-time'}>Release time (optional)</label>
         <FormControl type="time" id={idPrefix + '-calendar-time'} aria-label="Day wait release time" value={calendar.time}
           onChange={event => onCalendarChange({...calendar, time: event.target.value})} />
+        <div><Button type="button" bsStyle="link" bsSize="small" disabled={!calendar.time}
+          onClick={() => onCalendarChange({...calendar, time: ''})}>Clear time</Button></div>
         <label htmlFor={idPrefix + '-calendar-zone'}>Time zone</label>
         <FormControl type="text" list={idPrefix + '-zones'} id={idPrefix + '-calendar-zone'} aria-label="Day wait time zone"
           value={calendar.timezone} placeholder="Europe/London" onChange={event => onCalendarChange({...calendar, timezone: event.target.value})} />

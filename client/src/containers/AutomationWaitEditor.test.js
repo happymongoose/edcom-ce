@@ -334,3 +334,24 @@ it('offers and persists every named day with the selected release time',async()=
     expect(container.querySelector('.automation-wait-preview-node').textContent).toContain(name.charAt(0).toUpperCase()+name.slice(1));
   }
 });
+
+it('clears the optional release time through page Save and reload without restoring a default',async()=>{
+  let stored={...definition(),id:'test',status:'draft'};
+  axios.get.mockImplementation(url=>Promise.resolve({data:url==='/api/automations/test'?clone(stored):url.indexOf('/enrolments')!==-1?{summary:{}}:url.indexOf('/preflight')!==-1?{}:[]}));
+  axios.patch.mockImplementation((url,payload)=>{stored={...stored,...clone(payload)};return Promise.resolve({data:clone(stored)});});
+  owner=ReactDOM.render(<Automation history={{location:{search:''}}} match={{params:{id:'test'}}}/>,container);await tick();
+  editor=TestUtils.findRenderedComponentWithType(owner,AutomationWorkflowEditor);TestUtils.Simulate.click(button(container,'Visual preview'));open();
+  change('mode','calendar');change('calendar-days','weekday');change('calendar-time','06:30');
+  const before=clone(owner.state.data);
+  expect(button(dialog(),'Clear time').type).toBe('button');
+  TestUtils.Simulate.click(button(dialog(),'Clear time'));
+  expect(field('calendar-time').value).toBe('');expect(button(dialog(),'Clear time').disabled).toBe(true);
+  expect(button(dialog(),'Save').disabled).toBe(false);expect(owner.state.data).toEqual(before);
+  expect(axios.patch.mock.calls.length).toBe(0);
+  TestUtils.Simulate.click(button(dialog(),'Save'));TestUtils.Simulate.click(button(container,'Save'));await tick();
+  expect(axios.patch.mock.calls.length).toBe(1);
+  expect(axios.patch.mock.calls[0][1].draft.nodes[1].wait_calendar).toEqual({days:'weekday',time:'',timezone:'Europe/London',version:2});
+  await owner.reloadData();open();expect(field('calendar-time').value).toBe('');
+  expect(field('calendar-days').value).toBe('weekday');expect(field('calendar-zone').value).toBe('Europe/London');
+  expect(button(dialog(),'Clear time').disabled).toBe(true);
+});
