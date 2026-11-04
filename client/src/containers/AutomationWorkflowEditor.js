@@ -13,7 +13,7 @@ import AutomationTargetField, { automationTargetOptions, automationTargetError, 
 import AutomationEmailField, { automationEmailSelectionError } from "./AutomationEmailField";
 import AutomationTagsField, {automationTags, automationTagsError, withAutomationTags} from './AutomationTagsField';
 import AutomationTagField, { automationTagError } from "./AutomationTagField";
-import AutomationWaitFields, { automationWaitError, withAutomationWait } from "./AutomationWaitFields";
+import AutomationWaitFields, { automationWaitError, withAutomationWait, automationWaitValues, automationCalendarSummary } from "./AutomationWaitFields";
 import automationPendingRemovals from "./automationPendingRemovals";
 import AutomationGoToConnections from './AutomationGoToConnections';
 import AutomationViewport from './AutomationViewport';
@@ -34,7 +34,7 @@ export function automationNodeTypeLabel(type) {
   if (type === 'remove_from_list') {
     return 'Remove from list';
   }
-  if (type === 'wait_duration') {
+  if (type === 'wait_duration' || type === 'wait_calendar') {
     return 'Wait';
   }
   if (type === 'if_has_tag') {
@@ -263,8 +263,8 @@ export function automationNodeSummary(node, options) {
     return (node.type === 'add_to_list' ? 'Add to ' : 'Remove from ') + (ids.length > 1 ? 'lists: ' : 'list: ') +
       ids.map(id => optionName(listOptions, id) || 'Selected list not found').join(', ');
   }
-  if (node.type === 'wait_duration') {
-    return node.wait_until !== undefined ? 'Wait until: ' + (node.wait_until ? moment(node.wait_until).format('LLL') : 'Choose date and time') : 'Wait: ' + durationSummary(node.duration || {});
+  if (node.type === 'wait_duration' || node.type === 'wait_calendar') {
+    return node.wait_calendar ? automationCalendarSummary(node.wait_calendar) : node.wait_until !== undefined ? 'Wait until: ' + (node.wait_until ? moment(node.wait_until).format('LLL') : 'Choose date and time') : 'Wait: ' + durationSummary(node.duration || {});
   }
   if (node.type === 'if_has_tag') {
     return 'If has tag: ' + (node.draft_tag || 'No tag selected') +
@@ -461,8 +461,8 @@ function automationWorkflowPreviewSummary(node, options) {
   if (node.type === 'add_to_list' || node.type === 'remove_from_list') {
     return automationLists(node).filter(Boolean).map(id => optionName(listOptions, id) || 'Selected list not found').join(', ') || 'No list selected';
   }
-  if (node.type === 'wait_duration') {
-    return node.wait_until !== undefined ? (node.wait_until ? moment(node.wait_until).format('LLL') : 'Choose date and time') : durationSummary(node.duration || {});
+  if (node.type === 'wait_duration' || node.type === 'wait_calendar') {
+    return node.wait_calendar ? automationCalendarSummary(node.wait_calendar) : node.wait_until !== undefined ? (node.wait_until ? moment(node.wait_until).format('LLL') : 'Choose date and time') : durationSummary(node.duration || {});
   }
   if (node.type === 'if_has_tag' || node.type === 'if_missing_tag') {
     return node.draft_tag || 'No tag selected';
@@ -746,6 +746,7 @@ export function automationWorkflowPreviewSummaryInline(type) {
     'add_to_list',
     'remove_from_list',
     'wait_duration',
+    'wait_calendar',
     'go_to',
   ], type);
 }
@@ -1253,15 +1254,16 @@ class AutomationWorkflowEditor extends Component {
   }
 
   openNodeEditor = (id, type) => {
-    if (!_.contains(['wait_duration', 'add_tag', 'remove_tag', 'send_email', 'add_to_list', 'remove_from_list', 'enrol_automation', 'remove_automation'], type)) return;
+    if (!_.contains(['wait_duration', 'wait_calendar', 'add_tag', 'remove_tag', 'send_email', 'add_to_list', 'remove_from_list', 'enrol_automation', 'remove_automation'], type)) return;
     const matches = (this.props.nodes || []).filter(node => node.id === id);
     const original = matches.length === 1 && matches[0].type === type ?
       JSON.parse(JSON.stringify(matches[0])) : null;
     this.setState({
       nodeEdit: {
         id: id, type: type, original: original,
-        duration: type === 'wait_duration' ? {...((original || {}).duration || {days: 0, hours: 0, minutes: 5})} : undefined,
+        duration: (type === 'wait_duration' || type === 'wait_calendar') ? {...((original || {}).duration || {days: 0, hours: 0, minutes: 5})} : undefined,
         wait_until: (original || {}).wait_until,
+        wait_calendar: (original || {}).wait_calendar ? {...original.wait_calendar} : undefined,
         list_ids: _.contains(['add_to_list', 'remove_from_list'], type) ? automationLists(original || {}) : undefined,
         automation_id: ['enrol_automation', 'remove_automation'].includes(type) ? (original || {}).automation_id || '' : undefined,
         automation_email_id: type === 'send_email' ? (original || {}).automation_email_id || '' : undefined,
@@ -1307,7 +1309,7 @@ class AutomationWorkflowEditor extends Component {
     if (edit.type === 'send_email') {
       return automationEmailSelectionError(edit.automation_email_id, automationEmailOptions(this.props.emails || []));
     }
-    return edit.type === 'wait_duration' ? automationWaitError(edit.duration, edit.wait_until) : automationTagsError(edit.tags);
+    return ['wait_duration', 'wait_calendar'].includes(edit.type) ? automationWaitError(edit.duration, edit.wait_until, edit.wait_calendar) : automationTagsError(edit.tags);
   }
 
   nodeTargetError(edit, nodes) {
@@ -1332,7 +1334,7 @@ class AutomationWorkflowEditor extends Component {
       this.setState({nodeEditError: this.nodeTargetError(edit, this.props.nodes)});
       return;
     }
-    const patch = ['enrol_automation', 'remove_automation'].includes(edit.type) ? {automation_id: edit.automation_id} : edit.type === 'wait_duration' ? withAutomationWait({}, edit) : _.contains(['add_to_list', 'remove_from_list'], edit.type) ? withAutomationLists({}, edit.list_ids) : edit.type === 'send_email' ? {automation_email_id: edit.automation_email_id} : withAutomationTags({}, edit.tags);
+    const patch = ['enrol_automation', 'remove_automation'].includes(edit.type) ? {automation_id: edit.automation_id} : ['wait_duration', 'wait_calendar'].includes(edit.type) ? withAutomationWait({}, edit) : _.contains(['add_to_list', 'remove_from_list'], edit.type) ? withAutomationLists({}, edit.list_ids) : edit.type === 'send_email' ? {automation_email_id: edit.automation_email_id} : withAutomationTags({}, edit.tags);
     this.nodeCommitPending = true;
     this.setState({nodeSaving: true});
     let committed = false;
@@ -1342,7 +1344,7 @@ class AutomationWorkflowEditor extends Component {
         return nodes;
       }
       committed = true;
-      return nodes.map(node => node.id === edit.id ? (['add_tag', 'remove_tag'].includes(edit.type) ? withAutomationTags(node, edit.tags) : ['add_to_list', 'remove_from_list'].includes(edit.type) ? withAutomationLists(node, edit.list_ids) : edit.type === 'wait_duration' ? withAutomationWait(node, edit) : {...node, ...patch}) : node);
+      return nodes.map(node => node.id === edit.id ? (['add_tag', 'remove_tag'].includes(edit.type) ? withAutomationTags(node, edit.tags) : ['add_to_list', 'remove_from_list'].includes(edit.type) ? withAutomationLists(node, edit.list_ids) : ['wait_duration', 'wait_calendar'].includes(edit.type) ? withAutomationWait(node, edit) : {...node, ...patch}) : node);
     }}}}, () => {
       this.nodeCommitPending = false;
       this.setState({
@@ -1355,7 +1357,7 @@ class AutomationWorkflowEditor extends Component {
 
   renderNodeEditor() {
     const edit = this.state.nodeEdit;
-    const isWait = !edit || edit.type === 'wait_duration';
+    const isWait = !edit || ['wait_duration', 'wait_calendar'].includes(edit.type);
     const label = edit ? automationNodeTypeLabel(edit.type) : 'Wait';
     const fieldError = edit && this.nodeFieldError(edit);
     const targetError = edit && (this.nodeTargetError(edit, this.props.nodes) || this.state.nodeEditError);
@@ -1381,7 +1383,9 @@ class AutomationWorkflowEditor extends Component {
             /> : isWait ? <AutomationWaitFields
               duration={edit.duration}
               waitUntil={edit.wait_until}
-              onModeChange={mode => this.setState({nodeEdit: {...edit, wait_until: mode === 'until' ? '' : undefined}})}
+              calendar={edit.wait_calendar}
+              onCalendarChange={value => this.setState({nodeEdit: {...edit, wait_calendar: value}, nodeEditError: ''})}
+              onModeChange={mode => this.setState({nodeEdit: {...edit, ...automationWaitValues(mode, edit)}, nodeEditError: ''})}
               onDateChange={value => this.setState({nodeEdit: {...edit, wait_until: value}})}
               idPrefix={fieldId}
               invalid={!!fieldError}
@@ -1466,12 +1470,14 @@ class AutomationWorkflowEditor extends Component {
       );
     }
 
-    if (node.type === 'wait_duration') {
+    if (node.type === 'wait_duration' || node.type === 'wait_calendar') {
       return (
         <AutomationWaitFields
           duration={node.duration}
           waitUntil={node.wait_until}
-          onModeChange={mode => this.props.update({draft: {nodes: {[index]: {$apply: current => withAutomationWait(current, mode === 'until' ? {wait_until: ''} : {duration: {days: 0, hours: 0, minutes: 5}})}}}})}
+          calendar={node.wait_calendar}
+          onCalendarChange={value => this.props.update({draft: {nodes: {[index]: {$apply: current => withAutomationWait(current, {wait_calendar: value})}}}})}
+          onModeChange={mode => this.props.update({draft: {nodes: {[index]: {$apply: current => withAutomationWait(current, automationWaitValues(mode, current))}}}})}
           onDateChange={value => this.props.update({draft: {nodes: {[index]: {$apply: current => withAutomationWait(current, {wait_until: value})}}}})}
           idPrefix={'wait-' + node.id}
           onChange={this.nodeDurationChange.bind(this, index)}
@@ -1952,7 +1958,7 @@ class AutomationWorkflowEditor extends Component {
     const node = edit.nodes.find(item => item.id === edit.id);
     if (!node || !(node.label || '').trim()) return 'Enter a step label.';
     if (['enrol_automation', 'remove_automation'].includes(node.type)) return automationTargetError(node.automation_id, this.targetAutomationOptions(node.type));
-    if (node.type === 'wait_duration') return automationWaitError(node.duration, node.wait_until);
+    if (['wait_duration', 'wait_calendar'].includes(node.type)) return automationWaitError(node.duration, node.wait_until, node.wait_calendar);
     if (['add_tag', 'remove_tag'].includes(node.type)) return automationTagsError(automationTags(node));
     if (_.contains(['if_has_tag', 'if_missing_tag'], node.type)) {
       const error = automationTagError(node.draft_tag);
@@ -1996,7 +2002,7 @@ class AutomationWorkflowEditor extends Component {
       const fieldError = this.structureFieldError(edit);
       if (fieldError) throw new Error(fieldError);
       let next = edit.mode === 'delete' ? (edit.deletePlan ? edit.deletePlan.nodes : removeStep(edit.original, edit.id, edit.replacement)) : edit.nodes;
-      next = next.map(node => node.type === 'wait_duration' && node.id === edit.id ?
+      next = next.map(node => ['wait_duration', 'wait_calendar'].includes(node.type) && node.id === edit.id ?
         withAutomationWait(node, node) : node);
       const error = structureError(next);
       if (error) throw new Error(error);
@@ -2410,7 +2416,7 @@ class AutomationWorkflowEditor extends Component {
       if (!item.terminal_label) {
         return null;
       }
-      const Terminal = _.contains(['wait_duration', 'add_tag', 'remove_tag', 'send_email', 'add_to_list', 'remove_from_list', 'enrol_automation', 'remove_automation'], item.type) ? 'span' : 'div';
+      const Terminal = _.contains(['wait_duration', 'wait_calendar', 'add_tag', 'remove_tag', 'send_email', 'add_to_list', 'remove_from_list', 'enrol_automation', 'remove_automation'], item.type) ? 'span' : 'div';
       return (
         <Terminal
           style={{
@@ -2505,7 +2511,7 @@ class AutomationWorkflowEditor extends Component {
     const inlineSummary = automationWorkflowPreviewSummaryInline(item.type);
     const compound = item.type === 'if_conditions';
     const structural = compound || item.type === 'go_to';
-    const editable = structural || _.contains(['wait_duration', 'add_tag', 'remove_tag', 'send_email', 'add_to_list', 'remove_from_list', 'enrol_automation', 'remove_automation'], item.type);
+    const editable = structural || _.contains(['wait_duration', 'wait_calendar', 'add_tag', 'remove_tag', 'send_email', 'add_to_list', 'remove_from_list', 'enrol_automation', 'remove_automation'], item.type);
     const editLabel = automationNodeTypeLabel(item.type);
     const Card = editable ? 'button' : 'div';
     const Content = editable ? 'span' : 'div';
@@ -2513,7 +2519,7 @@ class AutomationWorkflowEditor extends Component {
       <div>
       <Card
         type={editable ? 'button' : undefined}
-        className={editable ? (structural ? 'automation-condition-preview-node' : item.type === 'wait_duration' ? 'automation-wait-preview-node' : _.contains(['add_to_list', 'remove_from_list'], item.type) ? 'automation-list-preview-node' : ['enrol_automation', 'remove_automation'].includes(item.type) ? 'automation-target-preview-node' : item.type === 'send_email' ? 'automation-email-preview-node' : 'automation-tag-preview-node') : undefined}
+        className={editable ? (structural ? 'automation-condition-preview-node' : ['wait_duration', 'wait_calendar'].includes(item.type) ? 'automation-wait-preview-node' : _.contains(['add_to_list', 'remove_from_list'], item.type) ? 'automation-list-preview-node' : ['enrol_automation', 'remove_automation'].includes(item.type) ? 'automation-target-preview-node' : item.type === 'send_email' ? 'automation-email-preview-node' : 'automation-tag-preview-node') : undefined}
         aria-label={editable ? 'Edit ' + editLabel + ' step ' + item.step + ': ' + item.summary : undefined}
         onClick={editable ? event => {
           if (this.state.goToSelection) return;

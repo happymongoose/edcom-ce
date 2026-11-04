@@ -1,5 +1,6 @@
 import falcon
 from . import automation_subject_tests as subject_tests
+from .automation_waits import validate_calendar, calendar_allowed, calendar_deadline
 import copy
 import hashlib
 import email.utils
@@ -330,12 +331,16 @@ WAIT_DURATION_SCHEMA = {
 WAIT_DURATION_NODE_SCHEMA = {
     "type": "object",
     "required": ["id", "type", "label"],
-    "oneOf": [{"required": ["duration"]}, {"required": ["wait_until"]}],
+    "oneOf": [
+        {"required": ["duration"], "not": {"anyOf": [{"required": ["wait_until"]}, {"required": ["wait_calendar"]}]}, "properties": {"type": {"enum": ["wait_duration"]}}},
+        {"required": ["wait_until"], "not": {"anyOf": [{"required": ["duration"]}, {"required": ["wait_calendar"]}]}, "properties": {"type": {"enum": ["wait_duration"]}}},
+        {"required": ["wait_calendar"], "not": {"anyOf": [{"required": ["duration"]}, {"required": ["wait_until"]}]}, "properties": {"type": {"enum": ["wait_calendar"]}}},
+    ],
     "properties": {
         "id": NODE_ID_SCHEMA,
         "type": {
             "type": "string",
-            "enum": ["wait_duration"],
+            "enum": ["wait_duration", "wait_calendar"],
         },
         "label": {
             "type": "string",
@@ -344,6 +349,13 @@ WAIT_DURATION_NODE_SCHEMA = {
         },
         "duration": WAIT_DURATION_SCHEMA,
         "wait_until": {"type": "string", "maxLength": 64},
+        "wait_calendar": {
+            "type": "object", "required": ["days", "time", "timezone"],
+            "properties": {"days": {"enum": ["weekday", "weekend"]},
+                           "time": {"type": "string", "maxLength": 5},
+                           "timezone": {"type": "string", "minLength": 1, "maxLength": 100}},
+            "additionalProperties": False,
+        },
     },
     "additionalProperties": False,
 }
@@ -1404,6 +1416,8 @@ def _wait_deadline(value: Any) -> datetime:
 
 
 def _compatible_wait(old: JsonObj, new: JsonObj) -> bool:
+    if old.get("type") == "wait_calendar" or new.get("type") == "wait_calendar":
+        return old.get("type") == new.get("type") and old.get("wait_calendar") == new.get("wait_calendar")
     return new.get("type") == "wait_duration" and ("wait_until" in old) == ("wait_until" in new)
 
 
@@ -1893,7 +1907,12 @@ def _published_snapshot(db: DB, automation: JsonObj) -> JsonObj:
                     "Send email node at step %s must reference an email from this automation."
                     % (index + 1)
                 )
-        if node.get("type") == "wait_duration" and "wait_until" in node:
+        if node.get("type") == "wait_calendar":
+            try:
+                validate_calendar(node.get("wait_calendar"))
+            except ValueError as error:
+                _validation_error(str(error))
+        elif node.get("type") == "wait_duration" and "wait_until" in node:
             _wait_deadline(node["wait_until"])
         elif node.get("type") == "wait_duration":
             total_minutes = _duration_minutes(node.get("duration", {}))
@@ -4335,7 +4354,7 @@ def _publish_review(automation: JsonObj) -> JsonObj:
     }
 
 
-MOVABLE_NODE_TYPES = {"add_tag", "remove_tag", "add_to_list", "remove_from_list", "send_email", "wait_duration"}
+MOVABLE_NODE_TYPES = {"add_tag", "remove_tag", "add_to_list", "remove_from_list", "send_email", "wait_duration", "wait_calendar"}
 
 
 def _move_placement(nodes: List[JsonObj], node_id: str) -> JsonObj:
@@ -6103,7 +6122,7 @@ def _run_next_automation_enrolment(
 
         node = nodes[node_index]
         node_type = node.get("type")
-        if node_type not in ("add_tag", "remove_tag", "add_to_list", "remove_from_list", "enrol_automation", "remove_automation", "wait_duration", "if_has_tag", "if_missing_tag", "if_conditions", "if_opened_email", "if_clicked_email", "go_to", "send_email", "exit"):
+        if node_type not in ("add_tag", "remove_tag", "add_to_list", "remove_from_list", "enrol_automation", "remove_automation", "wait_duration", "wait_calendar", "if_has_tag", "if_missing_tag", "if_conditions", "if_opened_email", "if_clicked_email", "go_to", "send_email", "exit"):
             raise falcon.HTTPBadRequest(
                 title="Unsupported automation node",
                 description=(
@@ -6113,10 +6132,10 @@ def _run_next_automation_enrolment(
                 ),
             )
 
-        if original_status == "waiting" and node_type != "wait_duration":
+        if original_status == "waiting" and node_type not in ("wait_duration", "wait_calendar"):
             raise falcon.HTTPBadRequest(
                 title="Enrolment wait state is invalid",
-                description="Waiting enrolments must remain on a wait_duration node.",
+                description="Waiting enrolments must remain on a wait node.",
             )
 
         if original_status == "waiting":
@@ -6215,21 +6234,19 @@ def _run_next_automation_enrolment(
                 }
             )
 
-            if node_index + 1 < len(nodes):
-                enrolment_update = {
-                    "status": "ready",
-                    "current_node_id": nodes[node_index + 1]["id"],
-                    "wake_at": None,
-                    "wait": None,
-                    "modified": now,
-                }
+            calendar = wait.get("wait_calendar")
+            if node_type == "wait_calendar" and calendar is None:
+                raise falcon.HTTPBadRequest(title="Calendar wait policy is missing")
+            if calendar is not None and not skip_wait and not calendar_allowed(calendar, now_dt):
+                wake_at = _iso_datetime(calendar_deadline(calendar, now_dt))
+                wait = {**wait, "wake_at": wake_at, "wait_until": wake_at}
+                success_data.update({"status": "waiting", "action": "wait_day_rescheduled", "wake_at": wake_at, "wait_calendar": calendar})
+                enrolment_update = {"status": "waiting", "wake_at": wake_at, "wait": wait, "modified": now}
+            elif node_index + 1 < len(nodes):
+                enrolment_update = {"status": "ready", "current_node_id": nodes[node_index + 1]["id"],
+                                    "wake_at": None, "wait": None, "modified": now}
             else:
-                enrolment_update = {
-                    "status": "completed",
-                    "wake_at": None,
-                    "wait": None,
-                    "modified": now,
-                }
+                enrolment_update = {"status": "completed", "wake_at": None, "wait": None, "modified": now}
         elif node_type in ("enrol_automation", "remove_automation"):
             # Side effects are deferred to the atomic acknowledgement below.
             enrolment_update = {"status": "ready" if node_index + 1 < len(nodes) else "completed", "modified": now}
@@ -6316,9 +6333,15 @@ def _run_next_automation_enrolment(
             enrolment_update = {"status": "ready" if node_index + 1 < len(nodes) else "completed", "modified": now}
             if node_index + 1 < len(nodes):
                 enrolment_update["current_node_id"] = nodes[node_index + 1]["id"]
-        elif node_type == "wait_duration":
+        elif node_type in ("wait_duration", "wait_calendar"):
             duration = node.get("duration") or {}
-            deadline = _wait_deadline(node["wait_until"]) if "wait_until" in node else None
+            calendar = copy.deepcopy(node.get("wait_calendar")) if node_type == "wait_calendar" else None
+            if node_type == "wait_calendar":
+                try:
+                    validate_calendar(calendar)
+                except ValueError as error:
+                    raise falcon.HTTPBadRequest(title="Calendar wait is invalid", description=str(error))
+            deadline = calendar_deadline(calendar, now_dt) if calendar is not None else (_wait_deadline(node["wait_until"]) if "wait_until" in node else None)
             wake_at = _iso_datetime(deadline) if deadline is not None else _wake_at(now_dt, duration)
             success_data.update(
                 {
@@ -6335,6 +6358,7 @@ def _run_next_automation_enrolment(
                 "wait": {
                     "node_id": current_node_id,
                     "duration": duration,
+                    **({"wait_calendar": calendar} if calendar is not None else {}),
                     **({"wait_until": wake_at} if deadline is not None else {}),
                     "started_at": now,
                     "wake_at": wake_at,
@@ -6342,6 +6366,8 @@ def _run_next_automation_enrolment(
                 },
                 "modified": now,
             }
+            if calendar is not None:
+                success_data["wait_calendar"] = calendar
             if deadline is not None:
                 success_data["wait_until"] = wake_at
                 if deadline <= now_dt:

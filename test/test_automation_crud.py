@@ -2352,3 +2352,22 @@ class TestAutomationCRUD(test_base.TestBase):
         self.assertIn('"another"', result.json["description"])
         self.assertNotIn("private-label", result.text)
         self.assertEqual(self.user_get(path), before)
+
+    def test_calendar_wait_publish_preserves_valid_policy_and_rejects_invalid_fields(self):
+        good={"days":"weekday","time":"09:00","timezone":"Europe/London"}
+        for policy, message in [({**good,"time":"24:00"},"release time"),({**good,"timezone":"Mars/Nope"},"timezone")]:
+            node={"id":"wait","type":"wait_calendar","label":"Wait","wait_calendar":policy}
+            self.assert_publish_fails(self.workflow_with_nodes([node]),message)
+        for mode in ("weekday","weekend"):
+            a=self.create_tracked_automation("Calendar wait")
+            node={"id":"wait","type":"wait_calendar","label":"Wait","wait_calendar":{**good,"days":mode}}
+            self.user_patch("/api/automations/%s" % a["id"],json=self.workflow_with_nodes([node]))
+            self.assertEqual(self.user_publish(a["id"])["published"]["nodes"][0],node)
+
+    def test_calendar_wait_schema_rejects_mixed_modes_and_wrong_node_type(self):
+        from jsonschema import validate, ValidationError
+        from api.automations import WAIT_DURATION_NODE_SCHEMA
+        node={"id":"wait","type":"wait_calendar","label":"Wait","wait_calendar":{"days":"weekday","time":"09:00","timezone":"UTC"}}
+        for extra in [{"duration":{"days":0,"hours":0,"minutes":5}}, {"wait_until":"2030-01-01T09:00:00Z"}, {"type":"wait_duration"}]:
+            with self.subTest(extra=extra),self.assertRaises(ValidationError):
+                validate({**node,**extra},WAIT_DURATION_NODE_SCHEMA)

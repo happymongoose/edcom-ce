@@ -7354,3 +7354,135 @@ class TestAutomationExecution(test_base.TestBase):
             self.assertEqual(self.list_count(value), 1 if action == "add_to_list" else 0)
         self.assert_claim_cleared(self.enrolment_data(one["id"]))
         self.assert_claim_cleared(self.enrolment_data(two["id"]))
+
+    def calendar_automation(self, days="weekday", time="09:00", zone="Europe/London"):
+        node = {"id": "day_wait", "type": "wait_calendar", "label": "Day wait",
+                "wait_calendar": {"days": days, "time": time, "timezone": zone}}
+        a = self.create_automation(nodes=[node, {"id": "end", "type": "exit", "label": "End"}])
+        self.addCleanup(self.cleanup, a["id"])
+        return a
+
+    def test_calendar_wait_execution_all_seven_days_in_both_modes(self):
+        from unittest.mock import patch
+        for weekday in range(7):
+            for mode, offsets in [("weekday", [0, 0, 0, 0, 0, 2, 1]), ("weekend", [5, 4, 3, 2, 1, 0, 0])]:
+                with self.subTest(weekday=weekday, mode=mode):
+                    email, _ = self.create_contact()
+                    a = self.calendar_automation(mode)
+                    e = self.enrol(a["id"], email)
+                    now = datetime(2026, 11, 2, 12) + timedelta(days=weekday)
+                    with patch.object(automations, "datetime", wraps=datetime) as clock:
+                        clock.utcnow.return_value = now
+                        result = self.run_next(a["id"], e["id"])
+                        self.assertEqual(result.status_code, 200, result.text)
+                        state = result.json["enrolment"]
+                        self.assert_claim_cleared(state)
+                        if offsets[weekday] == 0:
+                            self.assertEqual(state["current_node_id"], "end")
+                            self.assertEqual(state["status"], "ready")
+                            self.assertIsNone(state.get("wait"))
+                        else:
+                            wake = (now + timedelta(days=offsets[weekday])).replace(hour=9)
+                            self.assertEqual(state["wake_at"], wake.isoformat() + "Z")
+                            self.assertEqual(state["wait"]["wait_calendar"]["days"], mode)
+                            clock.utcnow.return_value = wake - timedelta(microseconds=1)
+                            self.assertEqual(self.run_next(a["id"], e["id"]).status_code, 400)
+                            clock.utcnow.return_value = wake
+                            done = self.run_next(a["id"], e["id"])
+                            self.assertEqual(done.status_code, 200, done.text)
+                            self.assertEqual(done.json["enrolment"]["current_node_id"], "end")
+                            self.assert_claim_cleared(done.json["enrolment"])
+
+    def test_calendar_wait_late_processing_and_pause_resume_recheck_local_day(self):
+        from unittest.mock import patch
+        email, _ = self.create_contact();a = self.calendar_automation("weekend")
+        e = self.enrol(a["id"], email)
+        with patch.object(automations, "datetime", wraps=datetime) as clock:
+            clock.utcnow.return_value = datetime(2026, 11, 6, 12)
+            started = self.run_next(a["id"], e["id"])
+            self.assertEqual(started.status_code, 200, started.text)
+            self.user_post("/api/automations/%s/pause" % a["id"])
+            clock.utcnow.return_value = datetime(2026, 11, 9, 12)
+            self.user_post("/api/automations/%s/resume" % a["id"])
+            late = self.run_next(a["id"], e["id"])
+            self.assertEqual(late.status_code, 200, late.text)
+            self.assertEqual(late.json["enrolment"]["status"], "waiting")
+            self.assertEqual(late.json["enrolment"]["current_node_id"], "day_wait")
+            self.assertEqual(late.json["enrolment"]["wake_at"], "2026-11-14T09:00:00Z")
+            self.assertEqual(late.json["step_run"]["action"], "wait_day_rescheduled")
+            # A repeated scheduler attempt cannot advance before that new deadline.
+            again = self.run_next(a["id"], e["id"])
+            self.assertEqual(again.status_code, 400, again.text)
+            self.assert_claim_cleared(self.enrolment_data(e["id"]))
+            clock.utcnow.return_value = datetime(2026, 11, 14, 9)
+            done = self.run_next(a["id"], e["id"])
+            self.assertEqual(done.status_code, 200, done.text)
+            self.assertEqual(done.json["enrolment"]["current_node_id"], "end")
+
+    def test_calendar_wait_timezone_and_dst_deadline_survive_pause(self):
+        from unittest.mock import patch
+        for zone, entered, expected in [("Europe/London", datetime(2027,3,27,12), "2027-03-29T08:00:00Z"),
+                                         ("America/New_York", datetime(2026,11,9,0,30), "2026-11-09T14:00:00Z")]:
+            with self.subTest(zone=zone):
+                email, _ = self.create_contact();a = self.calendar_automation(zone=zone);e = self.enrol(a["id"],email)
+                with patch.object(automations,"datetime",wraps=datetime) as clock:
+                    clock.utcnow.return_value=entered
+                    first=self.run_next(a["id"],e["id"]);self.assertEqual(first.status_code,200,first.text)
+                    self.assertEqual(first.json["enrolment"]["wake_at"],expected)
+                    self.user_post("/api/automations/%s/pause" % a["id"])
+                    clock.utcnow.return_value=entered+timedelta(hours=1)
+                    self.user_post("/api/automations/%s/resume" % a["id"])
+                    self.assertEqual(self.enrolment_data(e["id"])["wake_at"],expected)
+
+    def test_calendar_wait_immediate_pass_does_not_reset_cycle_budget(self):
+        from unittest.mock import patch
+        email,_=self.create_contact()
+        nodes=[{"id":"day_wait","type":"wait_calendar","label":"Day wait","wait_calendar":{"days":"weekday","time":"09:00","timezone":"UTC"}},
+               {"id":"go","type":"go_to","label":"Repeat","target_node_id":"day_wait"}]
+        a=self.create_automation(nodes=nodes);self.addCleanup(self.cleanup,a["id"]);e=self.enrol(a["id"],email)
+        with patch.object(automations,"datetime",wraps=datetime) as clock:
+            clock.utcnow.return_value=datetime(2026,11,2,12)
+            first=self.run_next(a["id"],e["id"]);self.assertEqual(first.status_code,200,first.text)
+            self.assertGreater(first.json["enrolment"].get("transitions_without_wait",0),0)
+            self.run_next(a["id"],e["id"])
+            again=self.run_next(a["id"],e["id"])
+            self.assertIn(again.status_code,(200,400))
+            self.assertNotEqual(self.enrolment_data(e["id"]).get("transitions_without_wait"),0)
+
+    def test_calendar_wait_automatic_processor_reschedules_a_missed_weekend(self):
+        from unittest.mock import patch
+        email,_=self.create_contact();a=self.calendar_automation("weekend");e=self.enrol(a["id"],email)
+        with patch.object(automations,"datetime",wraps=datetime) as clock:
+            clock.utcnow.return_value=datetime(2026,11,6,12)
+            self.assertEqual(self.run_next(a["id"],e["id"]).status_code,200)
+            clock.utcnow.return_value=datetime(2026,11,9,12)
+            result=self.process_enrolments(automation_id=a["id"])
+            self.assertEqual(result.status_code,200,result.text)
+            state=self.enrolment_data(e["id"])
+            self.assertEqual(state["status"],"waiting");self.assertEqual(state["current_node_id"],"day_wait")
+            self.assertEqual(state["wake_at"],"2026-11-14T09:00:00Z")
+            count=len(self.step_runs(a["id"],e["id"]))
+            self.assertEqual(self.process_enrolments(automation_id=a["id"]).json["processed"],0)
+            self.assertEqual(len(self.step_runs(a["id"],e["id"])),count)
+            clock.utcnow.return_value=datetime(2026,11,14,9)
+            self.assertEqual(self.process_enrolments(automation_id=a["id"]).status_code,200)
+            self.assertEqual(self.enrolment_data(e["id"])["current_node_id"],"end")
+
+    def test_calendar_wait_policy_changes_require_explicit_review_for_occupied_waits(self):
+        from unittest.mock import patch
+        from copy import deepcopy
+        for field,value in [("days","weekday"),("time","14:30"),("timezone","America/New_York")]:
+            for paused in (False,True):
+                with self.subTest(field=field,paused=paused):
+                    email,_=self.create_contact();a=self.calendar_automation("weekend");e=self.enrol(a["id"],email);path="/api/automations/"+a["id"]
+                    with patch.object(automations,"datetime",wraps=datetime) as clock:
+                        clock.utcnow.return_value=datetime(2026,11,6,12)
+                        self.assertEqual(self.run_next(a["id"],e["id"]).status_code,200)
+                        if paused:self.user_post(path+"/pause")
+                        before=self.enrolment_data(e["id"])
+                        nodes=deepcopy(a["published"]["nodes"]);nodes[0]["wait_calendar"][field]=value
+                        self.user_patch(path,json={"draft":{"nodes":nodes}})
+                        impact=self.user_get(path+"/publish-impact")
+                        self.assertIn("incompatible_retained_wait",[x["code"] for x in impact["blockers"]])
+                        self.assertEqual(self.simulate_post(path+"/publish",headers=self.headers()).status_code,409)
+                        self.assertEqual(self.enrolment_data(e["id"]),before)

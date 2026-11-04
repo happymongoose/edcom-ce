@@ -269,3 +269,45 @@ it('accepts exact boundaries and rejects noninteger/nonfinite values', () => {
   expect(owner.state.data.draft.nodes[1]).toEqual(expected.draft.nodes[1]);
   expect(container.querySelector('.automation-wait-preview-node').textContent).toContain(absolute ? '2030' : '6 days');
 }));
+
+['weekday', 'weekend'].forEach(mode => it('edits, validates, cancels, saves and reloads a ' + mode + ' wait without publishing', async () => {
+  await mount();open();const before=clone(owner.state.data);
+  change('mode',mode);
+  expect(field('calendar-time').value).toBe('09:00');expect(field('calendar-zone').value).toBe('Europe/London');
+  expect(dialog().textContent).toContain('continue immediately');
+  change('calendar-zone','Mars/Nope');expect(button(dialog(),'Save').disabled).toBe(true);
+  change('calendar-zone','America/New_York');change('calendar-time','14:35');
+  expect(owner.state.data).toEqual(before);
+  TestUtils.Simulate.click(button(dialog(),'Cancel'));expect(owner.state.data).toEqual(before);
+  open();change('mode',mode);change('calendar-zone','America/New_York');change('calendar-time','14:35');
+  TestUtils.Simulate.click(button(dialog(),'Save'));
+  const node=owner.state.data.draft.nodes[1];
+  expect(node.type).toBe('wait_calendar');expect(node.wait_calendar).toEqual({days:mode,time:'14:35',timezone:'America/New_York'});
+  expect(node.duration).toBeUndefined();expect(node.wait_until).toBeUndefined();
+  expect(container.querySelector('.automation-wait-preview-node').textContent).toContain('14:35 America/New_York');
+  open();expect(field('mode').value).toBe(mode);expect(field('calendar-time').value).toBe('14:35');
+  change('mode',mode==='weekday'?'weekend':'weekday');expect(field('calendar-time').value).toBe('14:35');
+  change('mode','duration');TestUtils.Simulate.click(button(dialog(),'Save'));
+  expect(owner.state.data.draft.nodes[1].type).toBe('wait_duration');expect(owner.state.data.draft.nodes[1].wait_calendar).toBeUndefined();
+  expect(owner.state.data.draft.nodes.map(n=>n.id)).toEqual(before.draft.nodes.map(n=>n.id));
+}));
+it('validates all calendar fields without accepting malformed or mixed local values', () => {
+  const good={days:'weekday',time:'09:00',timezone:'Europe/London'};
+  expect(automationWaitError(undefined,undefined,good)).toBe('');
+  [null,{}, {...good,days:'holiday'}, {...good,time:'24:00'}, {...good,time:''}, {...good,timezone:''}, {...good,timezone:'Mars/Nope'}]
+    .forEach(value=>expect(automationWaitError(undefined,undefined,value)).not.toBe(''));
+});
+
+['weekday','weekend'].forEach(mode=>it('saves a '+mode+' policy through the real page payload and reload without publishing',async()=>{
+  let stored={...definition(),id:'test',status:'draft'};
+  axios.get.mockImplementation(url=>Promise.resolve({data:url==='/api/automations/test'?clone(stored):url.indexOf('/enrolments')!==-1?{summary:{}}:url.indexOf('/preflight')!==-1?{}:[]}));
+  axios.patch.mockImplementation((url,payload)=>{stored={...stored,...clone(payload)};return Promise.resolve({data:clone(stored)});});
+  owner=ReactDOM.render(<Automation history={{location:{search:''}}} match={{params:{id:'test'}}}/>,container);await tick();
+  editor=TestUtils.findRenderedComponentWithType(owner,AutomationWorkflowEditor);TestUtils.Simulate.click(button(container,'Visual preview'));open();
+  change('mode',mode);change('calendar-time','08:15');change('calendar-zone','Europe/London');TestUtils.Simulate.click(button(dialog(),'Save'));
+  expect(axios.patch.mock.calls.length).toBe(0);TestUtils.Simulate.click(button(container,'Save'));await tick();
+  expect(axios.patch.mock.calls.length).toBe(1);const expected=definition();delete expected.draft.nodes[1].duration;
+  expected.draft.nodes[1].type='wait_calendar';expected.draft.nodes[1].wait_calendar={days:mode,time:'08:15',timezone:'Europe/London'};
+  expect(axios.patch.mock.calls[0]).toEqual(['/api/automations/test',expected]);await owner.reloadData();
+  expect(owner.state.data.draft.nodes[1]).toEqual(expected.draft.nodes[1]);open();expect(field('mode').value).toBe(mode);expect(field('calendar-time').value).toBe('08:15');
+}));

@@ -1109,7 +1109,8 @@ div.ed-table.extra-pad {
 .automation-list-preview-node:hover,
 .automation-list-preview-node:focus {
   outline: 2px solid #3f77ff;
-  outline-offset: 2px;
+  /* Keep all four edges inside the clipped, scaled automation canvas. */
+  outline-offset: -2px;
 }
 
 .automation-go-to-prompt {

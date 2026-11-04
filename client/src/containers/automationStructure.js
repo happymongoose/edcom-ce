@@ -2,7 +2,7 @@
 export const isBranch = node => /^if_/.test(node.type);
 export const fallsThrough = node => node && node.type !== 'exit' && node.type !== 'go_to' && !isBranch(node);
 export const targetFields = node => isBranch(node) ? ['yes_node_id', 'no_node_id'] : node.type === 'go_to' ? ['target_node_id'] : [];
-export const movableNode = node => ['add_tag', 'remove_tag', 'add_to_list', 'remove_from_list', 'send_email', 'wait_duration'].includes(node.type);
+export const movableNode = node => ['add_tag', 'remove_tag', 'add_to_list', 'remove_from_list', 'send_email', 'wait_duration', 'wait_calendar'].includes(node.type);
 export const incomingTargets = (nodes, id) => nodes.filter(node => node.id !== id)
   .reduce((refs, node) => refs.concat(targetFields(node).filter(field => node[field] === id)
     .map(field => ({id: node.id, label: node.label, field}))), []);
