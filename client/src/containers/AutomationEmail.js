@@ -180,13 +180,18 @@ class AutomationEmail extends Component {
   }
 
   sendTest = async (to, route, json, includeInLog) => {
+    const {automation_id: automationId, id: emailId} = this.props.data;
+    if (!automationId || !emailId) {
+      notify.show('Automation email is still loading. Reload the page and try again.', 'error');
+      return;
+    }
     const saved = await this.save();
     if (!saved) {
       return;
     }
 
     try {
-      await axios.post('/api/automations/' + this.props.automation_id + '/emails/' + this.props.email_id + '/test', {
+      await axios.post('/api/automations/' + encodeURIComponent(automationId) + '/emails/' + encodeURIComponent(emailId) + '/test', {
         to: to,
         route: route,
         include_in_log: includeInLog,
