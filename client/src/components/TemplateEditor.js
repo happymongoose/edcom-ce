@@ -4,7 +4,7 @@ import { Controlled as CodeMirror } from "react-codemirror2";
 import { Tabs, Tab, Row, Col, ControlLabel, PanelGroup, Panel, Modal, MenuItem, DropdownButton, FormControl, Glyphicon, Button, ButtonGroup, ButtonToolbar, Overlay, Popover, Dropdown, InputGroup } from "react-bootstrap";
 import update from 'immutability-helper';
 import _ from "underscore";
-import { Editor, EditorState, SelectionState, CompositeDecorator, ContentState, RichUtils, Modifier, convertToRaw, convertFromRaw } from "draft-js";
+import { Editor, EditorState, SelectionState, CompositeDecorator, ContentState, CharacterMetadata, RichUtils, Modifier, convertToRaw, convertFromRaw } from "draft-js";
 import { ColorControl, ColorPopup, FormControlPopup, LinkPopup } from "./PopupControls";
 import { FormControlLabel, SelectLabel, CheckboxLabel } from "./FormControls";
 import LoaderIcon from "./LoaderIcon";
@@ -68,9 +68,20 @@ const needsPixels = {
 };
 
 function draftStyles(s) {
-  s =    s.replace(/<p><\/p>/g, '<p>&nbsp;</p>');
-  //s =    s.replace(/<br>/g, '<br><br>');
+  // Draft's empty-block <br> is a placeholder, not an extra blank line.
+  s = s.replace(/<p>(?:<br>\s*)?<\/p>/g, '<p>&nbsp;</p>');
   return s.replace(/<p>/g,  '<p style="margin:0; Margin: 0">');
+}
+
+function emailExportContent(content) {
+  // A final <br> collapses in HTML. Give its line a non-breaking space before
+  // export, preserving even newline-only blocks and styled/link boundaries.
+  // ContentState is immutable: these placeholders never enter the saved draft.
+  return content.set('blockMap', content.getBlockMap().map(block => {
+    if (!block.getText().endsWith('\n')) return block;
+    return block.set('text', block.getText() + '\u00a0')
+      .set('characterList', block.getCharacterList().push(CharacterMetadata.create()));
+  }));
 }
 
 function fromSidebar(event) {
@@ -1620,9 +1631,11 @@ export class TextPartDisplay extends Component {
                      }} outerStyle={widthStyle(f)} isInCol={this.props.isInCol}>
           {
             displayOnly || this.props.disabled ?
-              <DivTable style={{textAlign:f.align}} innerHTML={{__html: draftStyles(stateToHTML(stateWithLinks.getCurrentContent(), { entityStyleFn: this.linkExporter.bind(null, style), inlineStyles }))}}/>
+              <DivTable style={{textAlign:f.align}} innerHTML={{__html: draftStyles(stateToHTML(emailExportContent(stateWithLinks.getCurrentContent()), { entityStyleFn: this.linkExporter.bind(null, style), inlineStyles }))}}/>
             :
-              <Editor customStyleFn={customStyleFn} editorState={stateWithLinks} onChange={this.handleChange} textAlignment={align} handleDrop={() => 'handled'} ref={r => this.editorRef = r} handlePastedText={this.handlePastedText} />
+              <div className={selected && selectedCol === null ? 'classic-text-editing' : undefined}>
+                <Editor customStyleFn={customStyleFn} editorState={stateWithLinks} onChange={this.handleChange} textAlignment={align} handleDrop={() => 'handled'} ref={r => this.editorRef = r} handlePastedText={this.handlePastedText} />
+              </div>
           }
         </Wrapper>
       </InnerPartDisplay>

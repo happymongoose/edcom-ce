@@ -67,3 +67,41 @@ it('updates link defaults without changing decorator component identity', () => 
   const draft = TestUtils.findRenderedComponentWithType(editor, Editor);
   expect(draft.props.editorState.getDecorator().getComponentForKey('0.0')).toBe(initial);
 });
+
+function exportedParagraphs(texts, configure = () => {}) {
+  const content = {...props.content, blocks: texts.map((text, i) => ({
+    ...props.content.blocks[0], key: 'paragraph' + i, text,
+  }))};
+  configure(content);
+  ReactDOM.render(<TextPartDisplay key="export-fixture" {...props} content={content}
+    getPartStyles={() => ({...style, displayOnly: true})} />, root);
+  return Array.from(root.querySelectorAll('p'));
+}
+it('exports a visible blank line when a paragraph ends with a soft break', () => {
+  const paragraphs = exportedParagraphs(['First paragraph.\n', 'Next paragraph.']);
+  expect(paragraphs.map(p => p.innerHTML)).toEqual(['First paragraph.<br>\n&nbsp;', 'Next paragraph.']);
+  expect(paragraphs.every(p => p.style.margin === '0px')).toBe(true);
+  expect(root.querySelector('.classic-text-editing')).toBe(null);
+});
+it('preserves multiple trailing breaks, including inside styled links', () => {
+  const paragraphs = exportedParagraphs(['Linked text\n\n', 'Next paragraph.'], content => {
+    content.entityMap = {0: {type: 'LINK', mutability: 'MUTABLE', data: {url: 'https://example.invalid/'}}};
+    content.blocks[0].entityRanges = [{offset: 0, length: 13, key: 0}];
+    content.blocks[0].inlineStyleRanges = [{offset: 0, length: 13, style: 'BOLD'}];
+  });
+  expect(paragraphs[0].querySelectorAll('br')).toHaveLength(2);
+  expect(paragraphs[0].lastChild.textContent).toMatch(/\u00a0$/);
+  expect(paragraphs[0].querySelector('a strong').textContent).toBe('Linked text\n\n');
+});
+it('keeps ordinary paragraphs, empty paragraphs and internal soft breaks unchanged', () => {
+  const paragraphs = exportedParagraphs(['First\nline', '', 'Next paragraph.']);
+  expect(paragraphs.map(p => p.innerHTML)).toEqual(['First<br>\nline', '&nbsp;', 'Next paragraph.']);
+});
+it('preserves newline-only blocks without modifying the saved Draft content', () => {
+  const paragraphs = exportedParagraphs(['\n', '\n\n', 'Next paragraph.']);
+  expect(paragraphs.map(p => p.innerHTML)).toEqual(['<br>\n&nbsp;', '<br>\n<br>\n&nbsp;', 'Next paragraph.']);
+  const instance = TestUtils.findRenderedComponentWithType(
+    ReactDOM.render(<TextPartDisplay key="export-fixture" {...props} />, root), TextPartDisplay);
+  expect(convertToRaw(instance.state.editorState.getCurrentContent()).blocks.map(b => b.text))
+    .toEqual(['\n', '\n\n', 'Next paragraph.']);
+});

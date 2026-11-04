@@ -198,6 +198,11 @@ span.theme-icon {
   cursor: auto;
 }
 
+/* Editing aid only; the email renderer never includes this wrapper. */
+#Viewer .classic-text-editing {
+  padding: 2px;
+}
+
 #Viewer .confirm-button {
   position: absolute;
   top: 3px;
