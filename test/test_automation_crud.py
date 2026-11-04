@@ -2358,7 +2358,7 @@ class TestAutomationCRUD(test_base.TestBase):
         for policy, message in [({**good,"time":"24:00"},"release time"),({**good,"timezone":"Mars/Nope"},"timezone")]:
             node={"id":"wait","type":"wait_calendar","label":"Wait","wait_calendar":policy}
             self.assert_publish_fails(self.workflow_with_nodes([node]),message)
-        for mode in ("weekday","weekend"):
+        for mode in ("any","weekday","weekend","monday","tuesday","wednesday","thursday","friday","saturday","sunday"):
             a=self.create_tracked_automation("Calendar wait")
             node={"id":"wait","type":"wait_calendar","label":"Wait","wait_calendar":{**good,"days":mode}}
             self.user_patch("/api/automations/%s" % a["id"],json=self.workflow_with_nodes([node]))
@@ -2371,3 +2371,12 @@ class TestAutomationCRUD(test_base.TestBase):
         for extra in [{"duration":{"days":0,"hours":0,"minutes":5}}, {"wait_until":"2030-01-01T09:00:00Z"}, {"type":"wait_duration"}]:
             with self.subTest(extra=extra),self.assertRaises(ValidationError):
                 validate({**node,**extra},WAIT_DURATION_NODE_SCHEMA)
+
+    def test_scheduled_wait_publish_validates_optional_date_and_blank_time(self):
+        for policy in [{"days":"any","time":"","timezone":"UTC","date":"2030-06-15"},{"days":"weekday","time":"","timezone":"UTC"}]:
+            a=self.create_tracked_automation("Scheduled date")
+            node={"id":"wait","type":"wait_calendar","label":"Wait","wait_calendar":policy}
+            self.user_patch("/api/automations/%s" % a["id"],json=self.workflow_with_nodes([node]))
+            self.assertEqual(self.user_publish(a["id"])["published"]["nodes"][0],node)
+        node={"id":"wait","type":"wait_calendar","label":"Wait","wait_calendar":{"days":"any","time":"","timezone":"UTC","date":"2030-02-30"}}
+        self.assert_publish_fails(self.workflow_with_nodes([node]),"earliest date")

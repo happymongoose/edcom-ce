@@ -1,6 +1,6 @@
 import falcon
 from . import automation_subject_tests as subject_tests
-from .automation_waits import validate_calendar, calendar_allowed, calendar_deadline
+from .automation_waits import validate_calendar, calendar_allowed, calendar_deadline, calendar_release_allowed
 import copy
 import hashlib
 import email.utils
@@ -351,9 +351,11 @@ WAIT_DURATION_NODE_SCHEMA = {
         "wait_until": {"type": "string", "maxLength": 64},
         "wait_calendar": {
             "type": "object", "required": ["days", "time", "timezone"],
-            "properties": {"days": {"enum": ["weekday", "weekend"]},
+            "properties": {"days": {"enum": ["any", "weekday", "weekend", "monday", "tuesday", "wednesday", "thursday", "friday", "saturday", "sunday"]},
                            "time": {"type": "string", "maxLength": 5},
-                           "timezone": {"type": "string", "minLength": 1, "maxLength": 100}},
+                           "timezone": {"type": "string", "minLength": 1, "maxLength": 100},
+                           "date": {"type": "string", "maxLength": 10},
+                           "version": {"type": "integer", "enum": [2]}},
             "additionalProperties": False,
         },
     },
@@ -6237,7 +6239,7 @@ def _run_next_automation_enrolment(
             calendar = wait.get("wait_calendar")
             if node_type == "wait_calendar" and calendar is None:
                 raise falcon.HTTPBadRequest(title="Calendar wait policy is missing")
-            if calendar is not None and not skip_wait and not calendar_allowed(calendar, now_dt):
+            if calendar is not None and not skip_wait and not calendar_release_allowed(calendar, now_dt):
                 wake_at = _iso_datetime(calendar_deadline(calendar, now_dt))
                 wait = {**wait, "wake_at": wake_at, "wait_until": wake_at}
                 success_data.update({"status": "waiting", "action": "wait_day_rescheduled", "wake_at": wake_at, "wait_calendar": calendar})
@@ -6339,6 +6341,7 @@ def _run_next_automation_enrolment(
             if node_type == "wait_calendar":
                 try:
                     validate_calendar(calendar)
+                    calendar["version"] = 2
                 except ValueError as error:
                     raise falcon.HTTPBadRequest(title="Calendar wait is invalid", description=str(error))
             deadline = calendar_deadline(calendar, now_dt) if calendar is not None else (_wait_deadline(node["wait_until"]) if "wait_until" in node else None)
