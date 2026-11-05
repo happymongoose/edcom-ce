@@ -738,3 +738,26 @@ class TestAutomationEmailEvents(test_base.TestBase):
                 result = self.user_get("/api/listfind/" + result["id"])
             self.assertEqual([row["Email"] for row in result["result"]["rows"]], expected)
             self.assertEqual(result["result"]["count"], len(expected))
+
+    def test_automation_unsubscribe_exits_enrolment_and_keeps_send_history(self):
+        email,contact_id=self.create_contact()
+        send=self.create_automation_send_step_run(contact_id,email)
+        self.db.execute("update automation_enrolments set data=data || %s where id=%s",
+            {"status":"waiting","wake_at":"2099-01-01T00:00:00Z","current_node_id":"wait"},send["enrolment_id"])
+        result=self.unsubscribe(send,email)
+        self.assertEqual(result.status_code,200)
+        self.assert_unsubscribed(email)
+        data=self.db.single("select data from automation_enrolments where id=%s",send["enrolment_id"])
+        self.assertEqual(data["status"],"exited")
+        self.assertEqual(data["exit_metadata"]["source"],"unsubscribe")
+        self.assertIsNone(data["wake_at"])
+        self.assertTrue(self.db.single("select (data->>'sent')::bool from automation_step_runs where id=%s",send["step_run_id"]))
+
+    def test_transactional_unsubscribe_exits_owned_automation(self):
+        email,contact_id=self.create_contact()
+        send=self.create_automation_send_step_run(contact_id,email)
+        self.transactional_unsubscribe(email,"exit-fixture-message")
+        self.assert_unsubscribed(email)
+        data=self.db.single("select data from automation_enrolments where id=%s",send["enrolment_id"])
+        self.assertEqual(data["status"],"exited")
+        self.assertEqual(data["exit_metadata"]["source"],"unsubscribe")

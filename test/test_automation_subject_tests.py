@@ -131,12 +131,17 @@ class TestAutomationSubjectTests(test_base.TestBase):
             + self.cid
             + '"(email,added,props) values(%s,0,%s) returning contact_id',
             email,
-            {"Unsubscribed": ["true"]} if suppressed else {},
+            {},
         )
         self.contacts.append(cid)
         e = self.user_post(
             "/api/automations/" + self.a + "/enrolments", json={"email": email}
         )
+        if suppressed:
+            # Simulate suppression appearing after admission (including a legacy
+            # property-only writer); the send guard must still precede AB sampling.
+            self.db.execute('update contacts."contacts_'+self.cid+'" set props=%s where contact_id=%s',
+                {"Unsubscribed":["true"]},cid)
         return e
 
     def execute_step(self, e):

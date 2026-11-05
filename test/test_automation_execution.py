@@ -242,6 +242,8 @@ class TestAutomationExecution(test_base.TestBase):
             "%s%%" % self.test_id,
         )
         if self.created_emails:
+            self.db.execute("delete from marketing_consent_events where cid=%s and email=any(%s)",cid,self.created_emails)
+            self.db.execute("delete from marketing_consent_states where cid=%s and email=any(%s)",cid,self.created_emails)
             domains = list({email.split("@", 1)[1] for email in self.created_emails if "@" in email})
             self.db.execute(
                 "delete from unsublogs where cid = %s and email = any(%s)",
@@ -2400,23 +2402,18 @@ class TestAutomationExecution(test_base.TestBase):
 
         self.cleanup(automation["id"])
 
-    def test_send_email_unsubscribed_contact_skips_send_and_advances(self):
+    def test_send_email_unsubscribed_contact_exits_before_send(self):
         email, contact_id = self.create_contact()
         self.assign_single_debug_route()
         automation = self.create_send_email_automation()
         enrolment = self.enrol(automation["id"], email)
         self.suppress_contact_prop(contact_id, "Unsubscribed")
-
-        self.assert_suppressed_send_skips_and_advances(
-            email,
-            automation,
-            enrolment,
-            "unsubscribed",
-        )
-        data = self.enrolment_data(enrolment["id"])
-        self.assertIsNone(data.get("retry_after"))
-        self.assertIsNone(data.get("last_error"))
-
+        result=self.run_next(automation["id"],enrolment["id"])
+        self.assertEqual(result.status_code,200,result.text)
+        self.assertEqual(result.json["enrolment"]["status"],"exited")
+        self.assertEqual(result.json["enrolment"]["exit_metadata"]["source"],"unsubscribe")
+        self.assertEqual(self.debug_email_logs(automation["id"]),[])
+        self.assertIsNone(self.enrolment_data(enrolment["id"]).get("claim_token"))
         self.cleanup(automation["id"])
 
     def test_send_email_complained_contact_skips_send_and_advances(self):
@@ -2523,21 +2520,19 @@ class TestAutomationExecution(test_base.TestBase):
 
         self.cleanup(automation["id"])
 
-    def test_suppressed_final_send_email_completes_enrolment(self):
+    def test_unsubscribed_final_send_email_exits_enrolment(self):
         email, contact_id = self.create_contact()
         self.assign_single_debug_route()
         automation = self.create_send_email_automation_with_options(include_exit=False)
         enrolment = self.enrol(automation["id"], email)
         self.suppress_contact_prop(contact_id, "Unsubscribed")
 
-        self.assert_suppressed_send_skips_and_advances(
-            email,
-            automation,
-            enrolment,
-            "unsubscribed",
-            expected_status="completed",
-            expected_node_id=None,
-        )
+        result = self.run_next(automation["id"], enrolment["id"])
+        self.assertEqual(result.status_code, 200, result.text)
+        self.assertEqual(result.json["enrolment"]["status"], "exited")
+        self.assertEqual(result.json["enrolment"]["exit_metadata"]["source"], "unsubscribe")
+        self.assertEqual(self.debug_email_logs(automation["id"]), [])
+        self.assert_claim_cleared(result.json["enrolment"])
 
         self.cleanup(automation["id"])
 
@@ -7538,3 +7533,98 @@ class TestAutomationExecution(test_base.TestBase):
                     clock.utcnow.return_value=wake
                     done=self.run_next(a["id"],e["id"]);self.assertEqual(done.status_code,200,done.text)
                     self.assertEqual(done.json["enrolment"]["current_node_id"],"end")
+
+    def fresh_consent_delivery_fixture(self, two_nodes=False):
+        import hashlib
+        from datetime import timezone
+        from api.events import persist_marketing_unsubscribe
+        from api.shared.marketing_consent import restore
+        self.db.set_cid(None)
+        self.assign_single_debug_route()
+        email,contact_id=self.create_contact()
+        a=self.create_send_email_automation()
+        self.addCleanup(self.cleanup,a["id"])
+        nodes=a["published"]["nodes"]
+        if two_nodes:
+            nodes=[nodes[0],dict(nodes[0],id="second"),nodes[-1]]
+        tag=self.test_id+"_consent_"+shortuuid.uuid().lower()
+        workflow=self.workflow(nodes=nodes,reentry="once")
+        workflow["entry"]={"type":"tag_added","tag":tag}
+        self.user_patch("/api/automations/%s"%a["id"],json=workflow)
+        a=self.user_post("/api/automations/%s/publish"%a["id"])
+        old=self.enrol(a["id"],email)
+        sent=self.run_next(a["id"],old["id"])
+        self.assertTrue(sent.json["step_run"]["sent"])
+        cid=self.user_cookie["cid"];self.db.set_cid(cid)
+        old_run=sent.json["step_run"]["id"]
+        automations._patch_step_run(self.db,cid,old_run,
+            {"email_sent_at":(datetime.utcnow()-timedelta(minutes=30)).isoformat()+"Z"})
+        with self.db.transaction():
+            persist_marketing_unsubscribe(self.db,cid,email,"fixture")
+        doc={"operation_id":hashlib.sha256(shortuuid.uuid().encode()).hexdigest(),
+            "consented_at":datetime.now(timezone.utc).isoformat(),"source":"Fresh delivery fixture","tags":[tag]}
+        result=restore(self.db,cid,email,doc)
+        self.assertEqual(result["status"],"restored")
+        self.assertEqual(len(result["enrolments"]),1)
+        fresh=result["enrolments"][0]["enrolment_id"]
+        return email,contact_id,a,old["id"],old_run,fresh,doc
+
+    def test_fresh_consent_repeats_earlier_confirmed_email_and_retains_same_pass_throttle(self):
+        email,contact_id,a,old,old_run,fresh,doc=self.fresh_consent_delivery_fixture(two_nodes=True)
+        result=self.run_next(a["id"],fresh)
+        self.assertEqual(result.status_code,200,result.text)
+        self.assertTrue(result.json["step_run"]["sent"])
+        self.assertFalse(result.json["step_run"]["throttled"])
+        self.assertEqual(result.json["step_run"]["fresh_consent_operation_id"],doc["operation_id"])
+        duplicate=self.run_next(a["id"],fresh)
+        self.assertTrue(duplicate.json["step_run"]["throttled"])
+        self.assertFalse(duplicate.json["step_run"]["sent"])
+        self.assertEqual(len(self.debug_email_logs(a["id"])),2)
+        self.assertEqual(self.enrolment_data(old)["status"],"exited")
+
+    def test_fresh_consent_delivery_supports_existing_correlation_only_pass(self):
+        _,_,a,_,_,fresh,_=self.fresh_consent_delivery_fixture()
+        self.db.execute("update automation_enrolments set data=data-'consent_operation_id' where id=%s",fresh)
+        result=self.run_next(a["id"],fresh)
+        self.assertEqual(result.status_code,200,result.text)
+        self.assertTrue(result.json["step_run"]["sent"])
+        self.assertEqual(len(self.debug_email_logs(a["id"])),2)
+
+    def test_fresh_consent_never_retries_older_uncertain_or_reserved_handoff(self):
+        for status in ("uncertain","reserved"):
+            with self.subTest(status=status):
+                _,_,a,_,old_run,fresh,_=self.fresh_consent_delivery_fixture()
+                automations._patch_step_run(self.db,self.user_cookie["cid"],old_run,
+                    {"sent":False,"email_delivery_status":status})
+                result=self.run_next(a["id"],fresh)
+                self.assertEqual(result.status_code,400,result.text)
+                self.assertIn("uncertain" if status=="uncertain" else "pending",result.text.lower())
+                self.assertEqual(len(self.debug_email_logs(a["id"])),1)
+
+    def test_fresh_consent_marker_without_matching_audit_cannot_bypass_throttle(self):
+        _,_,a,_,_,fresh,doc=self.fresh_consent_delivery_fixture()
+        self.db.execute("update marketing_consent_events set data=jsonb_set(data,'{result,enrolments}','[]'::jsonb) where cid=%s and operation_id=%s",
+            self.user_cookie["cid"],doc["operation_id"])
+        result=self.run_next(a["id"],fresh)
+        self.assertEqual(result.status_code,200,result.text)
+        self.assertTrue(result.json["step_run"]["throttled"])
+        self.assertEqual(len(self.debug_email_logs(a["id"])),1)
+
+    def test_later_withdrawal_invalidates_fresh_consent_delivery_override(self):
+        from api.shared.marketing_consent import record_withdrawal
+        email,_,a,_,_,fresh,_=self.fresh_consent_delivery_fixture()
+        record_withdrawal(self.db,self.user_cookie["cid"],email)
+        # Isolate the epoch check from the independent contact suppression guard.
+        result=self.run_next(a["id"],fresh)
+        self.assertEqual(result.status_code,200,result.text)
+        self.assertTrue(result.json["step_run"]["throttled"])
+        self.assertEqual(len(self.debug_email_logs(a["id"])),1)
+
+    def test_fresh_consent_does_not_ignore_delivery_after_the_consent_time(self):
+        _,_,a,_,old_run,fresh,_=self.fresh_consent_delivery_fixture()
+        automations._patch_step_run(self.db,self.user_cookie["cid"],old_run,
+            {"email_sent_at":datetime.utcnow().isoformat()+"Z"})
+        result=self.run_next(a["id"],fresh)
+        self.assertEqual(result.status_code,200,result.text)
+        self.assertTrue(result.json["step_run"]["throttled"])
+        self.assertEqual(len(self.debug_email_logs(a["id"])),1)

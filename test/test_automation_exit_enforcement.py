@@ -31,6 +31,9 @@ class TestExitEnforcement(test_base.TestBase):
         self.delivery.start(); self.addCleanup(self.delivery.stop)
 
     def cleanup(self):
+        emails=[r[0] for r in self.db.execute(f'select email from contacts."contacts_{self.cid}" where contact_id=any(%s)',self.contacts).fetchall()]
+        for table in ('marketing_consent_events','marketing_consent_states','unsublogs'):
+            self.db.execute('delete from '+table+' where cid=%s and email=any(%s)',self.cid,emails)
         self.db.execute('delete from automation_trigger_events where cid=%s and contact_id=any(%s)', self.cid, self.contacts)
         self.db.execute(f'delete from contacts."contact_values_{self.cid}" where contact_id=any(%s)', self.contacts)
         self.db.execute(f'delete from contacts."contact_lists_{self.cid}" where contact_id=any(%s)', self.contacts)
@@ -443,3 +446,113 @@ class TestExitEnforcement(test_base.TestBase):
                 self.assertEqual(webhooks.call_args[0][2][0]['email'],e['contact_email'])
                 self.assertEqual(webhooks.call_count,1)
             self.assertEqual(self.db.single('select count(*) from automation_trigger_events where contact_id=%s',e['contact_id']),int(has_rules))
+
+    def unsubscribe_contact(self, enrol):
+        from api.events import persist_marketing_unsubscribe
+        with self.db.transaction():
+            persist_marketing_unsubscribe(self.db,self.cid,enrol["contact_email"],"fixture-unsubscribe")
+
+    def test_unsubscribe_exits_wait_and_updates_active_node_and_history_counts(self):
+        doc=self.create([{"id":"wait","type":"wait_duration","label":"Wait","duration":{"days":1,"hours":0,"minutes":0}},self.end()])
+        e=self.enrol(doc);other=self.enrol(doc)
+        self.step(doc,e);self.step(doc,other)
+        path="/api/automations/"+doc["id"]+"/enrolments"
+        before=self.user_get(path+"?view=active")
+        self.assertEqual(before["summary"]["active"],2)
+        self.assertEqual(before["summary"]["nodes"]["wait"],2)
+        steps=self.db.single("select count(*) from automation_step_runs where cid=%s and enrolment_id=%s",self.cid,e["id"])
+        self.unsubscribe_contact(e)
+        state=self.state(e)
+        self.assertEqual(state["status"],"exited")
+        self.assertEqual(state["exit_metadata"]["source"],"unsubscribe")
+        self.assertEqual(state["exit_metadata"]["previous_status"],"waiting")
+        self.assertIsNone(state["wake_at"])
+        after=self.user_get(path+"?view=active")
+        self.assertEqual(after["summary"]["active"],1)
+        self.assertEqual(after["summary"]["enrolled"],2)
+        self.assertEqual(after["summary"]["nodes"]["wait"],1)
+        self.assertEqual([r["contact_email"] for r in after["enrolments"]],[other["contact_email"]])
+        history=self.user_get(path+"?view=all")
+        self.assertEqual(history["total"],2)
+        self.assertEqual({r["status"] for r in history["enrolments"]},{"waiting","exited"})
+        self.assertEqual(self.db.single("select count(*) from automation_step_runs where cid=%s and enrolment_id=%s",self.cid,e["id"]),steps)
+
+    def test_unsubscribe_preserves_running_claim_and_exits_at_acknowledgement(self):
+        doc=self.create();e=self.enrol(doc)
+        self.change(e,status="running",running_status="ready",claim_token="worker-owned",claimed_node_id="end")
+        self.unsubscribe_contact(e)
+        pending=self.state(e)
+        self.assertEqual(pending["status"],"running")
+        self.assertEqual(pending["claim_token"],"worker-owned")
+        self.assertEqual(pending["pending_rule_exit"]["source"],"unsubscribe")
+        a._advance_claimed_enrolment(self.db,self.cid,doc["id"],e["id"],"worker-owned",{"status":"completed"})
+        state=self.state(e)
+        self.assertEqual(state["status"],"exited")
+        self.assertIsNone(state["claim_token"])
+        self.assertIsNone(state["pending_rule_exit"])
+
+    def test_unsubscribe_repeated_event_preserves_exit_history_and_other_contacts(self):
+        doc=self.create();e=self.enrol(doc);other=self.enrol(doc)
+        self.unsubscribe_contact(e);first=self.state(e)
+        self.unsubscribe_contact(e)
+        self.assertEqual(self.state(e),first)
+        self.assertEqual(self.state(other)["status"],"ready")
+        result=a._create_enrolment_for_contact(self.db,self.cid,doc["id"],doc,e["contact_id"],e["contact_email"],"stale-trigger")
+        self.assertEqual(result["reason"],"unsubscribed")
+        denied=self.simulate_post("/api/automations/"+doc["id"]+"/enrolments",
+            headers=self.headers(),json={"email":e["contact_email"]})
+        self.assertEqual(denied.status_code,400)
+        self.assertEqual(denied.json["title"],"Contact is unsubscribed")
+
+
+    def test_feed_unsubscribe_exits_existing_pass_without_removing_contact(self):
+        doc=self.create();e=self.enrol(doc)
+        lst=self.user_post("/api/lists",json={"name":"Disposable unsubscribe list"})
+        self.lists.append(lst["id"])
+        self.user_post("/api/lists/"+lst["id"]+"/feed",json={"email":e["contact_email"],"unsubscribe":True})
+        self.assertEqual(self.state(e)["status"],"exited")
+        self.assertEqual(self.db.single(f'select contact_id from contacts."contacts_{self.cid}" where email=%s',e["contact_email"]),e["contact_id"])
+
+    def test_unsubscribe_and_exit_rollback_together(self):
+        from api.events import persist_marketing_unsubscribe
+        doc=self.create();e=self.enrol(doc)
+        original=x.unsubscribe
+        def fail(*args,**kwargs):
+            original(*args,**kwargs)
+            raise RuntimeError("Injected exit failure")
+        with patch.object(x,"unsubscribe",side_effect=fail):
+            with self.assertRaises(RuntimeError):
+                with self.db.transaction():
+                    persist_marketing_unsubscribe(self.db,self.cid,e["contact_email"],"fixture")
+        self.assertEqual(self.state(e)["status"],"ready")
+        self.assertIsNone(self.db.single("select unsubscribed from unsublogs where cid=%s and email=%s",self.cid,e["contact_email"]))
+        self.assertIsNone(self.db.single(f"""select props->'Unsubscribed'->>0 from contacts."contacts_{self.cid}" where contact_id=%s""",e["contact_id"]))
+
+    def test_unsubscribe_does_not_rewrite_terminal_history(self):
+        for status in a.TERMINAL_ENROLMENT_STATUSES:
+            doc=self.create();e=self.enrol(doc)
+            self.change(e,status=status,exit_metadata={"source":"previous-history"})
+            before=self.state(e);self.unsubscribe_contact(e)
+            self.assertEqual(self.state(e),before)
+
+    def test_unsubscribe_commits_while_worker_holds_enrolment_lock_then_acknowledges_exit(self):
+        from api.events import persist_marketing_unsubscribe
+        doc=self.create();e=self.enrol(doc)
+        self.change(e,status="running",running_status="ready",claim_token="locked-worker")
+        worker=self.new_db()
+        def opt_out():
+            with worker.transaction():
+                worker.execute("set local statement_timeout='3s'")
+                persist_marketing_unsubscribe(worker,self.cid,e["contact_email"],"concurrent-fixture")
+            return True
+        with ThreadPoolExecutor(1) as pool:
+            with self.db.transaction():
+                self.db.row("select id from automation_enrolments where cid=%s and id=%s for update",self.cid,e["id"])
+                pending=pool.submit(opt_out)
+                self.assertTrue(pending.result(timeout=5),"Unsubscribe must not wait for a worker's locked enrolment")
+                self.assertEqual(self.state(e)["claim_token"],"locked-worker")
+                a._advance_claimed_enrolment(self.db,self.cid,doc["id"],e["id"],"locked-worker",{"status":"completed"})
+        state=self.state(e)
+        self.assertEqual(state["status"],"exited")
+        self.assertEqual(state["exit_metadata"]["source"],"unsubscribe")
+        self.assertIsNone(state["claim_token"])

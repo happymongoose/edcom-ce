@@ -1090,6 +1090,10 @@ def _feed(
             contact_id,
         )
 
+    if unsubscribe and not override:
+        from ..automation_exit_rules import unsubscribe as exit_unsubscribed
+        exit_unsubscribed(db, cid, email)
+
     if len(webhook_msgs):
         send_webhooks(db, cid, webhook_msgs)
 
@@ -1137,6 +1141,8 @@ def update(db: DB, cid: str, upd: JsonObj) -> None:
     with db.transaction() if db.conn.autocommit else nullcontext():
         _update_contact_event(db, cid, upd)
         record_withdrawal(db, cid, upd["email"])
+        from ..automation_exit_rules import unsubscribe as exit_unsubscribed
+        exit_unsubscribed(db, cid, upd["email"], upd.get("campid"))
 
 
 def _update_contact_event(db: DB, cid: str, upd: JsonObj) -> None:

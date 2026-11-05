@@ -2655,6 +2655,9 @@ class TestAutomationTriggers(test_base.TestBase):
             self.db,cid,automation["id"],automation,contact_id,email,"fixture")
         with self.db.transaction():
             persist_marketing_unsubscribe(self.db,cid,email,"fixture")
+        # Historical pre-exit-on-unsubscribe passes may still be ready/waiting.
+        self.db.execute("update automation_enrolments set data=data || %s where id=%s",
+            {"status":"ready","exit_metadata":None},old["enrolment_id"])
         doc = {"operation_id":hashlib.sha256(shortuuid.uuid().encode()).hexdigest(),
             "consented_at":datetime.now(timezone.utc).isoformat(),
             "source":"Fresh parent or staff lead magnet","tags":[tag]}

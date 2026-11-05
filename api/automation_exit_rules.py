@@ -40,6 +40,28 @@ def exit_patch(previous, metadata):
         "current_node_id": previous.get("current_node_id"), "exit_metadata": metadata}
 
 
+def is_unsubscribed(db, cid, contact_id):
+    from . import automations as a
+    row = db.row(f"""
+        select c.props,coalesce(u.unsubscribed,false)
+        from contacts."contacts_{cid}" c
+        left join unsublogs u on u.cid=%s and u.email=c.email
+        where c.contact_id=%s
+    """,cid,contact_id)
+    return bool(row and (a._truthy_contact_prop(row[0] or {}, "Unsubscribed") or row[1]))
+
+
+def unsubscribe_reason(previous, observed_at, send_id=None):
+    from . import automations as a
+    metadata = {"created":a._utc_now(),"source":"unsubscribe","reason":"contact_unsubscribed",
+        "observed_at":observed_at,"published_revision":previous.get("published_revision"),
+        "previous_status":previous.get("running_status") or previous.get("status"),
+        "node_id":previous.get("current_node_id")}
+    if send_id:
+        metadata["send_id"] = str(send_id)[:100]
+    return metadata
+
+
 def apply(db, cid, automation, enrolment_id, source, published=None, **extra):
     """Caller holds automation lock. A claim is never cleared by an observer."""
     from . import automations as a
@@ -49,14 +71,16 @@ def apply(db, cid, automation, enrolment_id, source, published=None, **extra):
         return None
     contact_id, previous = row
     rules_snapshot = published if published is not None else automation.get("published")
-    if not previous.get("pending_rule_exit") and not (rules_snapshot or {}).get("exit_rules"):
-        return None
     if previous.get("status") in a.TERMINAL_ENROLMENT_STATUSES:
         return None
     if previous.get("status") not in a.ACTIVE_ENROLMENT_STATUSES:
         a._validation_error("Exit rules cannot repair a malformed enrolment state.")
     metadata = previous.get("pending_rule_exit")
+    if not metadata and is_unsubscribed(db,cid,contact_id):
+        metadata = unsubscribe_reason(previous,source)
     if not metadata:
+        if not (rules_snapshot or {}).get("exit_rules"):
+            return None
         match = matching_rule(db, cid, contact_id, published if published is not None else automation.get("published"))
         if match is None:
             return None
@@ -77,6 +101,8 @@ def finish_claim(db, cid, automation_id, enrolment_id, token, update):
             return 0
         contact_id, previous = row
         metadata = previous.get("pending_rule_exit")
+        if not metadata and is_unsubscribed(db,cid,contact_id):
+            metadata = unsubscribe_reason(previous,"action_finished")
         if not metadata:
             try:
                 match = matching_rule(db, cid, contact_id, automation.get("published"))
@@ -166,3 +192,36 @@ def process_pending(db, cid, limit=100):
             else:
                 break
     return {"processed": done, "failed": failed}
+
+def unsubscribe(db, cid, email, send_id=None):
+    """Exit idle passes now; an in-flight claim owns its final acknowledgement.
+
+    Only enrolment rows are locked here. Native unsubscribe callbacks may already
+    hold the contact row; taking automation locks would invert entry/worker lock
+    ordering. Locked rows are left to their owner: finish_claim independently
+    observes suppression before acknowledging the action, so no exit is lost.
+    """
+    from . import automations as a
+    contact_id = db.single(f'select contact_id from contacts."contacts_{cid}" where lower(email)=%s',
+                           email.strip().lower())
+    if contact_id is None:
+        return 0
+    rows = db.execute("""
+        select id,data from automation_enrolments
+        where cid=%s and contact_id=%s and data->>'status'=any(%s)
+        order by id for update skip locked
+    """, cid, contact_id, list(a.ACTIVE_ENROLMENT_STATUSES)).fetchall()
+    changed = 0
+    for eid, previous in rows:
+        pending = previous.get("pending_rule_exit")
+        if pending and pending.get("source") == "unsubscribe":
+            continue
+        metadata = unsubscribe_reason(previous,"callback",send_id)
+        if pending:
+            metadata["previous_exit_decision"] = pending
+        claimed = previous.get("claim_token") or previous.get("status") == "running"
+        patch = {"pending_rule_exit":metadata} if claimed else exit_patch(previous, metadata)
+        db.execute("update automation_enrolments set data=data||%s where cid=%s and id=%s",
+                   patch,cid,eid)
+        changed += 1
+    return changed

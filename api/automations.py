@@ -2400,9 +2400,16 @@ def _create_enrolment_for_contact_locked(
     fresh_consent_id: str | None = None,
 ) -> JsonObj:
     # Serialize new entries with explicit contact reconsent/withdrawal transitions.
-    if db.single(f'select contact_id from contacts."contacts_{cid}" where contact_id=%s and lower(email)=%s for update',
-                 contact_id, contact_email.strip().lower()) is None:
+    contact = db.row(f'select contact_id,props from contacts."contacts_{cid}" where contact_id=%s and lower(email)=%s for update',
+                     contact_id, contact_email.strip().lower())
+    if contact is None:
         return {"status":"skipped","reason":"contact_missing","contact_id":contact_id,"contact_email":contact_email}
+    if (_truthy_contact_prop(contact[1] or {}, "Unsubscribed")
+        or db.single("select true from unsublogs where cid=%s and email=%s and unsubscribed",
+                     cid, contact_email.strip().lower())):
+        return {"status":"skipped","reason":"unsubscribed","title":"Contact is unsubscribed",
+                "description":"Fresh explicit consent is required before this contact can enter an automation.",
+                "contact_id":contact_id,"contact_email":contact_email}
     published, nodes, reentry = _published_enrolment_context(automation)
     if exit_rules.matching_rule(db, cid, contact_id, published):
         return {"status": "skipped", "reason": "exit_rule", "title": "Contact excluded by exit rule",
@@ -2468,6 +2475,8 @@ def _create_enrolment_for_contact_locked(
         "created": now,
         "modified": now,
     }
+    if fresh_consent_id:
+        data["consent_operation_id"] = fresh_consent_id
     if trigger_correlation_id:
         data["trigger_correlation_id"] = trigger_correlation_id
     if trigger_depth is not None:
@@ -5157,11 +5166,15 @@ class AutomationEnrolments(object):
                 title=outcome["title"],
                 description=outcome["description"],
             )
-        if outcome.get("status") == "skipped" and outcome.get("reason") in ("active_pass", "exit_rule"):
+        if outcome.get("status") == "skipped" and outcome.get("reason") in ("active_pass", "exit_rule", "unsubscribed"):
             raise falcon.HTTPBadRequest(
                 title=outcome["title"],
                 description=outcome["description"],
             )
+
+        if outcome.get("status") == "skipped" and outcome.get("reason") == "contact_missing":
+            raise falcon.HTTPNotFound(title="Contact not found",
+                description="The contact was removed before enrolment could be created.")
 
         resp.status = falcon.HTTP_201
         req.context["result"] = _enrolment_obj(
@@ -6027,9 +6040,44 @@ def _evaluate_automation_condition_group(
     }
 
 
+def _verified_fresh_consent_boundary(db: DB, cid: str, automation_id: str,
+                                     contact_id: int, run_id: str):
+    """Only a ledger-backed fresh pass may repeat an earlier confirmed delivery."""
+    row = db.row("""
+        select e.id, e.contact_email, e.data
+        from automation_step_runs r
+        join automation_enrolments e on e.id=r.enrolment_id and e.cid=r.cid
+        where r.cid=%s and r.automation_id=%s and r.id=%s
+          and e.automation_id=%s and e.contact_id=%s
+    """, cid, automation_id, run_id, automation_id, contact_id)
+    if not row or row[2].get("source") != "fresh_consent":
+        return None
+    # Existing live passes created by the first reconsent release carry the
+    # operation ID as their trigger correlation; new passes also name it directly.
+    operation_id = row[2].get("consent_operation_id") or row[2].get("trigger_correlation_id")
+    if not isinstance(operation_id, str) or not re.fullmatch("[a-f0-9]{64}", operation_id):
+        return None
+    from .shared.marketing_consent import available
+    if not available(db):
+        return None
+    consented_at = db.single("""
+        select event.occurred_at at time zone 'UTC'
+        from marketing_consent_events event
+        join marketing_consent_states state on state.cid=event.cid and state.email=event.email
+        where event.cid=%s and event.email=%s and event.operation_id=%s
+          and event.event_type='consented' and state.consent_id=event.operation_id
+          and state.withdrawal_barrier_at < event.occurred_at
+          and exists (
+            select 1 from jsonb_array_elements(coalesce(event.data->'result'->'enrolments','[]'::jsonb)) entry
+            where entry->>'enrolment_id'=%s and entry->>'status'='enrolled'
+          )
+    """, cid, row[1], operation_id, row[0])
+    return (operation_id, consented_at, row[0]) if consented_at is not None else None
+
+
 def _reserve_automation_email(db: DB, cid: str, automation_id: str, contact_id: int,
                               email_id: str, run_id: str) -> bool:
-    """One contact/email handoff per rolling 24 hours, across enrolments.
+    """One contact/email handoff per 24 hours within the same consent period.
 
     The existing automation lock serialises short reservations. External sending
     happens after the transaction commits; ambiguous sends remain fail-closed.
@@ -6040,15 +6088,32 @@ def _reserve_automation_email(db: DB, cid: str, automation_id: str, contact_id: 
         if automation is None:
             raise falcon.HTTPForbidden()
         rows = db.execute("""
-            select data from automation_step_runs
+            select enrolment_id, data from automation_step_runs
             where cid = %s and automation_id = %s and contact_id = %s
               and data->>'automation_email_id' = %s and id <> %s
               and coalesce(data->>'email_sent_at', data->>'email_reserved_at', data->>'created') > %s
               and (data->>'sent' = 'true' or data->>'email_delivery_status' in ('reserved', 'accepted', 'uncertain'))
             """, cid, automation_id, contact_id, email_id, run_id, cutoff).fetchall()
-        if any(row[0].get("sent") or row[0].get("email_delivery_status") == "accepted" for row in rows):
+        boundary = _verified_fresh_consent_boundary(db, cid, automation_id, contact_id, run_id)
+        retained = []
+        for previous_enrolment_id, previous in rows:
+            # Reservations/uncertain outcomes always remain protected, including
+            # ones made before consent. Never retry an ambiguous SMTP handoff.
+            if (boundary and previous_enrolment_id != boundary[2]
+                and previous.get("email_delivery_status") not in ("reserved", "uncertain")
+                and (previous.get("sent") or previous.get("email_delivery_status") == "accepted")):
+                try:
+                    sent_at = _parse_datetime(previous.get("email_sent_at")
+                        or previous.get("email_reserved_at") or previous.get("created"))
+                except (ValueError, TypeError, OverflowError):
+                    sent_at = None
+                if sent_at is not None and sent_at < boundary[1]:
+                    continue
+            retained.append(previous)
+        rows = retained
+        if any(row.get("sent") or row.get("email_delivery_status") == "accepted" for row in rows):
             return False
-        if any(row[0].get("email_delivery_status") == "uncertain" for row in rows):
+        if any(row.get("email_delivery_status") == "uncertain" for row in rows):
             raise falcon.HTTPBadRequest(title="Automation email delivery uncertain",
                 description="A recent attempt may have sent this email. This enrolment is held to avoid a duplicate; review the delivery before retrying.")
         if rows:
@@ -6056,7 +6121,7 @@ def _reserve_automation_email(db: DB, cid: str, automation_id: str, contact_id: 
                 description="Another enrolment is sending this contact the same email. Processing will retry.")
         run = db.row("select enrolment_id,node_id from automation_step_runs where cid=%s and id=%s", cid, run_id)
         assignment = subject_tests.reserve(db, cid, automation_id, email_id, run[0], run[1], contact_id, run_id)
-        _patch_step_run(db, cid, run_id, {"automation_email_id": email_id,
+        _patch_step_run(db, cid, run_id, {**({"fresh_consent_operation_id": boundary[0]} if boundary else {}), "automation_email_id": email_id,
             "subject_assignment": assignment,
             "email_reserved_at": _iso_datetime(now), "email_delivery_status": "reserved"})
     return True
