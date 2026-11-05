@@ -651,6 +651,7 @@ class TestAutomationEmailEvents(test_base.TestBase):
     def test_velocity_automation_unsubscribe_through_public_callback_boundary(self):
         import sys
         from pathlib import Path
+        sys.path.insert(0, "/repo/dev")  # Release runner mounts source separately from /test.
         sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "dev"))
         from migration_callback_wsgi import callback_only_application
         email, contact_id = self.create_contact()
