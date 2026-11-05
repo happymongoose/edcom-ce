@@ -1669,6 +1669,49 @@ class SendLogs(object):
 UNSUB = """<html><head><title>Unsubscribe Successful</title><link href="https://maxcdn.bootstrapcdn.com/bootstrap/3.3.7/css/bootstrap.min.css" rel="stylesheet" integrity="sha384-BVYiiSIFeK1dGmJRAkycuHAHRg32OmUcww7on3RYdg4Va+PmSTsz/K68vbdEjh4u" crossorigin="anonymous"></head><body><div class="container"><div class="row" style="margin-top:25px"><div class="col-xs-4 col-xs-offset-4 text-center"><div class="panel panel-default"><div class="panel-body">You have been unsubscribed from this mailing list. Sorry to see you go!</div></div></div></div></div></body></html>"""
 
 
+def apply_automation_unsubscribe(db: DB, send_id: str, encrypted_email: str) -> bool | None:
+    """Use the retained send/recipient identity even after transport tracking expires.
+
+    None means this is not an automation send. False never confirms success.
+    """
+    row = db.row(
+        """select r.cid, r.contact_id, e.contact_email, r.data
+           from automation_step_runs r
+           join automation_enrolments e on e.id = r.enrolment_id
+             and e.cid = r.cid and e.contact_id = r.contact_id
+             and e.automation_id = r.automation_id
+           where r.id = %s and r.node_type = 'send_email'""",
+        send_id,
+    )
+    if row is None:
+        return None
+    cid, contact_id, sent_email, data = row
+    email = unencrypt(encrypted_email)
+    if (not email or not sent_email or email.lower() != sent_email.lower()
+            or data.get("sent") is not True):
+        return False
+    # Commit both representations before displaying success. Suppression is
+    # account-wide, matching normal marketing unsubscribes.
+    with db.transaction():
+        current = db.row(
+            f"""select contact_id, email from contacts."contacts_{cid}"
+                where contact_id = %s for update""",
+            contact_id,
+        )
+        if current is None or current[1].lower() != email.lower():
+            return False
+        email = current[1]
+        contacts.update(db, cid, {"email": email, "cmd": "unsub", "campid": send_id})
+        db.execute(
+            """insert into unsublogs
+               (cid, email, rawhash, unsubscribed, complained, bounced)
+               values (%s, %s, %s, true, false, false)
+               on conflict (cid, email) do update set unsubscribed = true""",
+            cid, email, get_contact_id(db, cid, email),
+        )
+    return True
+
+
 def process_track_event(
     db: DB,
     t: str,
@@ -1687,7 +1730,7 @@ def process_track_event(
     link_id: str | None = None,
     link_url: str | None = None,
     tracking_id: str | None = None,
-) -> None:
+) -> bool:
     camp = None
     is_camp = True
     if c != "test" and not c.startswith("tx-"):
@@ -1747,9 +1790,9 @@ def process_track_event(
                     link_url=link_url,
                     tracking_id=tracking_id,
                 ):
-                    return
+                    return False
                 if camp is None and not c.startswith("tx-"):
-                    return
+                    return False
                 if c.startswith("tx-"):
                     if txntag is not None:
                         write_txn(
@@ -1792,6 +1835,14 @@ def process_track_event(
                         useragent,
                     )
 
+                if t == "unsub":
+                    owner = camp["cid"] if camp is not None else c[3:]
+                    return bool(db.single(
+                        "select unsubscribed from unsublogs where cid = %s and email = %s",
+                        owner, email,
+                    ))
+    return False
+
 
 class Track(object):
 
@@ -1829,6 +1880,15 @@ class Track(object):
         url, index, track = None, -1, True
 
         with open_db() as db:
+            if t == "unsub":
+                applied = apply_automation_unsubscribe(db, c, u)
+                if applied is not None:
+                    if not applied:
+                        raise falcon.HTTPBadRequest(title="Unable to verify unsubscribe link")
+                    resp.content_type = falcon.MEDIA_HTML
+                    resp.text = UNSUB
+                    return
+            unsubscribe_applied = False
             if linkid:
                 row = db.row(
                     "select url, index, track from links where id = %s", linkid
@@ -1928,7 +1988,7 @@ class Track(object):
 
             if settingsid is not None:
                 assert ip is not None
-                process_track_event(
+                unsubscribe_applied = process_track_event(
                     db,
                     t,
                     c,
@@ -1956,6 +2016,11 @@ class Track(object):
                     resp.status = falcon.HTTP_301
                     resp.location = url
                 elif t == "unsub":
+                    if not unsubscribe_applied:
+                        raise falcon.HTTPServiceUnavailable(
+                            title="Unsubscribe not confirmed",
+                            description="We could not confirm your unsubscribe. Please contact the sender.",
+                        )
                     resp.content_type = falcon.MEDIA_HTML
                     resp.text = UNSUB
                 else:

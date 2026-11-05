@@ -5,7 +5,7 @@ import shortuuid
 import test_base
 from api.migrations import add_automation_email_events_table, add_automation_step_runs_table
 from api.shared.send import encrypt
-from api.shared.utils import clickletters, openletters, randomwords
+from api.shared.utils import clickletters, openletters, unsubletters, randomwords
 
 
 class TestAutomationEmailEvents(test_base.TestBase):
@@ -67,6 +67,7 @@ class TestAutomationEmailEvents(test_base.TestBase):
         if self.created_sink_ids:
             self.db.execute("delete from sinks where id = any(%s)", self.created_sink_ids)
         if self.created_emails:
+            self.db.execute("delete from unsublogs where cid = %s and email = any(%s)", cid, self.created_emails)
             contact_ids = [
                 row[0]
                 for row in self.db.execute(
@@ -453,3 +454,139 @@ class TestAutomationEmailEvents(test_base.TestBase):
             ),
             0,
         )
+
+    def unsubscribe(self, send, email, tracking_id="expired-tracking-id", method="get"):
+        path = "/api/track?t=%s&c=%s&u=%s&r=%s" % (
+            randomwords.random_word(self.user_cookie["cid"], unsubletters),
+            send["step_run_id"], encrypt(email), tracking_id,
+        )
+        return getattr(self, "simulate_" + method)(path)
+
+    def assert_unsubscribed(self, email, expected=True):
+        cid = self.user_cookie["cid"]
+        self.assertEqual(bool(self.db.single(
+            "select unsubscribed from unsublogs where cid = %s and email = %s", cid, email,
+        )), expected)
+        value = self.db.single(
+            f"""select props->'Unsubscribed'->>0 from contacts."contacts_{cid}" where email = %s""",
+            email,
+        )
+        self.assertEqual(value == "true", expected)
+
+    def test_automation_unsubscribe_without_transport_tracking(self):
+        email, contact_id = self.create_contact()
+        send = self.create_automation_send_step_run(contact_id, email)
+        result = self.unsubscribe(send, email)
+        self.assertEqual(result.status_code, 200)
+        self.assertIn("You have been unsubscribed", result.text)
+        self.assert_unsubscribed(email)
+        from api.automations import _automation_send_suppression_reason
+        self.assertEqual(_automation_send_suppression_reason(self.db, self.user_cookie["cid"], contact_id, email), "unsubscribed")
+
+    def test_automation_unsubscribe_repeat_get_and_one_click_post(self):
+        email, contact_id = self.create_contact()
+        send = self.create_automation_send_step_run(contact_id, email)
+        for method in ["get", "get", "post"]:
+            self.assertEqual(self.unsubscribe(send, email, method=method).status_code, 200)
+            self.assert_unsubscribed(email)
+        self.assertEqual(self.db.single("select count(*) from unsublogs where cid = %s and email = %s", self.user_cookie["cid"], email), 1)
+
+    def test_automation_unsubscribe_mismatched_recipient_rejected(self):
+        email, contact_id = self.create_contact()
+        other_email, other_id = self.create_contact()
+        send = self.create_automation_send_step_run(contact_id, email)
+        result = self.unsubscribe(send, other_email)
+        self.assertEqual(result.status_code, 400)
+        self.assertNotIn("You have been unsubscribed", result.text)
+        self.assert_unsubscribed(email, False)
+        self.assert_unsubscribed(other_email, False)
+
+    def test_automation_unsubscribe_unsent_step_rejected(self):
+        email, contact_id = self.create_contact()
+        send = self.create_automation_send_step_run(contact_id, email)
+        self.db.execute("update automation_step_runs set data = data || %s where id = %s", {"sent": False}, send["step_run_id"])
+        self.assertEqual(self.unsubscribe(send, email).status_code, 400)
+        self.assert_unsubscribed(email, False)
+
+    def test_automation_unsubscribe_missing_contact_rejected(self):
+        email, contact_id = self.create_contact()
+        send = self.create_automation_send_step_run(contact_id, email)
+        self.db.execute(f"""delete from contacts."contact_lists_{self.user_cookie['cid']}" where contact_id = %s""", contact_id)
+        self.db.execute(f"""delete from contacts."contacts_{self.user_cookie['cid']}" where contact_id = %s""", contact_id)
+        result = self.unsubscribe(send, email)
+        self.assertEqual(result.status_code, 400)
+        self.assertFalse(self.db.single("select unsubscribed from unsublogs where cid = %s and email = %s", self.user_cookie["cid"], email))
+
+    def test_unknown_unsubscribe_never_reports_success(self):
+        email, contact_id = self.create_contact()
+        tracking_id = self.create_mailgun_tracking()
+        result = self.unsubscribe({"step_run_id": shortuuid.uuid()}, email, tracking_id)
+        self.assertEqual(result.status_code, 503)
+        self.assertNotIn("You have been unsubscribed", result.text)
+        self.assert_unsubscribed(email, False)
+
+    def test_automation_unsubscribe_rolls_back_if_suppression_log_fails(self):
+        from unittest.mock import patch
+        email, contact_id = self.create_contact()
+        send = self.create_automation_send_step_run(contact_id, email)
+        with patch("api.events.get_contact_id", side_effect=RuntimeError("fixture failure")):
+            result = self.unsubscribe(send, email)
+        self.assertEqual(result.status_code, 500)
+        self.assertNotIn("You have been unsubscribed", result.text)
+        self.assert_unsubscribed(email, False)
+
+    def test_automation_unsubscribe_renamed_contact_rejected(self):
+        email, contact_id = self.create_contact()
+        send = self.create_automation_send_step_run(contact_id, email)
+        renamed = "renamed-" + email
+        self.created_emails.append(renamed)
+        self.db.execute(f"""update contacts."contacts_{self.user_cookie['cid']}" set email = %s where contact_id = %s""", renamed, contact_id)
+        self.assertEqual(self.unsubscribe(send, email).status_code, 400)
+        self.assert_unsubscribed(renamed, False)
+
+    def test_automation_unsubscribe_mismatched_enrolment_identity_rejected(self):
+        email, contact_id = self.create_contact()
+        other_email, other_id = self.create_contact()
+        send = self.create_automation_send_step_run(contact_id, email)
+        self.db.execute("update automation_enrolments set contact_id = %s where id = %s", other_id, send["enrolment_id"])
+        self.assertNotEqual(self.unsubscribe(send, email).status_code, 200)
+        self.assert_unsubscribed(email, False)
+        self.assert_unsubscribed(other_email, False)
+
+    def test_missing_tracking_unknown_send_never_confirms_unsubscribe(self):
+        email, contact_id = self.create_contact()
+        result = self.unsubscribe({"step_run_id": shortuuid.uuid()}, email)
+        self.assertEqual(result.status_code, 503)
+        self.assertNotIn("You have been unsubscribed", result.text)
+        self.assert_unsubscribed(email, False)
+
+    def test_legacy_campaign_unsubscribe_still_confirms_persisted_suppression(self):
+        email, contact_id = self.create_contact()
+        campid = shortuuid.uuid()
+        self.created_campaign_ids.append(campid)
+        self.db.execute("insert into campaigns (id,cid,data) values (%s,%s,%s)",
+                        campid, self.user_cookie["cid"], {"name": "Unsubscribe regression"})
+        result = self.unsubscribe({"step_run_id": campid}, email, self.create_mailgun_tracking())
+        self.assertEqual(result.status_code, 200)
+        self.assertIn("You have been unsubscribed", result.text)
+        self.assert_unsubscribed(email)
+
+    def test_transactional_unsubscribe_readback_uses_message_owner(self):
+        from api.events import process_track_event
+        email, contact_id = self.create_contact()
+        tracking = self.create_mailgun_tracking()
+        settings = self.db.single("select settingsid from mgtracking where id = %s", tracking)
+        confirmed = process_track_event(
+            self.db, "unsub", "tx-" + self.user_cookie["cid"], encrypt(email),
+            "mailgun", settings, "unsubscribe-regression", shortuuid.uuid(), "127.0.0.1",
+            datetime.utcnow(), -1, True, "127.0.0.1", "Fixture/1.0",
+        )
+        self.assertTrue(confirmed)
+        self.assertTrue(self.db.single(
+            "select unsubscribed from unsublogs where cid = %s and email = %s",
+            self.user_cookie["cid"], email,
+        ))
+        from api.automations import _automation_send_suppression_reason
+        self.assertEqual(_automation_send_suppression_reason(
+            self.db, self.user_cookie["cid"], contact_id, email,
+        ), "unsubscribed")
