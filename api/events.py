@@ -931,6 +931,16 @@ class Events(object):
                     clientip = ev.get("p", "")
                     useragent = ev.get("a", "")
 
+                    if t == "unsub" and c:
+                        applied = apply_automation_unsubscribe(
+                            db, c, u, sender_cid=sendingsink["cid"],
+                            contact_email=email or None,
+                        )
+                        if applied is not None:
+                            if not applied:
+                                log.info("automation unsubscribe ignored: invalid send/recipient identity")
+                            continue
+
                     if t == "send" and c and email:
                         subject_tests.delivery(db, c, email, sendingsink["cid"], allow_parent=True)
                     if not c:
@@ -1669,7 +1679,10 @@ class SendLogs(object):
 UNSUB = """<html><head><title>Unsubscribe Successful</title><link href="https://maxcdn.bootstrapcdn.com/bootstrap/3.3.7/css/bootstrap.min.css" rel="stylesheet" integrity="sha384-BVYiiSIFeK1dGmJRAkycuHAHRg32OmUcww7on3RYdg4Va+PmSTsz/K68vbdEjh4u" crossorigin="anonymous"></head><body><div class="container"><div class="row" style="margin-top:25px"><div class="col-xs-4 col-xs-offset-4 text-center"><div class="panel panel-default"><div class="panel-body">You have been unsubscribed from this mailing list. Sorry to see you go!</div></div></div></div></div></body></html>"""
 
 
-def apply_automation_unsubscribe(db: DB, send_id: str, encrypted_email: str) -> bool | None:
+def apply_automation_unsubscribe(
+    db: DB, send_id: str, encrypted_email: str,
+    sender_cid: str | None = None, contact_email: str | None = None,
+) -> bool | None:
     """Use the retained send/recipient identity even after transport tracking expires.
 
     None means this is not an automation send. False never confirms success.
@@ -1686,7 +1699,14 @@ def apply_automation_unsubscribe(db: DB, send_id: str, encrypted_email: str) -> 
     if row is None:
         return None
     cid, contact_id, sent_email, data = row
-    email = unencrypt(encrypted_email)
+    if sender_cid is not None:
+        parent = db.single("select cid from companies where id = %s", cid)
+        if sender_cid not in (cid, parent):
+            return False
+    email = unencrypt(encrypted_email) if encrypted_email else contact_email
+    if encrypted_email and contact_email and (
+            not email or email.lower() != contact_email.lower()):
+        return False
     if (not email or not sent_email or email.lower() != sent_email.lower()
             or data.get("sent") is not True):
         return False

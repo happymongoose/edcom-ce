@@ -590,3 +590,77 @@ class TestAutomationEmailEvents(test_base.TestBase):
         self.assertEqual(_automation_send_suppression_reason(
             self.db, self.user_cookie["cid"], contact_id, email,
         ), "unsubscribed")
+
+    def velocity_unsubscribe(self, send, email, sink_id, access_key, **updates):
+        event = {"t": "unsub", "c": send["step_run_id"], "u": encrypt(email)}
+        event.update(updates)
+        return self.simulate_post(
+            "/api/events/" + sink_id,
+            json={"accesskey": access_key, "events": [event], "statevents": []},
+        )
+
+    def test_velocity_automation_unsubscribe_callback_persists_suppression(self):
+        email, contact_id = self.create_contact()
+        send = self.create_automation_send_step_run(contact_id, email)
+        sink, key = self.create_sink()
+        for _ in range(2):
+            self.assertEqual(self.velocity_unsubscribe(send, email, sink, key).status_code, 200)
+            self.assert_unsubscribed(email)
+        self.assertEqual(self.db.single("select count(*) from unsublogs where cid=%s and email=%s", self.user_cookie["cid"], email), 1)
+
+    def test_velocity_automation_unsubscribe_plain_recipient_callback(self):
+        email, contact_id = self.create_contact()
+        send = self.create_automation_send_step_run(contact_id, email)
+        sink, key = self.create_sink()
+        self.assertEqual(self.velocity_unsubscribe(send, email, sink, key, u="", e=email).status_code, 200)
+        self.assert_unsubscribed(email)
+
+    def test_velocity_automation_unsubscribe_mismatched_recipient_is_ignored(self):
+        email, contact_id = self.create_contact()
+        other, other_id = self.create_contact()
+        send = self.create_automation_send_step_run(contact_id, email)
+        sink, key = self.create_sink()
+        self.assertEqual(self.velocity_unsubscribe(send, other, sink, key).status_code, 200)
+        self.assert_unsubscribed(email, False)
+        self.assert_unsubscribed(other, False)
+
+    def test_velocity_automation_unsubscribe_wrong_account_is_ignored(self):
+        email, contact_id = self.create_contact()
+        send = self.create_automation_send_step_run(contact_id, email)
+        sink, key = self.create_sink()
+        self.db.execute("update sinks set cid=%s where id=%s", "unrelated-fixture-account", sink)
+        self.assertEqual(self.velocity_unsubscribe(send, email, sink, key).status_code, 200)
+        self.assert_unsubscribed(email, False)
+
+    def test_velocity_automation_unsubscribe_wrong_access_key_rejected(self):
+        email, contact_id = self.create_contact()
+        send = self.create_automation_send_step_run(contact_id, email)
+        sink, key = self.create_sink()
+        self.assertEqual(self.velocity_unsubscribe(send, email, sink, "invalid-key").status_code, 401)
+        self.assert_unsubscribed(email, False)
+
+    def test_velocity_automation_unsubscribe_conflicting_recipient_fields_ignored(self):
+        email, contact_id = self.create_contact()
+        other, other_id = self.create_contact()
+        send = self.create_automation_send_step_run(contact_id, email)
+        sink, key = self.create_sink()
+        self.assertEqual(self.velocity_unsubscribe(send, email, sink, key, e=other).status_code, 200)
+        self.assert_unsubscribed(email, False)
+        self.assert_unsubscribed(other, False)
+
+    def test_velocity_automation_unsubscribe_through_public_callback_boundary(self):
+        import sys
+        from pathlib import Path
+        sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "dev"))
+        from migration_callback_wsgi import callback_only_application
+        email, contact_id = self.create_contact()
+        send = self.create_automation_send_step_run(contact_id, email)
+        sink, key = self.create_sink()
+        normal = self.app
+        self.app = callback_only_application(normal)
+        try:
+            result = self.velocity_unsubscribe(send, email, sink, key)
+        finally:
+            self.app = normal
+        self.assertEqual(result.status_code, 200)
+        self.assert_unsubscribed(email)
