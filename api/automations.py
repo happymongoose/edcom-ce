@@ -10092,6 +10092,12 @@ def process_automation_enrolments_task(
         if automation_id and db.automations.get(automation_id) is None:
             raise ValueError("Automation %s was not found for cid %s" % (automation_id, cid))
 
+        # Keep the existing Celery task name and arguments during mixed-version
+        # deployments. An old worker can accept the same message and leave entry
+        # events pending for the next tick handled by an upgraded worker.
+        if automation_id is None and _automation_processing_enabled() and _automation_triggers_enabled():
+            _process_pending_automation_trigger_events(db, cid, min(limit, AUTOMATION_TRIGGER_MAX_LIMIT))
+
         result = _process_automation_budget(
             db,
             cid,
@@ -10107,18 +10113,6 @@ def process_automation_enrolments_task(
         )
         return result
 
-
-
-@tasks.task(priority=HIGH_PRIORITY)
-def process_automation_trigger_events_task(cid: str, limit: int = AUTOMATION_TRIGGER_DEFAULT_LIMIT) -> JsonObj:
-    # Recheck all gates in the worker: settings may change after dispatch.
-    if not _automation_processing_enabled() or not _automation_triggers_enabled():
-        return {"enabled": False, "processed": 0}
-    with open_db() as db:
-        db.set_cid(cid)
-        if not _customer_automation_processing_enabled(db, cid):
-            return {"enabled": False, "processed": 0}
-        return _process_pending_automation_trigger_events(db, cid, _automation_trigger_limit(limit))
 
 
 def check_automation_triggers() -> JsonObj:
@@ -10144,7 +10138,7 @@ def check_automation_triggers() -> JsonObj:
                 order by min(e.ts), e.cid
                 limit %s
                 """, {"admin": False}, datetime.utcnow() - CLAIM_STALE_AFTER, account_limit)]
-            task_ids = [run_task(process_automation_trigger_events_task, cid, limit) for cid in cids]
+            task_ids = [run_task(process_automation_enrolments_task, cid, None, limit) for cid in cids]
     return {"enabled": True, "accounts": len(cids), "dispatched": len(task_ids), "task_ids": task_ids}
 
 
