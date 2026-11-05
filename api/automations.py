@@ -2397,7 +2397,12 @@ def _create_enrolment_for_contact_locked(
     source: str,
     trigger_correlation_id: str | None = None,
     trigger_depth: int | None = None,
+    fresh_consent_id: str | None = None,
 ) -> JsonObj:
+    # Serialize new entries with explicit contact reconsent/withdrawal transitions.
+    if db.single(f'select contact_id from contacts."contacts_{cid}" where contact_id=%s and lower(email)=%s for update',
+                 contact_id, contact_email.strip().lower()) is None:
+        return {"status":"skipped","reason":"contact_missing","contact_id":contact_id,"contact_email":contact_email}
     published, nodes, reentry = _published_enrolment_context(automation)
     if exit_rules.matching_rule(db, cid, contact_id, published):
         return {"status": "skipped", "reason": "exit_rule", "title": "Contact excluded by exit rule",
@@ -2415,7 +2420,7 @@ def _create_enrolment_for_contact_locked(
         automation_id,
         contact_id,
     )
-    if reentry == "once" and existing_enrolment_id:
+    if reentry == "once" and existing_enrolment_id and not fresh_consent_id:
         return {
             "status": "skipped",
             "reason": "once",
@@ -2426,7 +2431,7 @@ def _create_enrolment_for_contact_locked(
             "existing_enrolment_id": existing_enrolment_id,
         }
 
-    if reentry == "multiple":
+    if reentry == "multiple" or fresh_consent_id:
         active_enrolment_id = db.single(
             """
             select id

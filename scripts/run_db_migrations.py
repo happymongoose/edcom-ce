@@ -16,7 +16,7 @@ from api.migrations import fix_funnel_indexes, create_sp_event_table, add_monthl
     add_automation_emails_table, add_debug_email_tables, add_automation_email_events_table, \
     add_automation_trigger_events_table, add_automation_segment_trigger_baselines_table
 from api.migrations import add_automation_subject_tests
-from api.migrations import add_broadcast_subject_tests
+from api.migrations import add_broadcast_subject_tests, add_marketing_consent_state
 from api.shared.log import get_logger
 
 log = get_logger()
@@ -46,6 +46,7 @@ migration_list = [
     ('add_automation_segment_trigger_baselines_table', add_automation_segment_trigger_baselines_table),
     ('add_automation_subject_tests', add_automation_subject_tests),
     ('add_broadcast_subject_tests', add_broadcast_subject_tests),
+    ('add_marketing_consent_state', add_marketing_consent_state),
 ]
 
 def run():

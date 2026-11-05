@@ -21,6 +21,7 @@ class TestAutomationTriggers(test_base.TestBase):
         company = self.db.companies.get(self.user_cookie["cid"])
         self.original_automation_diagnostics_visible = company.get("automation_diagnostics_visible")
         self.original_env = {
+            "lead_magnet_reconsent_enabled": os.environ.get("lead_magnet_reconsent_enabled"),
             "automation_triggers_enabled": os.environ.get("automation_triggers_enabled"),
             "automation_trigger_emission_enabled": os.environ.get("automation_trigger_emission_enabled"),
             "automation_trigger_manual_events_enabled": os.environ.get("automation_trigger_manual_events_enabled"),
@@ -84,6 +85,8 @@ class TestAutomationTriggers(test_base.TestBase):
                 cid,
             )
         if self.created_emails:
+            self.db.execute("delete from marketing_consent_events where cid=%s and email=any(%s)",cid,self.created_emails)
+            self.db.execute("delete from marketing_consent_states where cid=%s and email=any(%s)",cid,self.created_emails)
             contact_ids = [
                 row[0]
                 for row in self.db.execute(
@@ -2637,3 +2640,183 @@ class TestAutomationTriggers(test_base.TestBase):
         with patch.object(a, "run_task") as dispatch:
             self.assertEqual(a.check_automation_triggers()["dispatched"], 0)
             dispatch.assert_not_called()
+
+    def reconsent_fixture(self, paused=False, reentry="once"):
+        import hashlib
+        from datetime import timezone
+        from api import automations
+        from api.events import persist_marketing_unsubscribe
+        email, contact_id = self.create_contact()
+        cid = self.user_cookie["cid"]
+        self.db.set_cid(cid)
+        tag = self.test_id + "_consent"
+        automation = self.create_automation(tag,reentry,paused)
+        old = automations._create_enrolment_for_contact(
+            self.db,cid,automation["id"],automation,contact_id,email,"fixture")
+        with self.db.transaction():
+            persist_marketing_unsubscribe(self.db,cid,email,"fixture")
+        doc = {"operation_id":hashlib.sha256(shortuuid.uuid().encode()).hexdigest(),
+            "consented_at":datetime.now(timezone.utc).isoformat(),
+            "source":"Fresh parent or staff lead magnet","tags":[tag]}
+        os.environ["lead_magnet_reconsent_enabled"]="true"
+        return email,contact_id,automation,old["enrolment_id"],doc
+
+    def consent_post(self,email,doc):
+        return self.simulate_post("/api/contactdata/%s/reconsent" % email,
+            headers=self.headers(),json=doc)
+
+    def test_reconsent_replaces_waiting_pass_and_bypasses_once_only_for_new_consent(self):
+        from api import automations
+        email,contact_id,automation,old,doc=self.reconsent_fixture()
+        cid=self.user_cookie["cid"]
+        self.db.execute("update automation_enrolments set data=data || %s where id=%s",
+            {"status":"waiting","wake_at":"2099-01-01T00:00:00Z"},old)
+        result=self.consent_post(email,doc)
+        self.assertEqual(result.status_code,200,result.text)
+        self.assertEqual(result.json["status"],"restored")
+        self.assertEqual(len(result.json["enrolments"]),1)
+        self.assertEqual(result.json["enrolments"][0]["status"],"enrolled")
+        self.assertNotEqual(result.json["enrolments"][0]["enrolment_id"],old)
+        rows=self.enrolment_rows(automation["id"])
+        self.assertEqual(len(rows),2)
+        self.assertEqual(self.db.single("select data->>'status' from automation_enrolments where id=%s",old),"cancelled")
+        self.assertIsNone(automations._automation_send_suppression_reason(self.db,cid,contact_id,email))
+        contact=self.user_get("/api/contactdata/%s"%email)
+        self.assertEqual(contact["properties"]["gdpr_source"],doc["source"])
+        self.assertIn(doc["tags"][0],contact["tags"])
+        count=self.db.single("select count(*) from automation_trigger_events where cid=%s and contact_id=%s",cid,contact_id)
+        self.assertEqual(count,0,"Explicit restart must not also emit a second tag trigger")
+        normal=automations._create_enrolment_for_contact(self.db,cid,automation["id"],automation,contact_id,email,"normal")
+        self.assertEqual(normal["reason"],"once")
+        self.assertEqual(self.consent_post(email,doc).json["status"],"already_recorded")
+        self.assertEqual(len(self.enrolment_rows(automation["id"])),2)
+
+    def test_reconsent_replay_cannot_reverse_a_later_unsubscribe(self):
+        from api.events import persist_marketing_unsubscribe
+        from api import automations
+        email,contact_id,automation,_,doc=self.reconsent_fixture(reentry="multiple")
+        self.assertEqual(self.consent_post(email,doc).status_code,200)
+        with self.db.transaction():
+            persist_marketing_unsubscribe(self.db,self.user_cookie["cid"],email,"later")
+        self.assertEqual(self.consent_post(email,doc).json["status"],"already_recorded")
+        self.assertEqual(automations._automation_send_suppression_reason(
+            self.db,self.user_cookie["cid"],contact_id,email),"unsubscribed")
+        self.assertEqual(len(self.enrolment_rows(automation["id"])),2)
+
+    def test_reconsent_rejects_stale_payload_mismatch_and_delivery_blocks(self):
+        import hashlib
+        from datetime import timezone
+        email,contact_id,automation,old,doc=self.reconsent_fixture()
+        stale=dict(doc,consented_at=(datetime.now(timezone.utc)-timedelta(days=1)).isoformat())
+        self.assertEqual(self.consent_post(email,stale).status_code,409)
+        cid=self.user_cookie["cid"]
+        for name in ["Complained","Bounced","Soft Bounced"]:
+            self.db.execute(f'update contacts."contacts_{cid}" set props=props || %s where contact_id=%s',{name:["true"]},contact_id)
+            self.assertEqual(self.consent_post(email,doc).status_code,409,name)
+            self.db.execute(f'update contacts."contacts_{cid}" set props=props - %s where contact_id=%s',name,contact_id)
+        self.db.execute("insert into exclusions(cid,item,exclusionid) values(%s,%s,%s)",cid,email,shortuuid.uuid())
+        try:
+            self.assertEqual(self.consent_post(email,doc).status_code,409)
+        finally:
+            self.db.execute("delete from exclusions where cid=%s and item=%s",cid,email)
+        self.assertEqual(self.consent_post(email,doc).status_code,200)
+        self.assertEqual(self.consent_post(email,dict(doc,source="tampered")).status_code,409)
+        self.assertEqual(len(self.enrolment_rows(automation["id"])),2)
+
+    def test_reconsent_holds_running_action_and_rolls_back_all_changes(self):
+        email,contact_id,automation,old,doc=self.reconsent_fixture()
+        self.db.execute("update automation_enrolments set data=data || %s where id=%s",
+            {"status":"running","claim_token":"worker-owned"},old)
+        result=self.consent_post(email,doc)
+        self.assertEqual(result.status_code,409,result.text)
+        self.assertTrue(self.db.single("select unsubscribed from unsublogs where cid=%s and email=%s",self.user_cookie["cid"],email))
+        self.assertEqual(len(self.enrolment_rows(automation["id"])),1)
+        self.assertIsNone(self.db.single("select operation_id from marketing_consent_events where operation_id=%s",doc["operation_id"]))
+
+    def test_reconsent_without_mapping_restores_consent_and_cancels_old_pass_without_inventing_nurture(self):
+        email,contact_id,automation,old,doc=self.reconsent_fixture()
+        doc["tags"]=[]
+        result=self.consent_post(email,doc)
+        self.assertEqual(result.status_code,200,result.text)
+        self.assertEqual(result.json["enrolments"],[])
+        self.assertEqual(self.db.single("select data->>'status' from automation_enrolments where id=%s",old),"cancelled")
+
+    def test_reconsent_paused_automation_stays_held(self):
+        email,_,automation,old,doc=self.reconsent_fixture(paused=True)
+        result=self.consent_post(email,doc)
+        self.assertEqual(result.status_code,200,result.text)
+        new=result.json["enrolments"][0]["enrolment_id"]
+        self.assertEqual(self.db.single("select data->>'status' from automation_enrolments where id=%s",new),"held")
+
+    def test_reconsent_switch_authentication_and_future_time_are_enforced(self):
+        from datetime import timezone
+        email,_,_,_,doc=self.reconsent_fixture()
+        os.environ["lead_magnet_reconsent_enabled"]="false"
+        self.assertEqual(self.consent_post(email,doc).status_code,503)
+        os.environ["lead_magnet_reconsent_enabled"]="true"
+        self.assertEqual(self.simulate_post("/api/contactdata/%s/reconsent"%email,json=doc).status_code,401)
+        future=dict(doc,consented_at=(datetime.now(timezone.utc)+timedelta(days=1)).isoformat())
+        self.assertEqual(self.consent_post(email,future).status_code,400)
+        self.assertEqual(self.consent_post(email,dict(doc,tags=["-remove"])).status_code,400)
+
+    def test_reconsent_suppression_log_only_and_feed_withdrawal_are_ordered(self):
+        from api.shared.marketing_consent import restore
+        from datetime import timezone
+        email,contact_id,automation,old,doc=self.reconsent_fixture()
+        cid=self.user_cookie["cid"]
+        self.db.execute(f'update contacts."contacts_{cid}" set props=props - %s where contact_id=%s',"Unsubscribed",contact_id)
+        self.assertTrue(self.user_get("/api/contactdata/%s"%email)["marketing_status"]["unsubscribed"])
+        # A raw suppression write (older callback/bulk path) must refresh the barrier.
+        self.db.execute("update unsublogs set unsubscribed=true where cid=%s and email=%s",cid,email)
+        self.assertEqual(self.consent_post(email,doc).status_code,409)
+        doc["consented_at"]=datetime.now(timezone.utc).isoformat()
+        self.assertEqual(self.consent_post(email,doc).status_code,200)
+        list_id=self.user_get("/api/contactdata/%s"%email)["lists"][0]
+        self.user_post("/api/lists/%s/feed"%list_id,json={"email":email,"unsubscribe":True})
+        self.assertTrue(self.db.single("select withdrawal_barrier_at is not null from marketing_consent_states where cid=%s and email=%s",cid,email))
+        self.assertTrue(self.db.single("select unsubscribed from unsublogs where cid=%s and email=%s",cid,email))
+
+    def test_reconsent_failure_after_cancellation_rolls_back_consent_audit_tags_and_enrolment(self):
+        from unittest.mock import patch
+        email,contact_id,automation,old,doc=self.reconsent_fixture()
+        with patch("api.automations._create_enrolment_for_contact_locked",side_effect=RuntimeError("injected rollback test")):
+            result=self.consent_post(email,doc)
+        self.assertEqual(result.status_code,503)
+        cid=self.user_cookie["cid"]
+        self.assertTrue(self.db.single("select unsubscribed from unsublogs where cid=%s and email=%s",cid,email))
+        self.assertEqual(self.db.single("select data->>'status' from automation_enrolments where id=%s",old),"ready")
+        self.assertEqual(len(self.enrolment_rows(automation["id"])),1)
+        self.assertNotIn(doc["tags"][0],self.user_get("/api/contactdata/%s"%email)["tags"])
+        self.assertIsNone(self.db.single("select operation_id from marketing_consent_events where cid=%s and operation_id=%s",cid,doc["operation_id"]))
+
+    def test_reconsent_never_enrols_another_customers_matching_automation(self):
+        email,contact_id,automation,_,doc=self.reconsent_fixture()
+        other_cid=self.test_id+"_other_cid"
+        self.created_other_cids.append(other_cid)
+        other_id=shortuuid.uuid()
+        self.db.execute("insert into automations(id,cid,data) values(%s,%s,%s)",other_id,other_cid,
+            {"status":"published","published":dict(self.workflow(doc["tags"][0])["draft"],
+                entry={"type":"tag_added","tag":doc["tags"][0]} ,reentry="once")})
+        result=self.consent_post(email,doc)
+        self.assertEqual(result.status_code,200,result.text)
+        self.assertIsNone(self.db.single("select id from automation_enrolments where automation_id=%s",other_id))
+
+    def test_reconsent_supersedes_pending_trigger_but_holds_processing_trigger(self):
+        from api import automations
+        email,contact_id,automation,old,doc=self.reconsent_fixture()
+        cid=self.user_cookie["cid"]
+        event=automations._create_automation_trigger_event(self.db,cid,"tag_added",email,tag=doc["tags"][0])
+        self.db.execute("update automation_trigger_events set data=data || %s where id=%s",{"status":"processing"},event["id"])
+        self.assertEqual(self.consent_post(email,doc).status_code,409)
+        self.db.execute("update automation_trigger_events set data=data || %s where id=%s",{"status":"pending"},event["id"])
+        self.assertEqual(self.consent_post(email,doc).status_code,200)
+        self.assertEqual(self.db.single("select data->>'status' from automation_trigger_events where id=%s",event["id"]),"skipped")
+        self.assertEqual(len(self.enrolment_rows(automation["id"])),2)
+
+    def test_reconsent_accepts_scoped_customer_api_key_used_by_the_bridge(self):
+        email,_,_,_,doc=self.reconsent_fixture()
+        user=self.db.users.get(self.user_cookie["uid"])
+        result=self.simulate_post("/api/contactdata/%s/reconsent"%email,
+            headers={"X-Auth-APIKey":user["apikey"]},json=doc)
+        self.assertEqual(result.status_code,200,result.text)
+        self.assertEqual(result.json["status"],"restored")

@@ -902,7 +902,14 @@ def overwrite_props(db: DB, cid: str, email: str, props: JsonObj) -> None:
         patch_list(db, listid, 0, 0, 0, 0, 0, list(fixedprops.keys()))
 
 
-def feed(
+def feed(db, listid, data, tags, funnel=None, override=False, unsubscribe=False):
+    if not unsubscribe:
+        return _feed(db, listid, data, tags, funnel, override, unsubscribe)
+    with db.transaction() if db.conn.autocommit else nullcontext():
+        return _feed(db, listid, data, tags, funnel, override, unsubscribe)
+
+
+def _feed(
     db: DB,
     listid: str,
     data: JsonObj,
@@ -1124,6 +1131,15 @@ class ChangeEntry(object):
 
 
 def update(db: DB, cid: str, upd: JsonObj) -> None:
+    if upd.get("cmd") != "unsub":
+        return _update_contact_event(db, cid, upd)
+    from .marketing_consent import record_withdrawal
+    with db.transaction() if db.conn.autocommit else nullcontext():
+        _update_contact_event(db, cid, upd)
+        record_withdrawal(db, cid, upd["email"])
+
+
+def _update_contact_event(db: DB, cid: str, upd: JsonObj) -> None:
     fn = ChangeEntry(upd)
 
     contact_id = db.single(

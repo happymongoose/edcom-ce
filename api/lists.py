@@ -863,6 +863,16 @@ class ContactData(object):
                 title="Contact not found", description="Contact not found"
             )
 
+        # Retained log-only opt-outs are authoritative even when an older
+        # callback did not persist the contact property.
+        retained = db.row("select unsubscribed,complained,bounced from unsublogs where cid=%s and email=%s",
+                          db.get_cid(), email.strip().lower())
+        props = data.get("properties", {})
+        data["marketing_status"] = {
+            "unsubscribed": is_true(str(props.get("Unsubscribed", ""))) or bool(retained and retained[0]),
+            "delivery_blocked": any(is_true(str(props.get(p, ""))) for p in ("Complained","Bounced","Soft Bounced"))
+                or bool(retained and (retained[1] or retained[2])),
+        }
         req.context["result"] = data
 
     def on_delete(self, req: falcon.Request, resp: falcon.Response, email: str) -> None:
@@ -3585,3 +3595,21 @@ class ExclusionLists(object):
                 ret[2]["count"] = cnt
 
         req.context["result"] = ret
+
+
+class ContactReconsent:
+    def on_post(self, req, resp, email):
+        check_noadmin(req, True)
+        if not is_true(os.environ.get("lead_magnet_reconsent_enabled", "false")):
+            raise falcon.HTTPServiceUnavailable(title="Reconsent is not enabled")
+        from .shared.marketing_consent import restore
+        db = req.context["db"]
+        try:
+            req.context["result"] = restore(db, db.get_cid(), email, req.context.get("doc"))
+        except falcon.HTTPError:
+            raise
+        except Exception:
+            # Do not pass credential-bearing request headers to the generic
+            # unexpected-error logger. The transaction has already rolled back.
+            log.exception("Marketing reconsent transaction failed")
+            raise falcon.HTTPServiceUnavailable(title="Reconsent held for review") from None
