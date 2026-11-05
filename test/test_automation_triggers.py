@@ -2557,3 +2557,80 @@ class TestAutomationTriggers(test_base.TestBase):
         self.assertEqual(rows[0][0], existing["id"])
         data = self.event_data(event["id"])
         self.assertEqual(data["recovery_count"], 1)
+
+    def scheduler_fixture(self):
+        from api import automations as a
+        cid = self.user_cookie["cid"]
+        original = self.db.companies.get(cid).get("automation_processing_enabled")
+        def restore():
+            self.db.execute("update companies set data=data-'automation_processing_enabled' where id=%s", cid)
+            if original is not None:
+                self.db.execute("update companies set data=data||%s where id=%s", {"automation_processing_enabled": original}, cid)
+        self.addCleanup(restore)
+        self.db.execute("update companies set data=data||%s where id=%s", {"automation_processing_enabled": True}, cid)
+        prior = os.environ.get("automation_processing_enabled")
+        self.addCleanup(lambda: os.environ.pop("automation_processing_enabled", None) if prior is None else os.environ.__setitem__("automation_processing_enabled", prior))
+        os.environ["automation_processing_enabled"] = "true"
+        self.enable_processing()
+        self.enable_emission()
+        email, contact_id = self.create_contact()
+        tag = self.test_id + "_scheduler"
+        automation = self.create_automation(tag)
+        self.add_contact_tag(email, contact_id, tag)
+        return a, cid, email, contact_id, automation
+
+    def test_scheduled_trigger_enrols_first_contact_once_without_existing_enrolments(self):
+        from unittest.mock import patch
+        a, cid, email, contact_id, automation = self.scheduler_fixture()
+        dispatched = []
+        def dispatch(task, selected_cid, limit):
+            dispatched.append((selected_cid, limit))
+            return task(selected_cid, limit)
+        with patch.object(a, "run_task", side_effect=dispatch):
+            result = a.check_automation_triggers()
+            a.check_automation_triggers()
+        self.assertEqual(result["dispatched"], 1)
+        self.assertEqual(dispatched, [(cid, a.AUTOMATION_TRIGGER_DEFAULT_LIMIT)])
+        self.assertEqual(self.db.single("select count(*) from automation_enrolments where cid=%s and automation_id=%s and contact_id=%s", cid, automation["id"], contact_id), 1)
+        self.assertEqual(self.emitted_events(self.test_id + "_scheduler")[0][1]["status"], "processed")
+
+    def test_scheduled_trigger_excludes_disabled_account(self):
+        from unittest.mock import patch
+        a, cid, *_ = self.scheduler_fixture()
+        self.db.execute("update companies set data=data||%s where id=%s", {"automation_processing_enabled": False}, cid)
+        with patch.object(a, "run_task") as dispatch:
+            self.assertEqual(a.check_automation_triggers()["dispatched"], 0)
+            dispatch.assert_not_called()
+
+    def test_scheduled_trigger_global_gates_prevent_dispatch_and_worker_processing(self):
+        from unittest.mock import patch
+        a, cid, *_ = self.scheduler_fixture()
+        for gate in ("automation_processing_enabled", "automation_triggers_enabled"):
+            with patch.dict(os.environ, {gate: "false"}), patch.object(a, "run_task") as dispatch:
+                self.assertFalse(a.check_automation_triggers()["enabled"])
+                self.assertFalse(a.process_automation_trigger_events_task(cid)["enabled"])
+                dispatch.assert_not_called()
+
+    def test_scheduled_trigger_worker_rechecks_account_after_dispatch(self):
+        a, cid, *_ = self.scheduler_fixture()
+        self.db.execute("update companies set data=data||%s where id=%s", {"automation_processing_enabled": False}, cid)
+        self.assertEqual(a.process_automation_trigger_events_task(cid)["processed"], 0)
+        self.assertEqual(self.emitted_events(self.test_id + "_scheduler")[0][1]["status"], "pending")
+
+    def test_scheduled_trigger_recovers_stale_claim(self):
+        from unittest.mock import patch
+        a, cid, _, contact_id, automation = self.scheduler_fixture()
+        self.db.execute("update automation_trigger_events set data=data||%s where cid=%s and contact_id=%s",
+            {"status": "processing", "claimed_at": (datetime.utcnow()-timedelta(days=1)).isoformat()+"Z"}, cid, contact_id)
+        with patch.object(a, "run_task", side_effect=lambda task, selected_cid, limit: task(selected_cid, limit)):
+            self.assertEqual(a.check_automation_triggers()["dispatched"], 1)
+        self.assertEqual(self.db.single("select count(*) from automation_enrolments where automation_id=%s", automation["id"]), 1)
+
+    def test_scheduled_trigger_does_not_reclaim_fresh_claim(self):
+        from unittest.mock import patch
+        a, cid, _, contact_id, _ = self.scheduler_fixture()
+        self.db.execute("update automation_trigger_events set data=data||%s where cid=%s and contact_id=%s",
+            {"status": "processing", "claimed_at": datetime.utcnow().isoformat()+"Z"}, cid, contact_id)
+        with patch.object(a, "run_task") as dispatch:
+            self.assertEqual(a.check_automation_triggers()["dispatched"], 0)
+            dispatch.assert_not_called()

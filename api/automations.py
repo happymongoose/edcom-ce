@@ -10108,6 +10108,46 @@ def process_automation_enrolments_task(
         return result
 
 
+
+@tasks.task(priority=HIGH_PRIORITY)
+def process_automation_trigger_events_task(cid: str, limit: int = AUTOMATION_TRIGGER_DEFAULT_LIMIT) -> JsonObj:
+    # Recheck all gates in the worker: settings may change after dispatch.
+    if not _automation_processing_enabled() or not _automation_triggers_enabled():
+        return {"enabled": False, "processed": 0}
+    with open_db() as db:
+        db.set_cid(cid)
+        if not _customer_automation_processing_enabled(db, cid):
+            return {"enabled": False, "processed": 0}
+        return _process_pending_automation_trigger_events(db, cid, _automation_trigger_limit(limit))
+
+
+def check_automation_triggers() -> JsonObj:
+    """Dispatch entry events independently of enrolments (including the first signup)."""
+    if not _automation_processing_enabled() or not _automation_triggers_enabled():
+        return {"enabled": False, "accounts": 0, "dispatched": 0, "task_ids": []}
+    account_limit = _automation_scheduler_account_limit()
+    limit = AUTOMATION_TRIGGER_DEFAULT_LIMIT
+    with open_db() as db:
+        with db.transaction():
+            if not db.single("select pg_try_advisory_xact_lock(hashtext('edcom.automation_trigger_scheduler'))"):
+                return {"enabled": True, "locked": True, "accounts": 0, "dispatched": 0, "task_ids": []}
+            cids = [row[0] for row in db.execute("""
+                select e.cid
+                from automation_trigger_events e
+                join companies c on c.id=e.cid
+                where c.data @> %s
+                    and c.data->>'automation_processing_enabled'='true'
+                    and (e.data->>'status'='pending'
+                        or (e.data->>'status'='processing'
+                            and nullif(e.data->>'claimed_at','')::timestamptz < %s))
+                group by e.cid
+                order by min(e.ts), e.cid
+                limit %s
+                """, {"admin": False}, datetime.utcnow() - CLAIM_STALE_AFTER, account_limit)]
+            task_ids = [run_task(process_automation_trigger_events_task, cid, limit) for cid in cids]
+    return {"enabled": True, "accounts": len(cids), "dispatched": len(task_ids), "task_ids": task_ids}
+
+
 def check_automation_enrolments() -> JsonObj:
     if not _automation_processing_enabled():
         log.info("Automation processing is disabled; set automation_processing_enabled=true to enable scheduled processing.")
