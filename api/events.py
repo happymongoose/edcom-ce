@@ -257,6 +257,18 @@ def get_geoloc(
     return os, browser, device, country, countrycode, region, zp
 
 
+def persist_marketing_unsubscribe(db: DB, cid: str, email: str, send_id: str) -> None:
+    """Write contact eligibility and retained suppression in the caller's transaction."""
+    contacts.update(db, cid, {"email": email, "cmd": "unsub", "campid": send_id})
+    db.execute(
+        """insert into unsublogs
+           (cid, email, rawhash, unsubscribed, complained, bounced)
+           values (%s, %s, %s, true, false, false)
+           on conflict (cid, email) do update set unsubscribed = true""",
+        cid, email, get_contact_id(db, cid, email),
+    )
+
+
 def write_txn(
     db: DB,
     email: str,
@@ -292,9 +304,14 @@ def write_txn(
     else:
         insertts = ts
 
-    if t in ("click", "unsub"):
-        if not linktrack:
-            return
+    if t == "click" and not linktrack:
+        return
+
+    if ct == "unsub":
+        # Always reconcile both records, even if this delivery event was already
+        # logged by an older version that wrote only unsublogs.
+        with db.transaction():
+            persist_marketing_unsubscribe(db, campcid, email, c)
 
     if (
         db.single(
@@ -310,7 +327,7 @@ def write_txn(
         is not None
     ):
 
-        if ct in ("bounce", "complaint", "unsub"):
+        if ct in ("bounce", "complaint"):
             db.execute(
                 """insert into unsublogs (cid, email, rawhash, unsubscribed, complained, bounced) values (%s, %s, %s, %s, %s, %s)
                           on conflict (cid, email) do update set
@@ -1721,14 +1738,7 @@ def apply_automation_unsubscribe(
         if current is None or current[1].lower() != email.lower():
             return False
         email = current[1]
-        contacts.update(db, cid, {"email": email, "cmd": "unsub", "campid": send_id})
-        db.execute(
-            """insert into unsublogs
-               (cid, email, rawhash, unsubscribed, complained, bounced)
-               values (%s, %s, %s, true, false, false)
-               on conflict (cid, email) do update set unsubscribed = true""",
-            cid, email, get_contact_id(db, cid, email),
-        )
+        persist_marketing_unsubscribe(db, cid, email, send_id)
     return True
 
 

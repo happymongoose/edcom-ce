@@ -582,6 +582,7 @@ class TestAutomationEmailEvents(test_base.TestBase):
             datetime.utcnow(), -1, True, "127.0.0.1", "Fixture/1.0",
         )
         self.assertTrue(confirmed)
+        self.assert_unsubscribed(email)
         self.assertTrue(self.db.single(
             "select unsubscribed from unsublogs where cid = %s and email = %s",
             self.user_cookie["cid"], email,
@@ -665,3 +666,75 @@ class TestAutomationEmailEvents(test_base.TestBase):
             self.app = normal
         self.assertEqual(result.status_code, 200)
         self.assert_unsubscribed(email)
+
+    def transactional_unsubscribe(self, email, msgid, linktrack=True):
+        from api.events import write_txn
+        tracking = self.create_mailgun_tracking()
+        settings = self.db.single("select settingsid from mgtracking where id=%s", tracking)
+        write_txn(
+            self.db, email, "unsub", "tx-" + self.user_cookie["cid"],
+            "contact-sync-regression", msgid, settings, "127.0.0.1",
+            "example.com", self.user_cookie["cid"], "mailgun", datetime.utcnow(),
+            "", -1, linktrack, "127.0.0.1", "Fixture/1.0",
+        )
+
+    def test_transactional_unsubscribe_repeated_event_keeps_contact_and_log_consistent(self):
+        email, contact_id = self.create_contact()
+        msgid = shortuuid.uuid()
+        for _ in range(2):
+            self.transactional_unsubscribe(email, msgid)
+            self.assert_unsubscribed(email)
+        lst = self.db.lists.get(self.created_list_ids[-1])
+        self.assertEqual(lst["unsubscribed"], 1)
+
+    def test_transactional_unsubscribe_repairs_historical_log_only_state(self):
+        from api.shared.utils import get_contact_id
+        email, contact_id = self.create_contact()
+        cid = self.user_cookie["cid"]
+        msgid = shortuuid.uuid()
+        self.db.execute("insert into unsublogs (cid,email,rawhash,unsubscribed,complained,bounced) values (%s,%s,%s,true,false,false)", cid, email, get_contact_id(self.db, cid, email))
+        self.db.execute("insert into txnlogs (tag,msgid,email,cmd,ts) values (%s,%s,%s,'unsub',%s)", "contact-sync-regression", msgid, email, datetime.utcnow())
+        self.transactional_unsubscribe(email, msgid)
+        self.assert_unsubscribed(email)
+        self.assertEqual(self.db.lists.get(self.created_list_ids[-1])["unsubscribed"], 1)
+        self.assertEqual(self.db.single("select count(*) from txnlogs where tag=%s and msgid=%s and email=%s and cmd='unsub'", "contact-sync-regression", msgid, email), 1)
+
+    def test_transactional_unsubscribe_rollback_preserves_both_original_records(self):
+        from unittest.mock import patch
+        email, contact_id = self.create_contact()
+        msgid = shortuuid.uuid()
+        with patch("api.events.get_contact_id", side_effect=RuntimeError("fixture persistence failure")):
+            with self.assertRaises(RuntimeError):
+                self.transactional_unsubscribe(email, msgid)
+        self.assert_unsubscribed(email, False)
+        self.assertEqual(self.db.single("select count(*) from txnlogs where msgid=%s", msgid), 0)
+
+    def test_transactional_unsubscribe_is_honoured_without_click_tracking(self):
+        email, contact_id = self.create_contact()
+        self.transactional_unsubscribe(email, shortuuid.uuid(), linktrack=False)
+        self.assert_unsubscribed(email)
+
+    def test_transactional_unsubscribe_matches_active_and_unsubscribed_contact_search(self):
+        email, contact_id = self.create_contact()
+        listid = self.created_list_ids[-1]
+        other, _ = self.create_contact()
+        self.user_post("/api/lists/" + listid + "/feed", json={"email": other, "data": {}})
+        self.transactional_unsubscribe(email, shortuuid.uuid())
+
+        def part(prop, operator):
+            now = datetime.utcnow().isoformat() + "Z"
+            return {"id": shortuuid.uuid(), "type": "Info", "tag": "", "test": "",
+                    "prop": prop, "operator": operator, "value": "true",
+                    "addedtype": "inpast", "addednum": 30, "addedstart": now, "addedend": now}
+
+        active = part("Bounced", "notequals")
+        active["addl"] = [part("Unsubscribed", "notequals"), part("Complained", "notequals")]
+        for condition, expected in [(active, [other]), (part("Unsubscribed", "equals"), [email])]:
+            payload = {"parts": [condition], "operator": "and", "subset": False,
+                       "subsettype": "percent", "subsetpct": 10, "subsetnum": 2000,
+                       "sort": {"id": "Email", "desc": False}, "before": None, "after": None}
+            result = self.user_post("/api/lists/" + listid + "/find", json=payload)
+            if "result" not in result:
+                result = self.user_get("/api/listfind/" + result["id"])
+            self.assertEqual([row["Email"] for row in result["result"]["rows"]], expected)
+            self.assertEqual(result["result"]["count"], len(expected))
