@@ -15,3 +15,5 @@
 
 * * * * * /scripts/cron.py api.automations check_automation_subject_tests 30
 * * * * * /scripts/cron.py api.broadcast_subject_tests tick 32
+
+* * * * * /scripts/cron.py api.native_feedback recover_pending 34
