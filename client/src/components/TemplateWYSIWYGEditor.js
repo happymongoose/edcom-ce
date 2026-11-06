@@ -49,6 +49,9 @@ export default class TemplateWYSIWYGEditor extends Component {
       width: '100%',
       height: 500,
       min_height: 500,
+      // Email content needs formatting and images, never executable content.
+      // This applies inside TinyMCE's content document, independently of its parser.
+      content_security_policy: "default-src 'none'; script-src 'none'; object-src 'none'; frame-src 'none'; connect-src 'none'; base-uri 'none'; form-action 'none'; img-src http: https: data: blob:; style-src http: https: 'unsafe-inline'; font-src http: https: data:",
       invalid_elements: 'script',
       menubar: 'file edit insert personalize format lists table tools',
       menu: {
