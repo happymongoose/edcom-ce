@@ -29,12 +29,15 @@ def owner(db,send_id):
 
 
 def blocked(db,cid,email):
-    props=db.single(f'select props from contacts."contacts_{cid}" where lower(email)=%s',email) or {}
+    profiles=[row[0] for row in db.execute(
+        f'select props from contacts."contacts_{cid}" where lower(email)=%s',email)]
     retained=db.row('select unsubscribed,complained,bounced from unsublogs where cid=%s and email=%s',cid,email)
     for index,(prop,reason) in enumerate((('Unsubscribed','unsubscribed'),
                                          ('Complained','complained'),('Bounced','bounced'))):
-        values=props.get(prop) or []
-        if (values and str(values[0]).lower() in ('true','t','yes','1')) or (retained and retained[index]):
+        profile_block=any(
+            values and str(values[0]).lower() in ('true','t','yes','1')
+            for values in ((props.get(prop) or []) for props in profiles))
+        if profile_block or (retained and retained[index]):
             return reason
     domain=email.rsplit('@',1)[-1]
     if db.single('select true from exclusions where cid=%s and item in (%s,%s)',cid,email,domain):

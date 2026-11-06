@@ -149,4 +149,6 @@ class TestListFeed(test_base.TestBase):
         })
 
         assert self.db.single("select bounced from unsublogs where cid = %s and email = %s", cid, email) == True
+        assert self.db.single('select props from contacts."contacts_'+cid+'" where email=%s',email)['Bounced']==['true']
+        assert self.db.lists.get(lid)['bounced']==1
         assert self.db.single("select unsubscribed from unsublogs where cid = %s and email = %s", other_cid, email) == True

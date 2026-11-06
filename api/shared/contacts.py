@@ -916,8 +916,8 @@ def overwrite_props(db: DB, cid: str, email: str, props: JsonObj) -> None:
 
 
 def feed(db, listid, data, tags, funnel=None, override=False, unsubscribe=False):
-    if not unsubscribe:
-        return _feed(db, listid, data, tags, funnel, override, unsubscribe)
+    # Profile/list changes and retained-block reconciliation share withdrawal's
+    # recipient lock, so concurrent feeds cannot duplicate counter transitions.
     with db.transaction() if db.conn.autocommit else nullcontext():
         return _feed(db, listid, data, tags, funnel, override, unsubscribe)
 
@@ -941,9 +941,8 @@ def _feed(
     cid = lst["cid"]
     email = data["Email"]
     domain = email.split("@")[1]
-    if unsubscribe:
-        from ..delivery_admission import recipient_lock
-        recipient_lock(db,cid,email)
+    from ..delivery_admission import recipient_lock
+    recipient_lock(db,cid,email)
 
     if db.single(
         "select true from exclusions where cid = %s and item in (%s, %s)",
@@ -975,6 +974,19 @@ def _feed(
     )
     if existing is not None:
         bounced, unsubscribed, complained, soft_bounced = existing
+        retained = db.row(
+            "select bounced, unsubscribed, complained from unsublogs where cid=%s and email=%s",
+            cid, email,
+        )
+        if retained is not None:
+            # Use the normal conditional transition: all existing list counters
+            # and automation exits change once, without clearing any reason.
+            for before, required, cmd in zip(existing[:3], retained, ("bounce", "unsub", "complaint")):
+                if required and not before:
+                    update(db, cid, {"email": email, "cmd": cmd, "campid": None})
+            bounced = bounced or bool(retained[0])
+            unsubscribed = unsubscribed or bool(retained[1])
+            complained = complained or bool(retained[2])
     else:
         # check unsublog to see if we are re-adding a previously unsubbed contact
         existing = db.row(
@@ -1203,12 +1215,11 @@ def _update_contact_event(db: DB, cid: str, upd: JsonObj) -> None:
     # set Clicked / Opened etc. properties to true
     written = db.single(
         f"""update contacts."contacts_{cid}" set props = contacts."contacts_{cid}".props || %s
-                            where contact_id = %s and (props->>%s is null or (props->%s in (
-                                '[""]'::jsonb, '["false"]'::jsonb, '["f"]'::jsonb, '["n"]'::jsonb, '["no"]'::jsonb
-                            ))) returning contact_id""",
+                            where contact_id = %s
+                              and not coalesce((nullif(props->%s->>0, ''))::boolean, false)
+                            returning contact_id""",
         {fn.prop: ["true"]},
         contact_id,
-        fn.prop,
         fn.prop,
     )
 
@@ -2696,6 +2707,7 @@ def initialize_cid(db: DB, cid: str) -> None:
             props jsonb not null,
             unique (email)
         ) inherits (contacts.contacts);
+        create index "contacts_{cid}_email_lower_idx" on contacts."contacts_{cid}" (lower(email));
         create table contacts."contact_lists_{cid}" (
             list_id text not null,
             contact_id int not null references contacts."contacts_{cid}" on delete cascade,

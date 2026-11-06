@@ -91,6 +91,33 @@ class SuppressionSafety(test_base.TestBase):
         self.assertEqual(props['First Name'],['Updated']);self.assertEqual(props['Unsubscribed'],['true'])
 
 
+    def test_existing_profile_merges_retained_reasons_once_across_lists(self):
+        import shortuuid
+        for prop,column,old_value in (('Unsubscribed','unsubscribed',['0']),('Complained','complained',[]),('Bounced','bounced',['off'])):
+            with self.subTest(reason=column):
+                address='retained-'+shortuuid.uuid().lower()+'@example.invalid'
+                control='control-'+shortuuid.uuid().lower()+'@example.invalid'
+                first=self.user_post('/api/lists',json={'name':'retained first '+column})['id']
+                second=self.user_post('/api/lists',json={'name':'retained second '+column})['id']
+                for lid in (first,second):
+                    self.user_post('/api/lists/'+lid+'/feed',json={'email':address,'data':{'First Name':'Preserve'}})
+                self.user_post('/api/lists/'+first+'/feed',json={'email':control})
+                cid=self.user_cookie['cid']
+                self.db.execute('update contacts."contacts_'+cid+'" set props=props||%s::jsonb where email=%s',{prop:old_value},address)
+                self.db.execute('insert into unsublogs(cid,email,rawhash,unsubscribed,complained,bounced) values(%s,%s,%s,%s,%s,%s)',
+                    cid,address,get_contact_id(self.db,cid,address),column=='unsubscribed',column=='complained',column=='bounced')
+                for _ in range(2):
+                    self.user_post('/api/lists/'+first+'/feed',json={'email':address,'resubscribe':True,'tags':['updated']})
+                    props=self.db.single('select props from contacts."contacts_'+cid+'" where email=%s',address)
+                    self.assertEqual(props[prop],['true'])
+                    self.assertEqual(props['First Name'],['Preserve'])
+                    for lid in (first,second):
+                        self.assertEqual(self.db.lists.get(lid)[column],1)
+                control_props=self.db.single('select props from contacts."contacts_'+cid+'" where email=%s',control)
+                self.assertNotEqual(control_props.get(prop),['true'])
+
+
+
 from unittest.mock import patch
 import shortuuid
 import test_automation_email_events as _automation_fixtures

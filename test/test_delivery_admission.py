@@ -51,6 +51,36 @@ class DeliveryAdmissionSafety(test_base.TestBase):
         self.assertFalse(again.json['allowed'])
         self.assertEqual(self.db.single('select count(*) from delivery_admissions where sink_id=%s',self.sink),1)
 
+
+    def test_case_variant_legacy_profile_cannot_bypass_suppression(self):
+        # Retained logs need not exist for a historical contact-only block.
+        # Keep case-insensitive matching when optimising the final lookup.
+        original=self.db.single('select props from contacts."contacts_'+self.cid+'" where email=%s',self.email)
+        try:
+            self.db.execute('update contacts."contacts_'+self.cid+'" set email=%s,props=props||%s::jsonb where email=%s',
+                self.email.upper(), '{"Complained":["true"]}', self.email)
+            response=self.admit()
+            self.assertEqual(response.status_code,200)
+            self.assertFalse(response.json['allowed'])
+            self.assertEqual(response.json['reason'],'complained')
+        finally:
+            self.db.execute('update contacts."contacts_'+self.cid+'" set email=%s,props=%s where email=%s',
+                self.email,original,self.email.upper())
+
+
+    def test_case_fold_collision_preserves_any_profile_block(self):
+        # Historical case variants must not make the result depend on row order.
+        variant=self.email.upper()
+        try:
+            self.db.execute('insert into contacts."contacts_'+self.cid+'" (email,added,props) values(%s,0,%s)',
+                variant,{'Email':[variant],'Complained':['true']})
+            response=self.admit()
+            self.assertEqual(response.status_code,200)
+            self.assertFalse(response.json['allowed'])
+            self.assertEqual(response.json['reason'],'complained')
+        finally:
+            self.db.execute('delete from contacts."contacts_'+self.cid+'" where email=%s',variant)
+
     def test_each_negative_state_blocks_new_handoff(self):
         for kind in ('unsub','complaint','bounce'):
             self.suppress(kind)
