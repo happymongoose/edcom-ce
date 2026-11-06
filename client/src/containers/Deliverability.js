@@ -19,8 +19,8 @@ export default class Deliverability extends Component {
   componentWillReceiveProps(next) {
     if (next.loggedInUID !== this.props.loggedInUID || next.loggedInCookie !== this.props.loggedInCookie ||
         next.loggedInImpersonate !== this.props.loggedInImpersonate || this.allowed(next) !== this.allowed()) {
-      this.generation += 1; this.loading = false;
-      this.setState({ view: null, detail: null, reasons: {}, message: '', error: '' });
+      this.generation += 1; this.loading = false; this.posting = false; this.selectedRun = null;
+      this.setState({ view: null, detail: null, reasons: {}, message: '', error: '', busy: false });
     }
   }
   componentWillUnmount() { this.alive = false; this.generation += 1; clearInterval(this.timer); }
@@ -50,8 +50,10 @@ export default class Deliverability extends Component {
       if (this.alive && generation === this.generation) this.setState({ error:
         (error.response && error.response.data && (error.response.data.description || error.response.data.title)) || 'Monitoring action failed.' });
     } finally {
-      this.posting = false;
-      if (this.alive && generation === this.generation) this.setState({ busy: false });
+      if (generation === this.generation) {
+        this.posting = false;
+        if (this.alive) this.setState({ busy: false });
+      }
     }
   }
   showRun = async id => {
@@ -75,7 +77,7 @@ export default class Deliverability extends Component {
         {safeGuidance(row.guidance_url) && <p><a href={row.guidance_url} target="_blank" rel="noopener noreferrer">Official guidance / provider review</a></p>}
         <details><summary>Evidence</summary><pre>{JSON.stringify(row.evidence, null, 2)}</pre></details>
         {incident && <p>First observed {londonDate(incident.first_observed)} · Last observed {londonDate(incident.last_observed)} · Occurrences: {incident.episode_count}</p>}
-        {!historical && incident && (incident.acknowledgement ? <p className="text-muted">Acknowledged: {incident.acknowledgement.reason}. Still unresolved.</p> :
+        {!historical && incident && (incident.acknowledgement ? <p className="text-muted">Acknowledged by {incident.acknowledgement.actor} at {londonDate(incident.acknowledgement.at)}: {incident.acknowledgement.reason}. Still unresolved.</p> :
           <div className="deliverability-ack">
             <FormControl aria-label={'Acknowledgement reason for ' + row.asset + ' ' + row.key} maxLength={500}
               value={this.state.reasons[row.key] || ''} placeholder="Short operational reason; do not enter credentials or recipient data"

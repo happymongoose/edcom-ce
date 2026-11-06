@@ -191,3 +191,12 @@ class TestDeliverabilityChecks(unittest.TestCase):
         self.assertIn('Do not repeatedly edit DNS',row['recommendation'])
         row=next(x for x in rows if x['key']=='spf:'+host+':8.8.8.8')
         self.assertEqual(row['status'],'warning')
+
+    def test_inbound_starttls_absence_is_not_labelled_as_an_outbound_failure(self):
+        host='mta.sender.example'
+        with patch('api.deliverability_checks.smtplib.SMTP') as smtp:
+            smtp.return_value.__enter__.return_value.has_extn.return_value=False
+            row=c.tls_check(host,['8.8.8.8'],Lookup({(host,'A'):['8.8.8.8']}),smtp=True)
+        self.assertEqual(row['status'],'warning')
+        self.assertEqual(row['evidence']['error_code'],'starttls_not_offered')
+        self.assertIn('Inbound listener only',row['evidence']['scope'])

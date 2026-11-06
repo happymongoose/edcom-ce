@@ -102,6 +102,30 @@ describe('deliverability administrator journey', () => {
     mount(); await flush(); expect(div.textContent).toContain('No verified assets configured.');
     expect(button('Run checks now')).toBeUndefined();
   });
+  it('shows the acknowledgement actor and timestamp while keeping the incident unresolved', async () => {
+    axios.get.mockReturnValue(Promise.resolve({ data: view({ incidents: [{ key: 'suppression', acknowledgement:
+      { actor: 'fixture-admin', at: '2026-11-06T20:01:00Z', reason: 'Fixture reviewed' } }] }) }));
+    mount(); await flush();
+    expect(div.textContent).toContain('Acknowledged by fixture-admin');
+    expect(div.textContent).toContain('20:01');
+    expect(div.textContent).toContain('Fixture reviewed. Still unresolved.');
+  });
+  it('does not let a late old-session action unlock a new pending action', async () => {
+    mount(); await flush(); let finishOld, finishNew;
+    axios.post.mockReturnValueOnce(new Promise(resolve => { finishOld = resolve; }));
+    const old = instance.action('run');
+    mount({ loggedInCookie: 'new-cookie' }); await flush();
+    await instance.load(); await flush();
+    expect(instance.state.busy).toBe(false);
+    axios.post.mockReturnValueOnce(new Promise(resolve => { finishNew = resolve; }));
+    const current = instance.action('run');
+    finishOld({ data: { id: 'old' } }); await old; await flush();
+    expect(instance.posting).toBe(true);
+    await instance.action('run');
+    expect(axios.post.mock.calls.length).toBe(2);
+    finishNew({ data: { id: 'new' } }); await current; await flush();
+    expect(instance.state.busy).toBe(false);
+  });
   it('formats UK summer and winter dates explicitly in Europe/London', () => {
     expect(londonDate('2026-07-01T12:00:00Z')).toContain('13:00');
     expect(londonDate('2026-11-06T12:00:00Z')).toContain('12:00');

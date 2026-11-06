@@ -242,13 +242,21 @@ def tls_check(host,ips,lookup,smtp=False):
             with smtplib.SMTP(timeout=3) as client:
                 client.connect(chosen,25);client._host=host
                 client.ehlo('monitor.edcom.invalid')
-                if not client.has_extn('starttls'):raise ssl.SSLError('STARTTLS not offered')
+                if not client.has_extn('starttls'):raise smtplib.SMTPNotSupportedError('STARTTLS not offered')
                 client.starttls(context=context);certificate=client.sock.getpeercert()
         else:
             with socket.create_connection((chosen,443),timeout=3) as raw:
                 with context.wrap_socket(raw,server_hostname=host) as tls:certificate=tls.getpeercert()
         expiry=datetime.fromtimestamp(ssl.cert_time_to_seconds(certificate['notAfter']),timezone.utc)
         days=(expiry-datetime.now(timezone.utc)).days
+    except smtplib.SMTPNotSupportedError:
+        return observation(key,host,'dns','warning','SMTP listener does not offer STARTTLS',
+            {'error_code':'starttls_not_offered','scope':'Inbound listener only; this is not an outbound transport result'},
+            'Review SMTP listener TLS configuration separately from HTTPS management. No sender setting is changed by this check.')
+    except ssl.SSLCertVerificationError:
+        return observation(key,host,'dns','unavailable','Endpoint TLS certificate could not be verified',
+            {'error_code':'certificate_validation_failed','scope':'Configured listener only'},
+            'Check the certificate name, trust chain and renewal without bypassing verification.')
     except (OSError,ssl.SSLError,smtplib.SMTPException,KeyError,ValueError):
         return observation(key,host,'dns','unavailable','TLS endpoint could not be verified',{},
             'Check endpoint availability, STARTTLS where applicable, certificate name, chain and renewal.')
