@@ -15,7 +15,7 @@
   },
   "dependencies": {
     "@activix/double-scroll": "^1.0.2",
-    "ajv": "^6.5.1",
+    "ajv": "6.14.0",
     "axios": "^0.16.2",
     "bootstrap-daterangepicker": "^3.0.3",
     "codemirror": "^5.38.0",
@@ -35,7 +35,7 @@
     "papaparse": "^4.3.6",
     "pica": "^4.0.1",
     "prop-types": "^15.6.2",
-    "qs": "^6.5.1",
+    "qs": "6.16.0",
     "react": "^15.6.2",
     "react-beforeunload": "^1.0.4",
     "react-bootstrap": "^0.32.1",
