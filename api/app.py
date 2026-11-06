@@ -306,6 +306,19 @@ class AuthMiddleware(object):
                         title="Invalid login", description="Please log in again"
                     )
 
+                # Cookies are login snapshots, not continuing authority. Account
+                # moves or role changes must invalidate the old session.
+                company = db.companies.get(user.get("cid"))
+                if (
+                    company is None
+                    or cookie.get("cid") != user.get("cid")
+                    or bool(cookie.get("admin", False)) != bool(user.get("admin", False))
+                    or (cookie.get("admin") and not company.get("admin", False))
+                ):
+                    raise falcon.HTTPUnauthorized(
+                        title="Invalid login", description="Please log in again"
+                    )
+
                 if req.method != "GET" or req.path not in (
                     "/api/gallerytemplates",
                     "/api/formtemplates",

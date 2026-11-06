@@ -133,7 +133,10 @@ def main():
         os.mkdir('/buckets/images')
         os.mkdir('/buckets/transfer')
 
+    # Match Login: each cookie belongs to its user's actual company.
+    db.set_cid(c['id'])
     db.cookies.add({'lastused': datetime.utcnow().isoformat() + 'Z', 'uid': adminuid, 'admin': True})
+    db.set_cid(fcid)
     db.cookies.add({'lastused': datetime.utcnow().isoformat() + 'Z', 'uid': uid, 'admin': False})
 
 if __name__ == "__main__":
