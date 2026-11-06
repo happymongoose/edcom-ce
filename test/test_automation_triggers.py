@@ -2668,6 +2668,43 @@ class TestAutomationTriggers(test_base.TestBase):
         return self.simulate_post("/api/contactdata/%s/reconsent" % email,
             headers=self.headers(),json=doc)
 
+
+    def test_reconsent_disabled_or_banned_user_credentials_are_refused(self):
+        email,_,_,_,doc=self.reconsent_fixture()
+        uid=self.user_cookie['uid']
+        original=self.db.single('select data from users where id=%s',uid)
+        modes={
+            'api_key':{'X-Auth-APIKey':original['apikey']},
+            'cookie':{'X-Auth-UID':uid,'X-Auth-Cookie':self.user_cookie['id']},
+        }
+        for flag in ('disabled','banned'):
+            for mode,headers in modes.items():
+                with self.subTest(flag=flag,mode=mode):
+                    try:
+                        self.db.execute('update users set data=%s where id=%s',dict(original,**{flag:True}),uid)
+                        self.assertEqual(self.simulate_get('/api/ping',headers=headers).status_code,401)
+                        self.assertEqual(self.simulate_post('/api/contactdata/'+email+'/reconsent',
+                            headers=headers,json=doc).status_code,401)
+                        self.assertEqual(self.db.single('select count(*) from marketing_consent_events where cid=%s and operation_id=%s',
+                            self.user_cookie['cid'],doc['operation_id']),0)
+                    finally:
+                        self.db.execute('update users set data=%s where id=%s',original,uid)
+        for headers in modes.values():
+            self.assertEqual(self.simulate_get('/api/ping',headers=headers).status_code,200)
+        self.assertEqual(self.simulate_post('/api/contactdata/'+email+'/reconsent',
+            headers=modes['api_key'],json=doc).status_code,200)
+
+    def test_deleted_user_cookie_is_refused(self):
+        uid=shortuuid.uuid();cookie=shortuuid.uuid()
+        self.assertIsNone(self.db.users.get(uid))
+        try:
+            self.db.execute('insert into cookies(id,cid,data) values(%s,%s,%s)',
+                cookie,self.user_cookie['cid'],{'uid':uid,'admin':False})
+            response=self.simulate_get('/api/ping',headers={'X-Auth-UID':uid,'X-Auth-Cookie':cookie})
+            self.assertEqual(response.status_code,401)
+        finally:
+            self.db.execute('delete from cookies where id=%s',cookie)
+
     def test_reconsent_replaces_waiting_pass_and_bypasses_once_only_for_new_consent(self):
         from api import automations
         email,contact_id,automation,old,doc=self.reconsent_fixture()

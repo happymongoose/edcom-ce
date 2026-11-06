@@ -269,7 +269,7 @@ class AuthMiddleware(object):
         try:
             if apikey:
                 user = db.users.find_one({"apikey": apikey})
-                if user is None:
+                if user is None or user.get("disabled", False) or user.get("banned"):
                     raise falcon.HTTPUnauthorized(
                         title="Invalid login", description="Please log in again"
                     )
@@ -295,6 +295,12 @@ class AuthMiddleware(object):
                     )
 
                 if cookie["uid"] != uid:
+                    raise falcon.HTTPUnauthorized(
+                        title="Invalid login", description="Please log in again"
+                    )
+
+                user = db.users.get(uid)
+                if user is None or user.get("disabled", False) or user.get("banned"):
                     raise falcon.HTTPUnauthorized(
                         title="Invalid login", description="Please log in again"
                     )
