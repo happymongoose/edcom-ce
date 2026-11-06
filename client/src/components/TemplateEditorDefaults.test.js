@@ -114,3 +114,24 @@ it('initialises a minimal form and its independent mobile design', () => {
   expect(editor.props.data.mobile.parts).not.toBe(editor.props.data.parts);
   expect(editor.props.data.mobile.bodyStyle.bodyType).toBe('full');
 });
+
+for (const kind of ['raw', 'beefree', 'structured']) {
+  it('preserves styled heatmap statistics for '+kind+' previews inside their sandbox', () => {
+    const root=document.createElement('div');document.body.appendChild(root);
+    const html='<a href="https://example.invalid/first">First</a><a href="https://example.invalid/second">Second</a>';
+    const data={linkclicks:[3,1],bodyStyle:{version:3}};
+    if(kind==='raw')Object.assign(data,{type:'raw',rawText:html});
+    else if(kind==='beefree')Object.assign(data,{type:'beefree',rawText:JSON.stringify({html})});
+    else data.parts=[{type:'Text',html}];
+    try {
+      ReactDOM.render(<ReadOnlyTemplateEditor data={data} />,root);
+      const frame=root.querySelector('iframe'),content=frame.getAttribute('srcdoc');
+      expect(content).toContain('<style>');
+      expect(content).toContain('.popover.black-popover');
+      expect(content).toContain('75% (3)');
+      expect(content).toContain('25% (1)');
+      expect(frame.getAttribute('sandbox')).not.toContain('allow-scripts');
+      expect(root.querySelector('.popover')).toBe(null);
+    } finally {ReactDOM.unmountComponentAtNode(root);document.body.removeChild(root);}
+  });
+}

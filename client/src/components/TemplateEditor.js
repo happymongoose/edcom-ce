@@ -3967,9 +3967,9 @@ export class ReadOnlyTemplateEditor extends Component {
     if (!this.props.noPopups) {
       html = insertPopups(data);
       if (addPopupCSS) {
-        if (html.search(/<\s*head[^>]*>/i)) {
+        if (/<\s*head[^>]*>/i.test(html)) {
           html = html.replace(/<\s*head([^>]*)>/i, '<head$1>' + popupCSS());
-        } else if (html.search(/<\s*body[^>]*>/i)) {
+        } else if (/<\s*body[^>]*>/i.test(html)) {
           html = html.replace(/<\s*body([^>]*)>/i, '<body$1>' + popupCSS());
         } else {
           html = popupCSS() + html;
@@ -3985,7 +3985,8 @@ export class ReadOnlyTemplateEditor extends Component {
   render() {
     const raw = this.props.data && this.props.data.type === 'raw';
     const content = raw ? this.getBody(true).__html :
-      '<!doctype html><html><head><meta charset="utf-8"></head><body style="margin:0">' +
+      '<!doctype html><html><head><meta charset="utf-8">' +
+      (this.props.noPopups ? '' : popupCSS()) + '</head><body style="margin:0">' +
       ReactDOMServer.renderToStaticMarkup(this.renderContent()) + '</body></html>';
     return <iframe title="Email preview" sandbox="allow-same-origin" srcDoc={content || ''}
       onLoad={this.resizePreview} style={{width: '100%', height: '500px', border: 0, display: 'block'}} />;
