@@ -1,5 +1,6 @@
 import React, { Component } from "react";
 import ReactDOM from "react-dom";
+import ReactDOMServer from "react-dom/server";
 import { Controlled as CodeMirror } from "react-codemirror2";
 import { Tabs, Tab, Row, Col, ControlLabel, PanelGroup, Panel, Modal, MenuItem, DropdownButton, FormControl, Glyphicon, Button, ButtonGroup, ButtonToolbar, Overlay, Popover, Dropdown, InputGroup } from "react-bootstrap";
 import update from 'immutability-helper';
@@ -3894,7 +3895,7 @@ class DivTable extends Component {
   render() {
     return (
       <table style={{border: 0, margin: 0, padding: 0, width: '100%', borderSpacing: 0, borderCollapse: 'collapse'}}>
-        <tr style={{padding: 0, borderSpacing: 0, borderCollapse: 'collapse'}}>
+        <tbody><tr style={{padding: 0, borderSpacing: 0, borderCollapse: 'collapse'}}>
           {
             this.props.innerHTML ?
               <td style={{padding: 0, borderSpacing: 0, borderCollapse: 'collapse', textAlign: this.props.center?'center':undefined, ...this.props.style}}
@@ -3904,21 +3905,22 @@ class DivTable extends Component {
                 {this.props.children}
               </td>
           }
-        </tr>
+        </tr></tbody>
       </table>
     );
   }
 }
 
 export class ReadOnlyTemplateEditor extends Component {
-  setIFrameRef = ref => {
-    this.iframeRef = ref;
-    setTimeout(() => {
-      if (this.iframeRef) {
-        this.iframeRef.contentWindow.document.open();
-        this.iframeRef.contentWindow.document.write(this.getBody(true).__html);
-      }
-    });
+  resizePreview = event => {
+    const frame = event.currentTarget;
+    try {
+      const doc = frame.contentDocument;
+      frame.style.height = Math.min(5000, Math.max(500,
+        doc.documentElement.scrollHeight, doc.body ? doc.body.scrollHeight : 0)) + 'px';
+    } catch (error) {
+      // Navigated external content remains isolated and keeps its initial height.
+    }
   }
 
   getBodyStyle() {
@@ -3928,7 +3930,7 @@ export class ReadOnlyTemplateEditor extends Component {
     
     var parts = []
     if (this.props.data) {
-      parts = this.props.data.parts;
+      parts = this.props.data.parts || [];
     }
     for (var p = 0; p < parts.length; p++) {
       var part = parts[p];
@@ -3955,15 +3957,15 @@ export class ReadOnlyTemplateEditor extends Component {
   }
 
   getBodyProps() {
-    var s = defaultBodyStyle;
-    _.extend(s, this.props.data.bodyStyle);
-    return s;
+    return {...defaultBodyStyle, ...((this.props.data || {}).bodyStyle || {})};
   }
 
   getBody(addPopupCSS) {
+    var data = this.props.data || {};
+    if (data.type && data.type !== 'beefree' && !data.rawText) data = {...data, rawText: ''};
     var html;
     if (!this.props.noPopups) {
-      html = insertPopups(this.props.data);
+      html = insertPopups(data);
       if (addPopupCSS) {
         if (html.search(/<\s*head[^>]*>/i)) {
           html = html.replace(/<\s*head([^>]*)>/i, '<head$1>' + popupCSS());
@@ -3974,13 +3976,22 @@ export class ReadOnlyTemplateEditor extends Component {
         }
       }
     } else {
-      html = getHTML(this.props.data);
+      html = getHTML(data);
     }
 
     return {__html: html};
   }
 
   render() {
+    const raw = this.props.data && this.props.data.type === 'raw';
+    const content = raw ? this.getBody(true).__html :
+      '<!doctype html><html><head><meta charset="utf-8"></head><body style="margin:0">' +
+      ReactDOMServer.renderToStaticMarkup(this.renderContent()) + '</body></html>';
+    return <iframe title="Email preview" sandbox="allow-same-origin" srcDoc={content || ''}
+      onLoad={this.resizePreview} style={{width: '100%', height: '500px', border: 0, display: 'block'}} />;
+  }
+
+  renderContent() {
     var bp = this.getBodyProps();
     return (
       <div id="TemplateEditor" className="readonly" style={{display: 'flex', position: 'relative', alignItems: 'stretch', marginTop: '45px'}}>
@@ -3989,11 +4000,6 @@ export class ReadOnlyTemplateEditor extends Component {
             <tr style={{padding: 0, verticalAlign: 'top', textAlign: 'left'}}>
               <td style={{borderCollapse: 'collapse', padding: 0, verticalAlign: 'top', textAlign: 'left'}}>
                 {
-                  (this.props.data && this.props.data.type === 'raw') ?
-                    <center>
-                      <iframe ref={this.setIFrameRef} title="rawPreview" width="100%" height="500px"/>
-                    </center>
-                  :
                   ((bp.bodyType === 'fixed' && !bp.version) ?
                     <DivTable center={true} style={this.getBodyStyle()}>
                       <table style={{borderSpacing: 0, borderCollapse: 'collapse', padding: 0, verticalAlign: 'top', width: this.getBodyProps().bodyWidth + 'px', margin: '0 auto'}}>
@@ -4051,7 +4057,8 @@ export default class TemplateEditor extends Component {
   }
 
   componentWillReceiveProps(props) {
-    if (props.data.initialize && props.user) {
+    var data = props.data || {};
+    if (data.initialize && props.user) {
       if (props.form) {
         var input = createPart(true, false, 'Input', '', {placeholder: 'Email address', inputType: 'email', field: 'Email', align: 'center', paddingTop: 10, paddingLeft: 10, paddingRight: 10, paddingBottom: 10});
         input.html = this.getDisplayHTML(input);
@@ -4060,7 +4067,7 @@ export default class TemplateEditor extends Component {
 
         var np = [input, button];
         var c = JSON.parse(JSON.stringify(np));
-        this.props.update({initialize: {$set: false}, parts: {$push: np}, mobile: { parts: {$set: c}, bodyStyle: {$set: {bodyType: 'full', bodyWidth: 300, paddingTop: 20, paddingLeft: 20, paddingRight: 20, paddingBottom: 20} } } });
+        this.props.update({initialize: {$set: false}, parts: {$set: (data.parts || []).concat(np)}, mobile: {$set: {...(data.mobile || {}), parts: c, bodyStyle: {bodyType: 'full', bodyWidth: 300, paddingTop: 20, paddingLeft: 20, paddingRight: 20, paddingBottom: 20}}} });
       } else {
         var footer = props.user.lastFooter;
         if (!footer) {
@@ -4085,25 +4092,25 @@ export default class TemplateEditor extends Component {
           footer.html = this.getDisplayHTML(footer);
         }
 
-        this.props.update({initialize: {$set: false}, parts: {$push: [createPart(props.form, false, 'Invisible'), footer]}});
+        this.props.update({initialize: {$set: false}, parts: {$set: (data.parts || []).concat([createPart(props.form, false, 'Invisible'), footer])}});
       }
-    } else if (props.data && props.data.bodyStyle && (!props.data.bodyStyle.version || props.data.bodyStyle.version === 2) && props.data.parts.length) {
+    } else if (data && data.bodyStyle && (!data.bodyStyle.version || data.bodyStyle.version === 2) && Array.isArray(data.parts) && data.parts.length) {
       var u = {bodyStyle: {version: {$set: 3}}, parts: {}};
       var a;
-      for (var p = 0; p < props.data.parts.length; p++) {
-        if (props.data.parts[p].type !== 'Invisible') {
-          u.parts[p] = {html: {$set: this.getDisplayHTML(props.data.parts[p])}};
+      for (var p = 0; p < data.parts.length; p++) {
+        if (data.parts[p].type !== 'Invisible') {
+          u.parts[p] = {html: {$set: this.getDisplayHTML(data.parts[p])}};
           var pads = ['paddingTop', 'paddingLeft', 'paddingRight', 'paddingBottom'];
           for (a = 0; a < pads.length; a++) {
-            if (_.isUndefined(props.data.parts[p][pads[a]])) {
+            if (_.isUndefined(data.parts[p][pads[a]])) {
               u.parts[p][pads[a]] = {$set: 10};
             }
           }
 
-          if (props.data.parts[p].type === 'Columns' && props.data.parts[p].parts) {
+          if (data.parts[p].type === 'Columns' && data.parts[p].parts) {
             var newparts = {};
-            for (var sp = 0; sp < props.data.parts[p].parts.length; sp++) {
-              var subpart = props.data.parts[p].parts[sp];
+            for (var sp = 0; sp < data.parts[p].parts.length; sp++) {
+              var subpart = data.parts[p].parts[sp];
               if (!subpart) { continue; }
               if (_.isArray(subpart)) {
                 var newsubparts = {};
@@ -4153,13 +4160,12 @@ export default class TemplateEditor extends Component {
     this.setState({nextPart: part});
   }
 
-  getParts = () => {
-    var parts = this.props.data.parts;
-    if (this.props.designType === 'mobile') {
-      parts = this.props.data.mobile.parts;
-    }
-    return parts;
+  getDesignData = () => {
+    const data = this.props.data || {};
+    return this.props.designType === 'mobile' ? (data.mobile || {}) : data;
   }
+
+  getParts = () => this.getDesignData().parts || [];
 
   getNextPartType = () => {
     var parts = this.getParts();
@@ -4204,11 +4210,10 @@ export default class TemplateEditor extends Component {
   }
 
   updateParts = (p, cb) => {
-    if (this.props.designType === 'mobile') {
-      this.props.update({mobile: {parts: p}}, cb);
-    } else {
-      this.props.update({parts: p}, cb);
-    }
+    const parts = update(this.getParts(), p);
+    const spec = this.props.designType === 'mobile' ?
+      {mobile: {$set: {...this.getDesignData(), parts}}} : {parts: {$set: parts}};
+    this.props.update(spec, cb);
   }
 
   addPart = (index, colnum, colindex) => {
@@ -4481,10 +4486,7 @@ export default class TemplateEditor extends Component {
   }
 
   getBodyStyle = prop => {
-    var bodyStyle = this.props.data.bodyStyle;
-    if (this.props.designType === 'mobile') {
-      bodyStyle = this.props.data.mobile.bodyStyle;
-    }
+    var bodyStyle = this.getDesignData().bodyStyle || {};
 
     var val;
     if (this.props.data && bodyStyle) {
@@ -4497,13 +4499,10 @@ export default class TemplateEditor extends Component {
   }
 
   getBodyStyles = (forpart) => {
-    var bodyStyle = this.props.data.bodyStyle;
-    if (this.props.designType === 'mobile') {
-      bodyStyle = this.props.data.mobile.bodyStyle;
-    }
+    var bodyStyle = this.getDesignData().bodyStyle || {};
 
     var r = {};
-    var ver3 = this.props.data && bodyStyle.version === 3;
+    var ver3 = bodyStyle.version === 3;
 
     if (ver3) {
       _.each(_.keys(defaultBodyStyle), prop => {
@@ -4539,18 +4538,10 @@ export default class TemplateEditor extends Component {
   }
 
   setBodyStyle = (...args) => {
-    var p = {};
-    for (var i = 0; i < args.length; i += 2) {
-      var prop = args[i];
-      var val = args[i + 1]
-
-      p[prop] = {$set: val};
-    }
-
-    var spec = {bodyStyle: p};
-    if (this.props.designType === 'mobile') {
-      spec = {mobile: spec};
-    }
+    const bodyStyle = {...(this.getDesignData().bodyStyle || {})};
+    for (var i = 0; i < args.length; i += 2) bodyStyle[args[i]] = args[i + 1];
+    const spec = this.props.designType === 'mobile' ?
+      {mobile: {$set: {...this.getDesignData(), bodyStyle}}} : {bodyStyle: {$set: bodyStyle}};
 
     this.props.update(spec, () => {
       var newparts = _.map(this.getParts(), (part, i) => {
@@ -4605,7 +4596,7 @@ export default class TemplateEditor extends Component {
                 removePart={this.removePart}
                 setNextPart={this.setNextPart}
                 parts={this.getParts()}
-                initialize={this.props.data.initialize}
+                initialize={(this.props.data || {}).initialize}
                 updatePart={this.updatePart}
                 getPartStyles={this.getPartStyles}
                 getPartStylesDisplay={this.getPartStylesDisplay}

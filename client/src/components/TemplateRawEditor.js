@@ -19,7 +19,6 @@ export default class TemplateRawEditor extends Component {
   constructor(props) {
     super(props);
 
-    this.iframeRef = null;
     this.editorRef = null;
 
     this.state = {
@@ -36,31 +35,6 @@ export default class TemplateRawEditor extends Component {
     });
   }
 
-  writeIFrame(txt) {
-    if (this.iframeRef !== null) {
-      this.iframeRef.contentWindow.document.open();
-
-      // remove existing scripts and turn off all form submissions
-      txt = txt.replace(/<script\b[^<]*(?:(?!<\/script>)<[^<]*)*<\/script>/gi, `
-        <script>
-        {
-          var preventDefault = function (e) { e.preventDefault(); }
-          var stopSubmit = function () {
-            for (let i = 0; i < document.forms.length; i++) {
-              var form = document.forms[i];
-              form.addEventListener("submit", preventDefault);
-            }
-          }
-          document.addEventListener("DOMContentLoaded", stopSubmit);
-          setTimeout(stopSubmit);
-        }
-        </script>
-      `);
-
-      this.iframeRef.contentWindow.document.write(txt);
-    }
-  }
-
   componentWillReceiveProps(props) {
     if (props.data && props.data.initialize) {
       let deftext = this.props.defText || defaulttext;
@@ -69,13 +43,11 @@ export default class TemplateRawEditor extends Component {
           this.props.initialized();
         }
       });
-      this.writeIFrame(deftext);
     }
   }
 
   onChange = val => {
     this.props.update({rawText: {$set: val}});
-    this.writeIFrame(val);
 
     if (this.props.onChange) {
       this.props.onChange();
@@ -86,13 +58,6 @@ export default class TemplateRawEditor extends Component {
     if (!this.state.isFocused) {
       this.setState({isFocused: true});
     }
-  }
-
-  setRef = ref => {
-    this.iframeRef = ref;
-    setTimeout(() => {
-      this.writeIFrame(this.props.data.rawText);
-    });
   }
 
   setEditorRef = ref => {
@@ -143,7 +108,6 @@ export default class TemplateRawEditor extends Component {
 
   reset = () => {
     this.props.update({rawText: {$set: this.props.defText || defaulttext}});
-    this.writeIFrame(this.props.defText || defaulttext);
     if (this.props.onChange) {
       this.props.onChange();
     }
@@ -219,7 +183,7 @@ export default class TemplateRawEditor extends Component {
             </div>
           </div>
           <div style={{display: 'inline-block'}} id="right">
-            <iframe ref={this.setRef} title="rawPreview" width="100%" height="500px"/>
+            <iframe title="rawPreview" sandbox="" srcDoc={this.props.data.rawText || ''} width="100%" height="500px"/>
           </div>
         </div>
       </div>

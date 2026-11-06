@@ -397,7 +397,7 @@ export default class TemplateBeefreeEditor extends Component {
         }
         <div id="bee-plugin-container" style={style}>
           { readOnly &&
-            <iframe title="template" srcDoc={JSON.parse(data.rawText).html} style={{width: '100%', height: '100%', border: 'none'}} />
+            <iframe title="template" sandbox="" srcDoc={JSON.parse(data.rawText).html} style={{width: '100%', height: '100%', border: 'none'}} />
           }
         </div>
       </div>
