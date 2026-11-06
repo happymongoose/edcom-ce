@@ -1926,6 +1926,14 @@ def process_track_event(
 
 class Track(object):
 
+    def on_head(self, req: falcon.Request, resp: falcon.Response) -> None:
+        # Discovery of unsubscribe links is safe. Do not turn HEAD of an
+        # engagement URL into an open/click event.
+        first = (req.get_param("t") or "")[:1]
+        if not first or first not in unsubletters:
+            raise falcon.HTTPMethodNotAllowed(["GET", "POST"])
+        return self.handle(req, resp)
+
     def on_post(self, req: falcon.Request, resp: falcon.Response) -> None:
         return self.handle(req, resp)
 

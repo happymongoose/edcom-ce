@@ -58,6 +58,22 @@ class NativeRecipientTokenSafety(test_base.TestBase):
         self.assertTrue(self.db.single('select unsubscribed from unsublogs where cid=%s and email=%s',self.cid,email))
         self.assertEqual(self.db.lists.get(lid)['unsubscribed'],1)
 
+    def test_platform_head_confirms_without_changing_consent_or_engagement(self):
+        email='head-'+shortuuid.uuid().lower()+'@example.invalid';self.uid=encrypt(email)
+        lid=self.user_post('/api/lists',json={'name':'HEAD confirmation fixture'})['id']
+        self.user_post('/api/lists/'+lid+'/feed',json={'email':email})
+        before=self.db.single(f'select props from contacts."contacts_{self.cid}" where email=%s',email)
+        params={'t':'unsub','c':self.send,'u':self.token()}
+        response=self.simulate_head('/l',params=params)
+        self.assertEqual(response.status_code,200)
+        self.assertEqual(response.content,b'')
+        self.assertNotIn('X-EDCOM-Unsubscribe-Applied',response.headers)
+        self.assertEqual(self.db.single(f'select props from contacts."contacts_{self.cid}" where email=%s',email),before)
+        self.assertIsNone(self.db.single('select unsubscribed from unsublogs where cid=%s and email=%s',self.cid,email))
+        params['t']='open'
+        self.assertEqual(self.simulate_head('/l',params=params).status_code,405)
+        self.assertEqual(self.db.single(f'select count(*) from contacts."contact_open_logs_{self.cid}" where campid=%s',self.send),0)
+
     def test_tampered_signed_platform_link_cannot_apply(self):
         response=self.simulate_post('/l',params={'t':'unsub','c':self.send,'u':self.token()+'x'},body='confirm=1',headers={'Content-Type':'application/x-www-form-urlencoded'})
         self.assertEqual(response.status_code,400)
