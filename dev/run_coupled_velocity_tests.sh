@@ -16,7 +16,7 @@ docker exec "$DB_ID" pg_isready -h 127.0.0.1 -U edcom
 API_ID=$(docker create --memory 2g --network "$NETWORK" \
   -e postgres_conn=postgres://edcom:edcom@database:5432/edcom \
   -e EDCOM_DISPOSABLE_VOLUME_CHECK=1 -e EDCOM_REAL_COUPLED_FIXTURE=1 \
-  -e EDCOM_ISOLATED_VELOCITY_FIXTURE=1 -e EDCOM_FIXTURE_DKIM=1 \
+  -e EDCOM_ISOLATED_VELOCITY_FIXTURE=1 -e EDCOM_FIXTURE_DKIM=1 -e EDCOM_FIXTURE_CUSTOM_HEADERS="${EDCOM_FIXTURE_CUSTOM_HEADERS:-0}" \
   -v "$ROOT/api:/api:ro" -v "$ROOT/scripts:/scripts:ro" -v "$ROOT/test:/test:ro" \
   -v "$ROOT/dev:/devtools:ro" -v "$ROOT/data/setup:/setup:ro" \
   -v /private/tmp/edcom-remediation-velocity-image-binary:/velocity-tested:ro -v /private/tmp:/results \

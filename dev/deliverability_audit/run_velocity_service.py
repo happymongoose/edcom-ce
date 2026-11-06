@@ -154,10 +154,12 @@ def main():
         if DKIM_CONFIG:settings['dkim']=DKIM_CONFIG
         assert request('http://127.0.0.1:81/settings',settings)[0]==200
         def send(recipient):
-            return request('http://127.0.0.1:81/send-addr',{'accesskey':KEY,'id':'fixture-send','cid':FIXTURE_OWNER,'usedkim':bool(DKIM_CONFIG),
+            doc={'accesskey':KEY,'id':'fixture-send','cid':FIXTURE_OWNER,'usedkim':bool(DKIM_CONFIG),
                 'settingsid':'fixture','email':recipient,'to':recipient,'from':'sender@sender.fixture.invalid',
                 'returnpath':'bounce@sender.fixture.invalid','subject':'Full binary safety fixture','bodydomain':'127.0.0.2',
-                'template':'<p>Fixture body</p><img src="{{!!webroot}}/l?t=open&r={{!!trackingid}}&c={{!!campid}}&u={{!!uid}}">'})
+                'template':'<p>Fixture body</p><img src="{{!!webroot}}/l?t=open&r={{!!trackingid}}&c={{!!campid}}&u={{!!uid}}">'}
+            if os.environ.get('EDCOM_FIXTURE_CUSTOM_HEADERS')=='1':doc['headers']='From: {{!!from}}\nReply-To: {{!!replyto}}\nTo: {{!!to}}\nSubject: {{!!subject}}\nDate: {{!!date}}\nMIME-Version: 1.0\nContent-Type: text/html; charset=utf-8\nContent-Transfer-Encoding: quoted-printable\nMessage-ID: <{{!!msgid}}>\nList-Unsubscribe: <http://127.0.0.2/l?t=unsub&r={{!!trackingid}}&c={{!!campid}}&u={{!!uid}}>\nList-Unsubscribe-Post: List-Unsubscribe=One-Click\n'
+            return request('http://127.0.0.1:81/send-addr',doc)
         send('owned@recipient.fixture.invalid');wait_for(lambda:len(messages)==1 and len(outcomes)==1)
         with lock:recipient,raw=messages[0]
         parsed=BytesParser(policy=email.policy.default).parsebytes(raw)

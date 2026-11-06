@@ -761,7 +761,7 @@ func (s *SenderConn) send(ud UserData, settingsid, mapkey string, settings *MTAS
 							Msg:        filterMsg(dkimerr, email, s.ip, s.mxdomain),
 						})
 					}
-					return ConnResult{defermsg: dkimerr, stattype: SoftStat}
+					return ConnResult{deferflag: true, defererror: true, retry: true, defermsg: dkimerr, stattype: ErrStat}
 				}
 
 				dkimheaders = append(dkimheaders, header)

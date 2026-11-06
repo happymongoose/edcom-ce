@@ -21,7 +21,7 @@ import (
 	"syscall"
 
 	"github.com/chrj/smtpd"
-	dkim "github.com/fastingsamurai/go-dkim"
+	authdkim "github.com/emersion/go-msgauth/dkim"
 	lru "github.com/hashicorp/golang-lru/v2"
 	"github.com/valyala/fasttemplate"
 	"github.com/vmihailenco/msgpack"
@@ -239,7 +239,7 @@ func compileCmd(cmd *APICmd) {
 	if cmd.Headers == "" {
 		cmd.headerCompiled = defaultHeaderTemplate
 	} else {
-		cmd.headerCompiled = fasttemplate.New(nlre.ReplaceAllLiteralString(cmd.Headers, "\r\n"), "{{", "}}")
+		cmd.headerCompiled = fasttemplate.New(normaliseHeaderTemplate(cmd.Headers), "{{", "}}")
 	}
 	cmd.templateCompiled = fasttemplate.New(nlre.ReplaceAllLiteralString(cmd.Template, "\r\n"), "{{", "}}")
 	cmd.subjectCompiled = fasttemplate.New(cmd.Subject, "{{", "}}")
@@ -251,7 +251,7 @@ func compileCmd(cmd *APICmd) {
 type DKIMEntry struct {
 	Private string `json:"private"`
 
-	dkimsign *dkim.SigOptions
+	dkimsign *nativeDKIMSigner
 }
 
 type DKIMSettings struct {
@@ -265,31 +265,36 @@ func (d *DKIMSettings) compile() {
 		selector = "dkim"
 	}
 	for domain, entry := range d.Entries {
-		if entry.Private != "" {
-			entry.dkimsign = dkim.NewSigOptions()
-			raw := []byte(entry.Private)
-			if block, _ := pem.Decode(raw); block != nil && block.Type == "PRIVATE KEY" {
-				parsed, err := x509.ParsePKCS8PrivateKey(block.Bytes)
-				key, ok := parsed.(*rsa.PrivateKey)
-				if err != nil || !ok {
-					entry.dkimsign = nil
-					trace.Println(":TRACE:::Unusable DKIM private key")
-					continue
-				}
-				raw = pem.EncodeToMemory(&pem.Block{Type: "RSA PRIVATE KEY", Bytes: x509.MarshalPKCS1PrivateKey(key)})
-			}
-			entry.dkimsign.PrivateKey = raw
-			entry.dkimsign.Headers = []string{"from", "reply-to", "subject", "date", "message-id", "to", "mime-version", "content-type", "content-transfer-encoding", "list-unsubscribe", "list-unsubscribe-post"}
-			entry.dkimsign.Domain = domain
-			entry.dkimsign.Selector = selector
-			entry.dkimsign.Canonicalization = "relaxed/relaxed"
-			entry.dkimsign.AddSignatureTimestamp = false
-			err := entry.dkimsign.Prepare()
-			if err != nil {
-				trace.Printf(":TRACE:::Error parsing DKIM Key: %s", err)
-				entry.dkimsign = nil
-			}
+		entry.dkimsign = nil
+		if entry.Private == "" {
+			continue
 		}
+		block, _ := pem.Decode([]byte(entry.Private))
+		if block == nil {
+			trace.Println(":TRACE:::Unusable DKIM private key")
+			continue
+		}
+		var key *rsa.PrivateKey
+		var err error
+		if block.Type == "PRIVATE KEY" {
+			var parsed any
+			parsed, err = x509.ParsePKCS8PrivateKey(block.Bytes)
+			if err == nil {
+				key, _ = parsed.(*rsa.PrivateKey)
+			}
+		} else if block.Type == "RSA PRIVATE KEY" {
+			key, err = x509.ParsePKCS1PrivateKey(block.Bytes)
+		}
+		if err != nil || key == nil || key.Validate() != nil {
+			trace.Println(":TRACE:::Unusable DKIM private key")
+			continue
+		}
+		entry.dkimsign = &nativeDKIMSigner{options: &authdkim.SignOptions{
+			Domain: domain, Selector: selector, Signer: key,
+			HeaderKeys:             []string{"from", "reply-to", "subject", "date", "message-id", "to", "mime-version", "content-type", "content-transfer-encoding", "list-unsubscribe", "list-unsubscribe-post"},
+			HeaderCanonicalization: authdkim.CanonicalizationRelaxed,
+			BodyCanonicalization:   authdkim.CanonicalizationRelaxed,
+		}}
 	}
 }
 
