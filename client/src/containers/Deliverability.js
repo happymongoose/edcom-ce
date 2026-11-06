@@ -90,8 +90,8 @@ export default class Deliverability extends Component {
   }
   render() {
     if (!this.allowed()) return <div><MenuNavbar {...this.props} /><main className="container"><Alert bsStyle="warning">Deliverability is available to system administrators outside customer impersonation.</Alert></main></div>;
-    const view = this.state.view, state = view && view.state || {};
-    const rows = view && view.observations || [];
+    const view = this.state.view, state = (view && view.state) || {};
+    const rows = (view && view.observations) || [];
     return <div><MenuNavbar {...this.props} /><main className="container deliverability-page">
       <TitlePage title="Deliverability" />
       <p>Read-only monitoring and recommendations for EDCOM and native Velocity. Times shown in Europe/London.</p>
