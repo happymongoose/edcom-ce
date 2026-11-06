@@ -106,6 +106,18 @@ class SuppressionSafety(test_base.TestBase):
                 self.db.execute('update contacts."contacts_'+cid+'" set props=props||%s::jsonb where email=%s',{prop:old_value},address)
                 self.db.execute('insert into unsublogs(cid,email,rawhash,unsubscribed,complained,bounced) values(%s,%s,%s,%s,%s,%s)',
                     cid,address,get_contact_id(self.db,cid,address),column=='unsubscribed',column=='complained',column=='bounced')
+                from concurrent.futures import ThreadPoolExecutor
+                from threading import Barrier
+                barrier=Barrier(3)
+                def feed_concurrently():
+                    barrier.wait(timeout=10)
+                    return self.user_post('/api/lists/'+first+'/feed',
+                        json={'email':address,'resubscribe':True,'tags':['updated']})
+                with ThreadPoolExecutor(max_workers=2) as pool:
+                    pending=[pool.submit(feed_concurrently) for _ in range(2)]
+                    barrier.wait(timeout=10)
+                    for result in pending:
+                        self.assertFalse(result.result(timeout=15)['marketing_eligible'])
                 for _ in range(2):
                     self.user_post('/api/lists/'+first+'/feed',json={'email':address,'resubscribe':True,'tags':['updated']})
                     props=self.db.single('select props from contacts."contacts_'+cid+'" where email=%s',address)
