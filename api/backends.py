@@ -1,3 +1,4 @@
+from .shared.native_tokens import signing_key as native_signing_key
 import falcon
 import re
 import dateutil.parser
@@ -230,6 +231,7 @@ def update_sinks(cid: str, force: List[JsonObj] | None) -> None:
                         "accesskey": sink["accesskey"],
                         "sinkid": sink["id"],
                         "mtasettings": s,
+                        "unsubscribe_key": native_signing_key(db,sink["id"]),
                         "ippauses": pauses.get(sink["id"], []),
                         "warmups": warmups.get(sink["id"], {}),
                         "forcestart": [f for f in force if f["sinkid"] == sink["id"]],

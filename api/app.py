@@ -57,6 +57,7 @@ from . import funnels
 from . import events
 from . import transactional
 from . import automations
+from .delivery_admission import Admission, FinishAdmission
 from .backup_health import BackupHealth
 from .backup_admin import BackupOverview, BackupAction, BackupOAuthCallback
 
@@ -114,7 +115,15 @@ class JSONTranslator(object):
             return
 
         private_backup_request = req.path.startswith('/api/admin/backups/')
-        body = req.bounded_stream.read(128 * 1024 + 1) if private_backup_request else req.bounded_stream.read()
+        private_feedback_request = req.path.startswith(('/api/events/','/api/delivery-admissions/'))
+        if private_feedback_request:
+            body = req.bounded_stream.read(2 * 1024 * 1024 + 1)
+            if len(body) > 2 * 1024 * 1024:
+                raise falcon.HTTPRequestEntityTooLarge(title='Feedback batch too large')
+        else:
+            body = None
+        if body is None:
+            body = req.bounded_stream.read(128 * 1024 + 1) if private_backup_request else req.bounded_stream.read()
         if private_backup_request and len(body) > 128 * 1024:
             raise falcon.HTTPBadRequest(title='Backup request is too large')
         if not body:
@@ -122,14 +131,14 @@ class JSONTranslator(object):
                 title="Empty request body",
                 description="A valid JSON document is required.",
             )
-        if not private_backup_request:
+        if not private_backup_request and not private_feedback_request:
             req.context["body_raw"] = body
-        if body and not private_backup_request:
+        if body and not private_backup_request and not private_feedback_request:
             log.debug("request body: %s", body)
         try:
             req.context["doc"] = json.loads(body.decode("utf-8"))
         except (ValueError, UnicodeDecodeError):
-            if not private_backup_request:
+            if not private_backup_request and not private_feedback_request:
                 log.info("Invalid body:")
                 log.info(repr(body))
             raise falcon.HTTPBadRequest(
@@ -168,6 +177,10 @@ USER_LIMIT = 5000
 class RateLimit(object):
 
     def process_request(self, req: falcon.Request, resp: falcon.Response) -> None:
+        if req.path.startswith("/api/delivery-admissions/"):
+            # Native dispatch is authenticated by sink key in the endpoint.
+            # Per-recipient admission must not share the public UI's IP budget.
+            return
         if req.path in (
             "/api/mgwebhook",
             "/api/seswebhook",
@@ -202,6 +215,7 @@ allowedpaths = [
     re.compile(r"^/api/admin/backups/oauth/callback$"),
     re.compile(r"^/api/links/"),
     re.compile(r"^/api/events/"),
+    re.compile(r"^/api/delivery-admissions/"),
     re.compile(r"^/api/stats/"),
     re.compile(r"^/api/queue/"),
     re.compile(r"^/api/limits/"),
@@ -3831,6 +3845,9 @@ def http_error_handler(
 def falcon_error_handler(
     ex: Exception, req: falcon.Request, resp: falcon.Response, params: Any
 ) -> None:
+    if req.path.startswith(('/api/events/','/api/delivery-admissions/')) or req.path in ('/l', '/api/track'):
+        log.error("Sensitive feedback request failed: %s", type(ex).__name__)
+        raise falcon.HTTPInternalServerError()
     path = req.path
     if path.startswith("/"):
         path = path[1:]
@@ -3855,6 +3872,8 @@ app.req_options.strip_url_path_trailing_slash = True
 app.add_route("/api/ping", Ping())
 app.add_route("/api/stats/{sinkid}", events.Stats())
 app.add_route("/api/events/{sinkid}", events.Events())
+app.add_route("/api/delivery-admissions/{sink_id}", Admission())
+app.add_route("/api/delivery-admissions/{sink_id}/finish", FinishAdmission())
 app.add_route("/api/queue/{sinkid}", events.Queue())
 app.add_route("/api/limits/{sinkid}", events.Limits())
 app.add_route("/api/sendlogs/{sinkid}", events.SendLogs())

@@ -59,4 +59,8 @@ class TestContactExport(test_base.TestBase):
             'erase': True
         })
 
-        assert self.db.single("select unsubscribed from unsublogs where cid = %s and email = %s", cid, email) is None
+        assert self.db.single("select unsubscribed from unsublogs where cid = %s and email = %s", cid, email) is True
+        assert self.db.single(f'select count(*) from contacts."contacts_{cid}" where email=%s',email)==0
+        # Re-adding a deleted profile cannot recreate permission.
+        self.user_post(f'/api/lists/{lid}/feed',json={'email':email,'resubscribe':True})
+        assert self.db.single(f"select props->'Unsubscribed'->>0 from contacts.\"contacts_{cid}\" where email=%s",email)=='true'

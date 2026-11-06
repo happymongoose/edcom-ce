@@ -24,22 +24,29 @@ for attempt in $(seq 1 60); do
   sleep 1
 done
 docker exec "$DB_ID" pg_isready -h 127.0.0.1 -U edcom
+if [[ "${INBOX_FULL_SUITE:-0}" = 1 ]]; then
+  docker exec "$DB_ID" createdb -U edcom progress_fixture
+fi
 API_ID=$(docker create --memory 2g --cpus 2 --network "$NETWORK" \
   -e postgres_conn=postgres://edcom:edcom@database:5432/edcom \
+  -e PYTHONPATH=/devtools \
   -e EDCOM_DISPOSABLE_VOLUME_CHECK=1 -e VOLUME_CONTACTS="${VOLUME_CONTACTS:-70000}" \
   -v "$ROOT/api:/api:ro" -v "$ROOT/scripts:/scripts:ro" -v "$ROOT/test:/test:ro" \
-  -v "$ROOT/dev:/devtools:ro" -v "$ROOT/data/setup:/setup:ro" \
+  -v "$ROOT:/workspace:ro" -v "$ROOT/dev:/devtools:ro" -v "$ROOT/data/setup:/setup:ro" \
   -v "$ROOT/config/crontab:/config/crontab:ro" --tmpfs /logs --tmpfs /buckets \
   -e INBOX_FULL_SUITE="${INBOX_FULL_SUITE:-0}" \
+  -e EDCOM_DISPOSABLE_PROGRESS_TEST="${INBOX_FULL_SUITE:-0}" \
+  -e EDCOM_DISPOSABLE_ONLINE_TEST="${INBOX_FULL_SUITE:-0}" \
+  -e PROGRESS_TEST_DSN=postgres://edcom:edcom@database:5432/progress_fixture \
   -e TEST_MODULES="${TEST_MODULES:-test_webhook_inbox test_automation_email_events test_automation_subject_tests}" \
   --entrypoint sh "$API_IMAGE" -c '
     set -eu
     mkdir -p /buckets/data /buckets/images /buckets/blocks /buckets/transfer
     python /scripts/run_db_migrations.py
-    cd /test
+    cd /workspace/test
     python setup.py
     if [ "$INBOX_FULL_SUITE" = 1 ]; then
-      python -m unittest discover -v
+      python -m pytest -q --disable-warnings
     else
       python -m unittest -v $TEST_MODULES
     fi

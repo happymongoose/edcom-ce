@@ -67,6 +67,21 @@ lizzie.shiller@gmail.com
 
         lst = self.db.lists.get(lid)
 
-        assert lst['bounced'] == 0
-        assert lst['unsubscribed'] == 0
-        assert lst['complained'] == 0
+        # Import override cannot reset any suppression category; cached counts
+        # must agree with the independently queried final contact rows.
+        expected=self.db.row(f"""select
+            count(*) filter(where coalesce(nullif(props->'Bounced'->>0,'')::bool,false)),
+            count(*) filter(where coalesce(nullif(props->'Unsubscribed'->>0,'')::bool,false)),
+            count(*) filter(where coalesce(nullif(props->'Complained'->>0,'')::bool,false))
+            from contacts."contacts_{cid}" c join contacts."contact_lists_{cid}" l
+            on c.contact_id=l.contact_id where l.list_id=%s""",lid)
+        assert tuple(lst[k] for k in ('bounced','unsubscribed','complained'))==expected
+        assert lst['bounced'] >= 1
+        assert lst['unsubscribed'] >= 5
+        assert lst['complained'] >= 1
+        with open('/test/thousand.csv') as fp:
+            key=self.user_post('/api/uploadfile',body=fp.read())['key']
+        self.user_post(f'/api/lists/{lid}/import',json={
+            'key':key,'colmap':['Email','First Name','Last Name'],'override':True})
+        repeated=self.db.lists.get(lid)
+        assert tuple(repeated[k] for k in ('bounced','unsubscribed','complained'))==expected

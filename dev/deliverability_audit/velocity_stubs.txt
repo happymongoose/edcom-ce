@@ -1,0 +1,31 @@
+package sender
+import ("io";"log";"net/http";"net/url";"regexp")
+var trace=log.New(io.Discard,"",0)
+var config=struct{UpstreamURL, AccessKey string}{"http://audit.invalid","fixture"}
+type fakeSender struct{}
+func(fakeSender)GetSinkID() string{return "fixture"}
+func(fakeSender)FindTrackingID(string)(string,string,string,int32){return "","","",0}
+var mainSender=fakeSender{}
+func handlePanic(){}
+func filterBinary(s string)string{return s}
+func getClientIP(*http.Request)string{return ""}
+func imageCacheFind(string)string{return ""}
+func imageCacheWrite(string,[]byte)error{return nil}
+type fakeCache struct{}
+func(*fakeCache)Get(string)(string,bool){return "",false}
+func(*fakeCache)Add(string,string){}
+type eventHandler struct{linkCache *fakeCache}
+var GIF=[]byte("gif")
+var UNSUB=[]byte("You have been unsubscribed")
+var BADMETHOD=[]byte("Unknown method")
+var BADPARAM=[]byte("Missing parameter")
+var BADCMD=[]byte("Unknown command")
+var BADERR=[]byte("Error")
+var NOTFOUND=[]byte("Not found")
+var paramre=regexp.MustCompile(`\{\{[^\}]+\}\}`)
+var clickletters=map[byte]bool{'a':true,'c':true,'f':true,'g':true,'m':true,'p':true,'q':true,'s':true,'w':true}
+var openletters=map[byte]bool{'b':true,'k':true,'j':true,'l':true,'o':true,'t':true,'y':true,'n':true}
+var unsubletters=map[byte]bool{'d':true,'e':true,'h':true,'i':true,'r':true,'u':true,'v':true}
+// Only plaintext endpoints are exercised. Production rejects "/l" as an
+// encrypted path; the full encrypted-path implementation is outside this probe.
+func decryptParams(string)url.Values{return nil}

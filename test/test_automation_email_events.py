@@ -460,7 +460,12 @@ class TestAutomationEmailEvents(test_base.TestBase):
             randomwords.random_word(self.user_cookie["cid"], unsubletters),
             send["step_run_id"], encrypt(email), tracking_id,
         )
-        return getattr(self, "simulate_" + method)(path)
+        if method == "get":
+            landing=self.simulate_get(path)
+            self.assertEqual(landing.status_code,200)
+            self.assertIn('method="post"',landing.text)
+        return self.simulate_post(path,body="List-Unsubscribe=One-Click",
+            headers={"Content-Type":"application/x-www-form-urlencoded"})
 
     def assert_unsubscribed(self, email, expected=True):
         cid = self.user_cookie["cid"]
@@ -621,7 +626,7 @@ class TestAutomationEmailEvents(test_base.TestBase):
         other, other_id = self.create_contact()
         send = self.create_automation_send_step_run(contact_id, email)
         sink, key = self.create_sink()
-        self.assertEqual(self.velocity_unsubscribe(send, other, sink, key).status_code, 200)
+        self.assertEqual(self.velocity_unsubscribe(send, other, sink, key).status_code, 202)
         self.assert_unsubscribed(email, False)
         self.assert_unsubscribed(other, False)
 
@@ -630,7 +635,7 @@ class TestAutomationEmailEvents(test_base.TestBase):
         send = self.create_automation_send_step_run(contact_id, email)
         sink, key = self.create_sink()
         self.db.execute("update sinks set cid=%s where id=%s", "unrelated-fixture-account", sink)
-        self.assertEqual(self.velocity_unsubscribe(send, email, sink, key).status_code, 200)
+        self.assertEqual(self.velocity_unsubscribe(send, email, sink, key).status_code, 403)
         self.assert_unsubscribed(email, False)
 
     def test_velocity_automation_unsubscribe_wrong_access_key_rejected(self):
@@ -645,7 +650,7 @@ class TestAutomationEmailEvents(test_base.TestBase):
         other, other_id = self.create_contact()
         send = self.create_automation_send_step_run(contact_id, email)
         sink, key = self.create_sink()
-        self.assertEqual(self.velocity_unsubscribe(send, email, sink, key, e=other).status_code, 200)
+        self.assertEqual(self.velocity_unsubscribe(send, email, sink, key, e=other).status_code, 202)
         self.assert_unsubscribed(email, False)
         self.assert_unsubscribed(other, False)
 

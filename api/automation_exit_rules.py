@@ -40,20 +40,35 @@ def exit_patch(previous, metadata):
         "current_node_id": previous.get("current_node_id"), "exit_metadata": metadata}
 
 
-def is_unsubscribed(db, cid, contact_id):
+def suppression_reason(db,cid,contact_id):
     from . import automations as a
-    row = db.row(f"""
-        select c.props,coalesce(u.unsubscribed,false)
+    row=db.row(f"""
+        select c.props,coalesce(u.unsubscribed,false),
+            coalesce(u.complained,false),coalesce(u.bounced,false)
         from contacts."contacts_{cid}" c
         left join unsublogs u on u.cid=%s and u.email=c.email
         where c.contact_id=%s
     """,cid,contact_id)
-    return bool(row and (a._truthy_contact_prop(row[0] or {}, "Unsubscribed") or row[1]))
+    if not row:
+        return None
+    for prop,flag,reason in (("Unsubscribed",row[1],"unsubscribed"),
+                            ("Complained",row[2],"complained"),
+                            ("Bounced",row[3],"bounced")):
+        if flag or a._truthy_contact_prop(row[0] or {},prop):
+            return reason
+    return None
 
 
-def unsubscribe_reason(previous, observed_at, send_id=None):
+def is_unsubscribed(db,cid,contact_id):
+    # Compatibility name: all permanent negative eligibility is binding.
+    return suppression_reason(db,cid,contact_id) is not None
+
+
+def unsubscribe_reason(previous, observed_at, send_id=None, block_reason="unsubscribed"):
     from . import automations as a
-    metadata = {"created":a._utc_now(),"source":"unsubscribe","reason":"contact_unsubscribed",
+    metadata = {"created":a._utc_now(),
+        "source":"unsubscribe" if block_reason=="unsubscribed" else "complaint" if block_reason=="complained" else "hard_bounce",
+        "reason":"contact_"+block_reason,
         "observed_at":observed_at,"published_revision":previous.get("published_revision"),
         "previous_status":previous.get("running_status") or previous.get("status"),
         "node_id":previous.get("current_node_id")}
@@ -77,7 +92,7 @@ def apply(db, cid, automation, enrolment_id, source, published=None, **extra):
         a._validation_error("Exit rules cannot repair a malformed enrolment state.")
     metadata = previous.get("pending_rule_exit")
     if not metadata and is_unsubscribed(db,cid,contact_id):
-        metadata = unsubscribe_reason(previous,source)
+        metadata = unsubscribe_reason(previous,source,block_reason=suppression_reason(db,cid,contact_id))
     if not metadata:
         if not (rules_snapshot or {}).get("exit_rules"):
             return None
@@ -102,7 +117,7 @@ def finish_claim(db, cid, automation_id, enrolment_id, token, update):
         contact_id, previous = row
         metadata = previous.get("pending_rule_exit")
         if not metadata and is_unsubscribed(db,cid,contact_id):
-            metadata = unsubscribe_reason(previous,"action_finished")
+            metadata = unsubscribe_reason(previous,"action_finished",block_reason=suppression_reason(db,cid,contact_id))
         if not metadata:
             try:
                 match = matching_rule(db, cid, contact_id, automation.get("published"))
@@ -193,7 +208,7 @@ def process_pending(db, cid, limit=100):
                 break
     return {"processed": done, "failed": failed}
 
-def unsubscribe(db, cid, email, send_id=None):
+def unsubscribe(db, cid, email, send_id=None, block_reason="unsubscribed"):
     """Exit idle passes now; an in-flight claim owns its final acknowledgement.
 
     Only enrolment rows are locked here. Native unsubscribe callbacks may already
@@ -216,7 +231,7 @@ def unsubscribe(db, cid, email, send_id=None):
         pending = previous.get("pending_rule_exit")
         if pending and pending.get("source") == "unsubscribe":
             continue
-        metadata = unsubscribe_reason(previous,"callback",send_id)
+        metadata = unsubscribe_reason(previous,"callback",send_id,block_reason)
         if pending:
             metadata["previous_exit_decision"] = pending
         claimed = previous.get("claim_token") or previous.get("status") == "running"

@@ -22,6 +22,7 @@ from io import StringIO, BytesIO
 import boto3
 from email.utils import formataddr, parseaddr
 from fnmatch import fnmatch
+from .native_tokens import signing_key as native_signing_key
 from .db import json_obj, open_db, JsonObj, DB
 from .utils import (
     run_task,
@@ -951,6 +952,7 @@ def update_sink_camp(db: DB, sinkid: str, camp: JsonObj, html: str) -> None:
             "accesskey": obj["accesskey"],
             "sinkid": obj["id"],
             "mtasettings": mtasettings,
+            "unsubscribe_key": native_signing_key(db,obj["id"]),
             "ippauses": pauses,
             "warmups": warmups,
             "allips": list(allips),
@@ -1198,6 +1200,7 @@ def send_backend_mail(
                     "accesskey": obj["accesskey"],
                     "sinkid": obj["id"],
                     "mtasettings": mtasettings,
+            "unsubscribe_key": native_signing_key(db,obj["id"]),
                     "ippauses": pauses,
                     "warmups": warmups,
                     "allips": list(allips),

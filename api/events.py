@@ -1,6 +1,7 @@
 from . import automation_subject_tests as subject_tests
 from . import broadcast_subject_tests
 import os
+from contextlib import nullcontext
 import json
 import requests
 import falcon
@@ -238,16 +239,14 @@ def get_geoloc(
                 ipnum = int(IPAddress(clientip).ipv4())
             except Exception as e:
                 if clientip:
-                    log.info(
-                        "can't parse client IP: %s %s error %s", email, clientip, e
-                    )
+                    log.debug("tracking geolocation: invalid client address")
             if ipnum != 0:
                 row = db.row(
                     "select country_code, country, region, zip from iplocations where iprange @> (%s)::bigint limit 1",
                     ipnum,
                 )
                 if row is None:
-                    log.info("can't find IP: %s %s", email, clientip)
+                    log.debug("tracking geolocation: address not in reference data")
                 else:
                     countrycode, country, region, zp = row
             os = get_os(agentl)
@@ -264,7 +263,7 @@ def persist_marketing_unsubscribe(db: DB, cid: str, email: str, send_id: str) ->
         """insert into unsublogs
            (cid, email, rawhash, unsubscribed, complained, bounced)
            values (%s, %s, %s, true, false, false)
-           on conflict (cid, email) do update set unsubscribed = true""",
+           on conflict (cid, email) do update set unsubscribed = true where not unsublogs.unsubscribed""",
         cid, email, get_contact_id(db, cid, email),
     )
 
@@ -306,6 +305,9 @@ def write_txn(
 
     if t == "click" and not linktrack:
         return
+
+    if ct in ("complaint","bounce"):
+        contacts.update(db,campcid,{"email":email,"cmd":ct,"campid":c})
 
     if ct == "unsub":
         # Always reconcile both records, even if this delivery event was already
@@ -911,6 +913,10 @@ def write_txnsend(db: DB, campcid: str, msgid: str, t: str, msg: str) -> None:
 class Events(object):
 
     def on_post(self, req: falcon.Request, resp: falcon.Response, sinkid: str) -> None:
+        from .native_feedback import receive
+        receive(req, resp, sinkid, self.apply_legacy)
+
+    def apply_legacy(self, req: falcon.Request, resp: falcon.Response, sinkid: str) -> None:
         doc = req.context.get("doc")
         if not doc:
             raise falcon.HTTPBadRequest(
@@ -935,6 +941,13 @@ class Events(object):
                 for ev in evlist:
                     t = ev.get("t", "")
                     c = ev.get("c", "")
+                    if t == "attempt":
+                        from .delivery_admission import finish
+                        attempt_id,outcome=ev.get("g"),ev.get("m")
+                        if not isinstance(attempt_id,str) or outcome not in ("sent","rejected","unknown"):
+                            raise ValueError("Invalid admission outcome")
+                        finish(db,sinkid,attempt_id,outcome)
+                        continue
                     u = ev.get("u", "")
                     linkid = ev.get("l", "")
                     email = ev.get("e", "")
@@ -948,20 +961,34 @@ class Events(object):
                     clientip = ev.get("p", "")
                     useragent = ev.get("a", "")
 
-                    if t == "unsub" and c:
+                    if u:
+                        from .shared.native_tokens import verified_uid
+                        u=verified_uid(db,c,u)
+                        if not u:raise ValueError("Invalid signed feedback token")
+
+                    if t in ("unsub","complaint","hard") and c:
                         applied = apply_automation_unsubscribe(
                             db, c, u, sender_cid=sendingsink["cid"],
-                            contact_email=email or None,
+                            contact_email=email or None, event_type=t,
                         )
                         if applied is not None:
                             if not applied:
-                                log.info("automation unsubscribe ignored: invalid send/recipient identity")
+                                raise ValueError("Invalid automation feedback identity")
                             continue
+
+                    if t in ("unsub","complaint","hard") and (u or email or t!="hard"):
+                        if c=="test":raise ValueError("Test messages have no unsubscribe scope")
+                        decoded=unencrypt(u) if u else None
+                        if u and not decoded:raise ValueError("Invalid negative feedback recipient")
+                        if email and decoded and email.strip().lower()!=decoded.strip().lower():
+                            raise ValueError("Conflicting negative feedback recipient")
+                        email=email or decoded
+                        if not email or "@" not in email:raise ValueError("Missing negative feedback recipient")
 
                     if t == "send" and c and email:
                         subject_tests.delivery(db, c, email, sendingsink["cid"], allow_parent=True)
                     if not c:
-                        log.info("event error: %s (no campaign id)", ev)
+                        log.info("event rejected: no campaign id")
                         continue
                     txntag = None
                     txnmsgid = None
@@ -984,7 +1011,7 @@ class Events(object):
                         "err",
                         "defer",
                     ):
-                        log.info("event error: %s (invalid type)", ev)
+                        log.info("event rejected: invalid type")
                         continue
                     camp = None
                     is_camp = True
@@ -1006,11 +1033,11 @@ class Events(object):
                                     )
                                 )
                                 if camp is None:
-                                    log.info("event error: %s (no campaign)", ev)
+                                    log.info("event rejected: no campaign")
                                 else:
                                     is_camp = False
                             camps[c] = (camp, is_camp)
-                        if camp is not None and camp.get("archived", False):
+                        if camp is not None and camp.get("archived", False) and t not in ("unsub","complaint","hard"):
                             camp = None
                         if camp is not None:
                             campcid = camp["cid"]
@@ -1031,16 +1058,16 @@ class Events(object):
                         )
                     ):
                         if not u and not email:
-                            log.info("event error: %s (no uid/email)", ev)
+                            log.info("event rejected: no uid/email")
                             continue
                         if not email:
                             email = unencrypt(u)
                             if email is None:
-                                log.info("event error: %s (invalid uid)", ev)
+                                log.info("event rejected: invalid uid")
                                 continue
                         if not domain:
                             if "@" not in email:
-                                log.info("event error: %s (invalid email)", ev)
+                                log.info("event rejected: invalid email")
                                 continue
                             domain = email.split("@")[1]
                         try:
@@ -1116,16 +1143,19 @@ class Events(object):
                                     clientip,
                                     useragent,
                                 )
-                        except:
-                            log.exception("%s", ev)
+                        except Exception:
+                            # The durable receiver retains the complete batch as
+                            # outcome unknown. Never acknowledge a failed effect
+                            # as applied or log recipient tokens.
+                            raise
                     elif t == "soft":
                         if not u and not email:
-                            log.info("event error: %s (no uid/email)", ev)
+                            log.info("event rejected: no uid/email")
                             continue
                         if not email:
                             email = unencrypt(u)
                             if email is None:
-                                log.info("event error: %s (invalid uid)", ev)
+                                log.info("event rejected: invalid uid")
                                 continue
                         if c.startswith("tx-") or camp is not None:
                             assert campcid is not None
@@ -1699,6 +1729,7 @@ UNSUB = """<html><head><title>Unsubscribe Successful</title><link href="https://
 def apply_automation_unsubscribe(
     db: DB, send_id: str, encrypted_email: str,
     sender_cid: str | None = None, contact_email: str | None = None,
+    event_type: str = "unsub",
 ) -> bool | None:
     """Use the retained send/recipient identity even after transport tracking expires.
 
@@ -1729,7 +1760,9 @@ def apply_automation_unsubscribe(
         return False
     # Commit both representations before displaying success. Suppression is
     # account-wide, matching normal marketing unsubscribes.
-    with db.transaction():
+    with db.transaction() if db.conn.autocommit else nullcontext():
+        from .delivery_admission import recipient_lock
+        recipient_lock(db,cid,email)
         current = db.row(
             f"""select contact_id, email from contacts."contacts_{cid}"
                 where contact_id = %s for update""",
@@ -1738,7 +1771,24 @@ def apply_automation_unsubscribe(
         if current is None or current[1].lower() != email.lower():
             return False
         email = current[1]
-        persist_marketing_unsubscribe(db, cid, email, send_id)
+        if event_type == "unsub":
+            persist_marketing_unsubscribe(db, cid, email, send_id)
+        elif event_type in ("complaint","hard"):
+            cmd = "complaint" if event_type == "complaint" else "bounce"
+            contacts.update(db,cid,{"email":email,"cmd":cmd,"campid":send_id})
+            db.execute("""insert into unsublogs
+                (cid,email,rawhash,unsubscribed,complained,bounced)
+                values(%s,%s,%s,false,%s,%s)
+                on conflict(cid,email) do update set
+                complained=unsublogs.complained or excluded.complained,
+                bounced=unsublogs.bounced or excluded.bounced""",
+                cid,email,get_contact_id(db,cid,email),
+                event_type=="complaint",event_type=="hard")
+            from .automation_exit_rules import unsubscribe as exit_suppressed
+            exit_suppressed(db,cid,email,send_id,
+                block_reason="complained" if event_type=="complaint" else "bounced")
+        else:
+            raise ValueError("Unsupported negative feedback type")
     return True
 
 
@@ -1787,7 +1837,7 @@ def process_track_event(
     if camp is not None or c.startswith("tx-") or t in ("open", "click"):
         email = unencrypt(u)
         if email is None or "@" not in email:
-            log.info("event error: %s (invalid email)", u)
+            log.info("tracking event rejected: invalid recipient")
         else:
             domain = email.split("@")[1]
             if sinkid == "mailgun":
@@ -1877,9 +1927,12 @@ def process_track_event(
 class Track(object):
 
     def on_post(self, req: falcon.Request, resp: falcon.Response) -> None:
-        return self.on_get(req, resp)
+        return self.handle(req, resp)
 
     def on_get(self, req: falcon.Request, resp: falcon.Response) -> None:
+        return self.handle(req, resp)
+
+    def handle(self, req: falcon.Request, resp: falcon.Response) -> None:
         sinkid = "mailgun"
 
         t = req.get_param("t")
@@ -1907,9 +1960,32 @@ class Track(object):
         else:
             raise falcon.HTTPBadRequest(title="Bad request type")
 
+        if t == "unsub":
+            resp.set_header("Cache-Control","no-store")
+            resp.set_header("Referrer-Policy","no-referrer")
+            if req.method in ("GET","HEAD"):
+                resp.content_type = falcon.MEDIA_HTML
+                resp.text = """<!doctype html><html><head><meta name="referrer" content="no-referrer"><title>Unsubscribe</title></head><body><main><h1>Unsubscribe from email</h1><p>Confirm that you want to stop marketing emails from this sender.</p><form method="post"><input type="hidden" name="confirm" value="1"><button type="submit">Unsubscribe</button></form></main></body></html>"""
+                return
+            from urllib.parse import parse_qs
+            body=req.bounded_stream.read(2049)
+            if len(body)>2048 or (req.content_type or "").split(";",1)[0].strip().lower()!="application/x-www-form-urlencoded":
+                raise falcon.HTTPBadRequest(title="Invalid unsubscribe request")
+            try:
+                values=parse_qs(body.decode("ascii"),max_num_fields=10)
+            except (ValueError,UnicodeError):
+                raise falcon.HTTPBadRequest(title="Invalid unsubscribe request")
+            if values.get("confirm")!=["1"] and values.get("List-Unsubscribe")!=["One-Click"]:
+                raise falcon.HTTPBadRequest(title="Explicit unsubscribe confirmation required")
+
         url, index, track = None, -1, True
 
         with open_db() as db:
+            native_signed=u.startswith('v1.')
+            if u:
+                from .shared.native_tokens import verified_uid
+                u=verified_uid(db,c,u)
+                if not u:raise falcon.HTTPBadRequest(title="Invalid tracking token")
             if t == "unsub":
                 applied = apply_automation_unsubscribe(db, c, u)
                 if applied is not None:
@@ -1917,7 +1993,20 @@ class Track(object):
                         raise falcon.HTTPBadRequest(title="Unable to verify unsubscribe link")
                     resp.content_type = falcon.MEDIA_HTML
                     resp.text = UNSUB
+                    resp.set_header("X-EDCOM-Unsubscribe-Applied","1")
                     return
+            if t=="unsub" and native_signed:
+                # Signed native links can terminate at the platform tracking
+                # domain as well as Velocity. They do not have provider table IDs.
+                from .delivery_admission import owner,recipient_lock
+                cid=owner(db,c);email=unencrypt(u)
+                if not cid or not email:raise falcon.HTTPBadRequest(title="Invalid unsubscribe scope")
+                with db.transaction():
+                    recipient_lock(db,cid,email)
+                    persist_marketing_unsubscribe(db,cid,email,c)
+                resp.content_type=falcon.MEDIA_HTML;resp.text=UNSUB
+                resp.set_header("X-EDCOM-Unsubscribe-Applied","1")
+                return
             unsubscribe_applied = False
             if linkid:
                 row = db.row(
@@ -2042,7 +2131,7 @@ class Track(object):
                 resp.content_type = falcon.MEDIA_GIF
                 resp.data = GIF
             else:
-                if url:
+                if url and t != "unsub":
                     resp.status = falcon.HTTP_301
                     resp.location = url
                 elif t == "unsub":
@@ -2053,6 +2142,7 @@ class Track(object):
                         )
                     resp.content_type = falcon.MEDIA_HTML
                     resp.text = UNSUB
+                    resp.set_header("X-EDCOM-Unsubscribe-Applied","1")
                 else:
                     raise falcon.HTTPBadRequest(title="Invalid parameter")
 

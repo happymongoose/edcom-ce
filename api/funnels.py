@@ -1,3 +1,4 @@
+from .shared.native_tokens import signing_key as native_signing_key
 import os
 import falcon
 from datetime import datetime, timedelta
@@ -1226,6 +1227,7 @@ def send_message(
                                                 "accesskey": obj["accesskey"],
                                                 "sinkid": obj["id"],
                                                 "mtasettings": s,
+                        "unsubscribe_key": native_signing_key(db,obj["id"]),
                                                 "ippauses": pauses.get(obj["id"], []),
                                                 "warmups": warmups.get(obj["id"], {}),
                                                 "allips": list(allips),

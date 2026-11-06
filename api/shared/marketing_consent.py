@@ -52,6 +52,8 @@ def restore(db, cid, email, doc):
     payload_hash = hashlib.sha256(json.dumps(doc, sort_keys=True).encode()).hexdigest()
     email = email.strip().lower()
     with db.transaction():
+        from ..delivery_admission import recipient_lock
+        recipient_lock(db,cid,email)
         contacts.lock_exit_rule_changes(db,cid)
         # Contact lock serializes native opt-outs and contact flag updates.
         row = db.row(f'select contact_id,props from contacts."contacts_{cid}" where email=%s for update',email)

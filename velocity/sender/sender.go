@@ -810,7 +810,7 @@ func (s *Sender) GetConn(settingsid string, ud UserData, campid string, mxindex 
 					trace.Printf("%s:%s:%s:%s:DNS Error: %s", campid, errtypeupper, email, ip, err)
 					if !ud.IsTest() {
 						addStat(stattype, settingsid, mapkey, false)
-						eventChan <- Event{
+						queueEvent(Event{
 							Type:       errtype,
 							Email:      eventEmail,
 							CampID:     campid,
@@ -818,7 +818,7 @@ func (s *Sender) GetConn(settingsid string, ud UserData, campid string, mxindex 
 							IP:         ip,
 							Domain:     domain,
 							Msg:        filterMsg(err.Error(), email, ip, ""),
-						}
+						})
 						if permanent {
 							s.addSent(false, limits)
 						}

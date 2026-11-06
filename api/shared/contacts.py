@@ -850,16 +850,25 @@ def erase(db: DB, cid: str, emails: List[str], unsublog: bool = False) -> None:
                 -soft_bounced,
             )
 
+        retained_ids={address:contact_id for address,contact_id in db.execute(
+            f'select email,contact_id from contacts."contacts_{cid}" where email=any(%s)',emails)}
         db.execute(
             f"""delete from contacts."contacts_{cid}" where email = any(%s)""", emails
         )
 
-        if unsublog:
-            db.execute(
-                "delete from unsublogs where cid = %s and email = any(%s)",
-                cid,
-                emails,
-            )
+        # Deletion removes the contact profile, never permission/safety history.
+        # Retain even historical contact-only blocks so re-import cannot revive them.
+        from .utils import get_contact_id
+        for address,(bounced,unsubscribed,complained,_) in emailstats.items():
+            if bounced or unsubscribed or complained:
+                db.execute("""insert into unsublogs
+                    (cid,email,rawhash,unsubscribed,complained,bounced)
+                    values(%s,%s,%s,%s,%s,%s)
+                    on conflict(cid,email) do update set
+                    unsubscribed=unsublogs.unsubscribed or excluded.unsubscribed,
+                    complained=unsublogs.complained or excluded.complained,
+                    bounced=unsublogs.bounced or excluded.bounced""",
+                    cid,address,retained_ids[address],unsubscribed,complained,bounced)
 
 
 def clear_unsublogs(db: DB, cid: str, emails: List[str]) -> None:
@@ -880,7 +889,11 @@ def overwrite_props(db: DB, cid: str, email: str, props: JsonObj) -> None:
             fixedprops[k] = [v]
 
     db.execute(
-        f"""update contacts."contacts_{cid}" set props = %s where email = %s""",
+        f"""update contacts."contacts_{cid}" set props = %s::jsonb ||
+            jsonb_strip_nulls(jsonb_build_object(
+                'Unsubscribed',props->'Unsubscribed','Complained',props->'Complained',
+                'Bounced',props->'Bounced','Soft Bounced',props->'Soft Bounced'))
+            where email = %s""",
         fixedprops,
         email,
     )
@@ -918,6 +931,9 @@ def _feed(
     override: bool = False,
     unsubscribe: bool = False,
 ) -> None:
+    # Ordinary feed is never consent restoration. Keep profile/tag updates,
+    # but preserve every negative flag and retained delivery block.
+    override = False
     lst = db.lists.get(listid)
     if lst is None or lst.get("unapproved", False):
         return
@@ -925,6 +941,9 @@ def _feed(
     cid = lst["cid"]
     email = data["Email"]
     domain = email.split("@")[1]
+    if unsubscribe:
+        from ..delivery_admission import recipient_lock
+        recipient_lock(db,cid,email)
 
     if db.single(
         "select true from exclusions where cid = %s and item in (%s, %s)",
@@ -959,7 +978,7 @@ def _feed(
     else:
         # check unsublog to see if we are re-adding a previously unsubbed contact
         existing = db.row(
-            "select unsubscribed, bounced, complained, false from unsublogs where cid = %s and email = %s and (unsubscribed or complained or bounced)",
+            "select bounced, unsubscribed, complained, false from unsublogs where cid = %s and email = %s and (unsubscribed or complained or bounced)",
             cid,
             email,
         )
@@ -1135,14 +1154,30 @@ class ChangeEntry(object):
 
 
 def update(db: DB, cid: str, upd: JsonObj) -> None:
-    if upd.get("cmd") != "unsub":
-        return _update_contact_event(db, cid, upd)
-    from .marketing_consent import record_withdrawal
+    cmd=upd.get("cmd")
+    if cmd not in ("unsub","complaint","bounce"):
+        return _update_contact_event(db,cid,upd)
+    from .utils import get_contact_id
+    from ..delivery_admission import recipient_lock
     with db.transaction() if db.conn.autocommit else nullcontext():
-        _update_contact_event(db, cid, upd)
-        record_withdrawal(db, cid, upd["email"])
-        from ..automation_exit_rules import unsubscribe as exit_unsubscribed
-        exit_unsubscribed(db, cid, upd["email"], upd.get("campid"))
+        recipient_lock(db,cid,upd["email"])
+        _update_contact_event(db,cid,upd)
+        # Retained suppression and contact flags commit together for every adapter.
+        db.execute("""insert into unsublogs
+            (cid,email,rawhash,unsubscribed,complained,bounced)
+            values(%s,%s,%s,%s,%s,%s)
+            on conflict(cid,email) do update set
+            unsubscribed=unsublogs.unsubscribed or excluded.unsubscribed,
+            complained=unsublogs.complained or excluded.complained,
+            bounced=unsublogs.bounced or excluded.bounced
+            where (excluded.unsubscribed and not unsublogs.unsubscribed)
+               or (excluded.complained and not unsublogs.complained)
+               or (excluded.bounced and not unsublogs.bounced)""",
+            cid,upd["email"],get_contact_id(db,cid,upd["email"]),
+            cmd=="unsub",cmd=="complaint",cmd=="bounce")
+        from ..automation_exit_rules import unsubscribe as exit_suppressed
+        reason={"unsub":"unsubscribed","complaint":"complained","bounce":"bounced"}[cmd]
+        exit_suppressed(db,cid,upd["email"],upd.get("campid"),block_reason=reason)
 
 
 def _update_contact_event(db: DB, cid: str, upd: JsonObj) -> None:
@@ -1907,6 +1942,8 @@ def retry_deadlock(
 def write_rows(
     db: DB, cid: str, listid: str, key: str, keytype: str, override: bool, unsub: bool
 ) -> Tuple[int, Dict[str, int], Tuple[int, int, int, int]]:
+    # Import override changes contact data, never suppression authority.
+    override = False
     count = 0
     domaincounts: Dict[str, int] = {}
     values_query = []
@@ -1932,6 +1969,8 @@ def write_rows(
                 (email, props)
                 for email, props in msgpack.Unpacker(fp, strict_map_key=False)
             ]
+            from ..delivery_admission import recipient_lock
+            for address in sorted({email for email,_ in lines}):recipient_lock(db,cid,address)
             if keytype == "list":
                 for email, bounced, unsubscribed, complained in db.execute(
                     """
@@ -1944,6 +1983,11 @@ def write_rows(
                 ):
                     unsublogs[email] = (bounced, unsubscribed, complained)
             for email, props in lines:
+                # Uploaded columns cannot inject false suppression properties.
+                props = {k:v for k,v in props.items() if k not in
+                    ("Bounced","Unsubscribed","Complained","Soft Bounced")}
+                if unsub:
+                    props["Unsubscribed"] = ["true"]
                 if override:
                     override_emails.append(email)
                     props["Bounced"] = [""]
@@ -1965,86 +2009,18 @@ def write_rows(
                 values.append(props)
             values.append(listid)
 
-            if override:
-                stats: Tuple[int, int, int, int] = db.row_or_error(
-                    f"""
-                    select -count(distinct c.contact_id) filter (where coalesce((nullif(props->'Bounced'->>0, ''))::bool, false)),
-                           -count(distinct c.contact_id) filter (where coalesce((nullif(props->'Unsubscribed'->>0, ''))::bool, false)),
-                           -count(distinct c.contact_id) filter (where coalesce((nullif(props->'Complained'->>0, ''))::bool, false)),
-                           0
+            def suppression_counts():
+                if keytype != "list":return {}
+                return {row[0]:tuple(row[1:]) for row in db.execute(f"""
+                    select l.list_id,
+                      count(*) filter(where coalesce(nullif(c.props->'Bounced'->>0,'')::bool,false)),
+                      count(*) filter(where coalesce(nullif(c.props->'Unsubscribed'->>0,'')::bool,false)),
+                      count(*) filter(where coalesce(nullif(c.props->'Complained'->>0,'')::bool,false)),
+                      count(*) filter(where coalesce(nullif(c.props->'Soft Bounced'->>0,'')::bool,false))
                     from contacts."contacts_{cid}" c
-                    join {list_table} l on l.contact_id = c.contact_id and l.{list_column} = %s
-                    where c.email = any(%s)
-                """,
-                    listid,
-                    emails,
-                )
-            elif unsub:
-                stats = db.row_or_error(
-                    f"""
-                    select sum(bounced), sum(unsubscribed), sum(complained), sum(soft_bounced)
-                    from (
-                        select count(distinct c.contact_id) filter (where coalesce((nullif(props->'Bounced'->>0, ''))::bool, false)) as bounced,
-                               count(distinct c.contact_id) as unsubscribed,
-                               count(distinct c.contact_id) filter (where coalesce((nullif(props->'Complained'->>0, ''))::bool, false)) as complained,
-                               count(distinct c.contact_id) filter (where coalesce((nullif(props->'Soft Bounced'->>0, ''))::bool, false)) as soft_bounced
-                        from contacts."contacts_{cid}" c
-                        left join {list_table} l on l.contact_id = c.contact_id
-                        where email = any(%s)
-                        and (l.contact_id is null or l.{list_column} != %s)
-                        union all
-                        select count(email) filter (where bounced) as bounced,
-                               0 as unsubscribed,
-                               count(email) filter (where complained) as complained,
-                               0 as soft_bounced
-                        from unsublogs
-                        where cid = %s and email = any(%s)
-                    ) s
-                """,
-                    emails,
-                    listid,
-                    cid,
-                    emails,
-                )
-
-                existunsubs = db.single(
-                    f"""
-                    select count(c.contact_id)
-                    from contacts."contacts_{cid}" c
-                    join {list_table} l on l.contact_id = c.contact_id and l.{list_column} = %s
-                    where email = any(%s)
-                """,
-                    listid,
-                    emails,
-                )
-                stats = (stats[0], stats[1] + existunsubs, stats[2], stats[3])
-            else:
-                stats = db.row_or_error(
-                    f"""
-                    select sum(bounced), sum(unsubscribed), sum(complained), sum(soft_bounced)
-                    from (
-                        select count(distinct c.contact_id) filter (where coalesce((nullif(props->'Bounced'->>0, ''))::bool, false)) as bounced,
-                               count(distinct c.contact_id) filter (where coalesce((nullif(props->'Unsubscribed'->>0, ''))::bool, false)) as unsubscribed,
-                               count(distinct c.contact_id) filter (where coalesce((nullif(props->'Complained'->>0, ''))::bool, false)) as complained,
-                               count(distinct c.contact_id) filter (where coalesce((nullif(props->'Soft Bounced'->>0, ''))::bool, false)) as soft_bounced
-                        from contacts."contacts_{cid}" c
-                        left join {list_table} l on l.contact_id = c.contact_id
-                        where email = any(%s)
-                        and (l.{list_column} is null or l.{list_column} != %s)
-                        union all
-                        select count(email) filter (where bounced) as bounced,
-                               count(email) filter (where unsubscribed) as unsubscribed,
-                               count(email) filter (where complained) as complained,
-                               0 as soft_bounced
-                        from unsublogs
-                        where cid = %s and email = any(%s)
-                    ) s
-                """,
-                    emails,
-                    listid,
-                    cid,
-                    emails,
-                )
+                    join contacts."contact_lists_{cid}" l on l.contact_id=c.contact_id
+                    where c.email=any(%s) group by l.list_id""",emails)}
+            before_counts=suppression_counts()
 
             if keytype == "list":
                 lock_exit_rule_changes(db, cid)
@@ -2113,6 +2089,13 @@ def write_rows(
                 ):
                     count += domaincount
                     domaincounts[domain] = domaincount
+
+            after_counts=suppression_counts()
+            stats=tuple(a-b for a,b in zip(after_counts.get(listid,(0,0,0,0)),before_counts.get(listid,(0,0,0,0))))
+            for other_id,after in after_counts.items():
+                if other_id==listid:continue
+                delta=tuple(a-b for a,b in zip(after,before_counts.get(other_id,(0,0,0,0))))
+                if any(delta):patch_list(db,other_id,0,*delta)
 
             if len(override_emails):
                 clear_unsublogs(db, cid, override_emails)

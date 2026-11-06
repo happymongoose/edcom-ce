@@ -83,3 +83,12 @@ AGENTS.md
 /test/test_git_deployment.py
 /docs/git-deployment.md
 /.vscode/tasks.json
+
+
+# Private deliverability audit evidence and host-specific release rehearsals.
+/docs/deliverability-audit-*.md
+/docs/deliverability-remediation-progress-*.md
+/docs/deliverability-remediation-testing-programme.md
+/docs/test-mailbox-access.md
+/dev/rehearse_velocity_release.py
+/test/test_velocity_release.py

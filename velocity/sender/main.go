@@ -4,9 +4,12 @@ import (
 	"bufio"
 	"bytes"
 	"context"
+	"crypto/rsa"
 	"crypto/tls"
+	"crypto/x509"
 	"encoding/base64"
 	"encoding/json"
+	"encoding/pem"
 	"fmt"
 	"io"
 	"io/ioutil"
@@ -168,33 +171,35 @@ func (w *Warmup) hasDomain(domain string) bool {
 }
 
 type Config struct {
-	NoMail          string                     `json:"nomail"`
-	IPDomains       map[string]*IPDomainConfig `json:"ipdomains"`
-	MgmtIP          string                     `json:"mgmtip"`
-	AccessKey       string                     `json:"accesskey"`
-	UpstreamURL     string                     `json:"upstreamurl"`
-	SMTPHosts       []string                   `json:"smtphosts"`
-	EhloDomain      string                     `json:"ehlodomain"`
-	UseReturnDomain bool                       `json:"usereturndomain"`
-	UseFromDomain   bool                       `json:"usefromdomain"`
-	MailUID         int                        `json:"mailuid"`
-	MailGID         int                        `json:"mailgid"`
-	NoTLS           bool                       `json:"notls"`
+	FeedbackTrustedDomains []string                   `json:"feedback_trusted_dkim_domains"`
+	NoMail                 string                     `json:"nomail"`
+	IPDomains              map[string]*IPDomainConfig `json:"ipdomains"`
+	MgmtIP                 string                     `json:"mgmtip"`
+	AccessKey              string                     `json:"accesskey"`
+	UpstreamURL            string                     `json:"upstreamurl"`
+	SMTPHosts              []string                   `json:"smtphosts"`
+	EhloDomain             string                     `json:"ehlodomain"`
+	UseReturnDomain        bool                       `json:"usereturndomain"`
+	UseFromDomain          bool                       `json:"usefromdomain"`
+	MailUID                int                        `json:"mailuid"`
+	MailGID                int                        `json:"mailgid"`
+	NoTLS                  bool                       `json:"notls"`
 }
 
 var config Config
 
 type NewConfig struct {
-	NoMail           string `yaml:"No Mail"`
-	PlatformURL      string `yaml:"Platform URL"`
-	ManagementIP     string `yaml:"Management IP"`
-	TLSEnabled       bool   `yaml:"TLS Enabled"`
-	MTAPassword      string `yaml:"MTA Password"`
-	EhloDomain       string `yaml:"EHLO Domain"`
-	UseReturnDomain  bool   `yaml:"Use Return Domain"`
-	UseFromDomain    bool   `yaml:"Use From Domain"`
-	MailDirectoryUID int    `yaml:"Mail Directory UID"`
-	MailDirectoryGID int    `yaml:"Mail Directory GID"`
+	FeedbackTrustedDomains []string `yaml:"Feedback Trusted DKIM Domains"`
+	NoMail                 string   `yaml:"No Mail"`
+	PlatformURL            string   `yaml:"Platform URL"`
+	ManagementIP           string   `yaml:"Management IP"`
+	TLSEnabled             bool     `yaml:"TLS Enabled"`
+	MTAPassword            string   `yaml:"MTA Password"`
+	EhloDomain             string   `yaml:"EHLO Domain"`
+	UseReturnDomain        bool     `yaml:"Use Return Domain"`
+	UseFromDomain          bool     `yaml:"Use From Domain"`
+	MailDirectoryUID       int      `yaml:"Mail Directory UID"`
+	MailDirectoryGID       int      `yaml:"Mail Directory GID"`
 }
 
 var trace *log.Logger
@@ -262,8 +267,19 @@ func (d *DKIMSettings) compile() {
 	for domain, entry := range d.Entries {
 		if entry.Private != "" {
 			entry.dkimsign = dkim.NewSigOptions()
-			entry.dkimsign.PrivateKey = []byte(entry.Private)
-			entry.dkimsign.Headers = []string{"from", "reply-to", "subject", "date", "message-id", "to", "mime-version", "content-type", "content-transfer-encoding", "list-unsubscribe"}
+			raw := []byte(entry.Private)
+			if block, _ := pem.Decode(raw); block != nil && block.Type == "PRIVATE KEY" {
+				parsed, err := x509.ParsePKCS8PrivateKey(block.Bytes)
+				key, ok := parsed.(*rsa.PrivateKey)
+				if err != nil || !ok {
+					entry.dkimsign = nil
+					trace.Println(":TRACE:::Unusable DKIM private key")
+					continue
+				}
+				raw = pem.EncodeToMemory(&pem.Block{Type: "RSA PRIVATE KEY", Bytes: x509.MarshalPKCS1PrivateKey(key)})
+			}
+			entry.dkimsign.PrivateKey = raw
+			entry.dkimsign.Headers = []string{"from", "reply-to", "subject", "date", "message-id", "to", "mime-version", "content-type", "content-transfer-encoding", "list-unsubscribe", "list-unsubscribe-post"}
 			entry.dkimsign.Domain = domain
 			entry.dkimsign.Selector = selector
 			entry.dkimsign.Canonicalization = "relaxed/relaxed"
@@ -278,6 +294,7 @@ func (d *DKIMSettings) compile() {
 }
 
 type SettingsCmd struct {
+	UnsubscribeKey string `json:"unsubscribe_key"`
 	APICmd
 	MTASettings map[string]*MTASettings `json:"mtasettings"`
 	SinkID      string                  `json:"sinkid"`
@@ -911,7 +928,7 @@ func (e *eventHandler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	strurl := urlobj.String()
 	var encvals url.Values
 
-	trace.Printf(":WEB:::%s %s %s %s", r.RemoteAddr, r.Method, filterBinary(strurl), r.Header.Get("User-Agent"))
+	trace.Printf(":WEB:::Tracking request method %s", r.Method)
 	if strings.HasPrefix(urlobj.Path, "/.well-known/acme-challenge/") {
 		http.ServeFile(w, r, "/conf/letsencrypt-challenge"+urlobj.Path)
 		return
@@ -996,7 +1013,7 @@ func (e *eventHandler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 				return
 			}
 		} else {
-			trace.Printf(":WEB:::Encoded values: %s", encvals.Encode())
+			trace.Printf(":WEB:::Encoded tracking request")
 		}
 	}
 
@@ -1063,6 +1080,11 @@ func (e *eventHandler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	if t[0] == "unsub" {
+		handleUnsubscribe(w, r, q)
+		return
+	}
+
 	linkid := ""
 	if l != nil {
 		linkid = l[0]
@@ -1080,7 +1102,7 @@ func (e *eventHandler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 				sinkid = ""
 			}
 		}
-		eventChan <- Event{
+		queueEvent(Event{
 			Type:       t[0],
 			UID:        u[0],
 			CampID:     c[0],
@@ -1091,7 +1113,7 @@ func (e *eventHandler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 			ClientIP:   getClientIP(r),
 			UserAgent:  r.Header.Get("User-Agent"),
 			Timestamp:  ts,
-		}
+		})
 	}
 
 	switch t[0] {
@@ -1154,7 +1176,7 @@ func (e *eventHandler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	}
 }
 
-type handler struct {}
+type handler struct{}
 
 var lastSettings string
 var lastSettingsLock sync.Mutex
@@ -1247,6 +1269,10 @@ func (h *handler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		compileCmd(cmd)
 		go sendLists(&sendlists)
 	case "/settings":
+		if err := storeRecipientKey(settings.SinkID, settings.UnsubscribeKey); err != nil {
+			w.WriteHeader(http.StatusServiceUnavailable)
+			return
+		}
 		s := string(settingsBytes)
 		lastSettingsLock.Lock()
 		if s == lastSettings {
@@ -1429,6 +1455,7 @@ func RunMain() {
 			panic(fmt.Sprintf("Error parsing mta.conf: %s", err))
 		}
 
+		config.FeedbackTrustedDomains = newconfig.FeedbackTrustedDomains
 		config.NoMail = newconfig.NoMail
 		config.UpstreamURL = newconfig.PlatformURL
 		config.MgmtIP = newconfig.ManagementIP
@@ -1501,6 +1528,9 @@ func RunMain() {
 
 	initImageCache()
 
+	if err := loadRecipientKeys(); err != nil {
+		panic("Recipient token keys unavailable")
+	}
 	initTracking()
 
 	initSendLogs()
@@ -1511,9 +1541,9 @@ func RunMain() {
 
 	go runLimitUpdate()
 
-	os.Mkdir("/mail/tmp", 0644)
-	os.Mkdir("/mail/cur", 0644)
-	os.Mkdir("/mail/new", 0644)
+	if err := incomingDirectories(); err != nil {
+		panic("Incoming mail storage unavailable")
+	}
 
 	initSender()
 

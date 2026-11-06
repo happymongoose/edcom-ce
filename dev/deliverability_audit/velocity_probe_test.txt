@@ -1,0 +1,59 @@
+package sender
+import("encoding/json";"fmt";"io";"net/http";"net/http/httptest";"os";"strings";"testing";"time")
+type roundTrip func(*http.Request)(*http.Response,error)
+func(f roundTrip)RoundTrip(r *http.Request)(*http.Response,error){return f(r)}
+func resetEvents(){eventChan=make(chan Event,3000)}
+func TestUnsubscribeDoesNotConfirmBeforePersistence(t *testing.T){
+ resetEvents()
+ for _,method:=range []string{"GET","POST","HEAD","DELETE"}{
+  request:=httptest.NewRequest(method,"http://tracking.invalid/l?t=unsub&c=nonexistent&u=invalid",nil)
+  result:=httptest.NewRecorder()
+  (&eventHandler{&fakeCache{}}).ServeHTTP(result,request)
+  if result.Code==200 && strings.Contains(result.Body.String(),"You have been unsubscribed"){
+   t.Errorf("%s falsely confirms an unverified recipient with no upstream persistence",method)
+  }
+ }
+}
+func TestScannerGETDoesNotEnqueueUnsubscribe(t *testing.T){
+ resetEvents()
+ result:=httptest.NewRecorder()
+ (&eventHandler{&fakeCache{}}).ServeHTTP(result,httptest.NewRequest("GET","http://tracking.invalid/l?t=unsub&c=fixture&u=fixture",nil))
+ if len(eventChan)!=0{t.Fatal("GET enqueued unsubscribe without an explicit user confirmation")}
+}
+func TestComplaintRecognisesGeneratedPlaintextLink(t *testing.T){
+ resetEvents()
+ checkComplaint([]byte("Content-Type: message/feedback-report\r\nList-Unsubscribe: <https://tracking.invalid/l?t=unsub&c=fixture&u=fixture>\r\n"))
+ if len(eventChan)!=1{t.Fatal("complaint with currently generated /l link was not queued")}
+}
+func TestComplaintRequiresTrustedReportProvenance(t *testing.T){
+ resetEvents()
+ checkComplaint([]byte("Content-Type: message/feedback-report\r\nList-Unsubscribe: <https://untrusted.invalid/api/track?t=unsub&c=fixture&u=fixture>\r\n"))
+ if len(eventChan)!=0{t.Fatal("unauthenticated crafted report became a complaint event")}
+}
+func TestFailedEventBatchIsRetainedForRetry(t *testing.T){
+ resetEvents()
+ os.MkdirAll("/conf",0700)
+ os.Remove(eventFile)
+ batches:=make(chan EventMsg,4)
+ old:=http.DefaultClient
+ defer func(){http.DefaultClient=old}()
+ calls:=0
+ http.DefaultClient=&http.Client{Transport:roundTrip(func(r *http.Request)(*http.Response,error){
+  var msg EventMsg
+  if err:=json.NewDecoder(r.Body).Decode(&msg);err!=nil{return nil,err}
+  batches<-msg
+  calls++
+  status:=500
+  if calls>1{status=200}
+  return &http.Response{StatusCode:status,Status:fmt.Sprint(status),Body:io.NopCloser(strings.NewReader("")),Header:make(http.Header)},nil
+ })}
+ go sendEvents()
+ for i:=0;i<1024;i++{eventChan<-Event{Type:"unsub",UID:fmt.Sprintf("first-%d",i)}}
+ select{case <-batches:case <-time.After(5*time.Second):t.Fatal("first batch timed out")}
+ for i:=0;i<1024;i++{eventChan<-Event{Type:"unsub",UID:fmt.Sprintf("second-%d",i)}}
+ var second EventMsg
+ select{case second=<-batches:case <-time.After(5*time.Second):t.Fatal("second batch timed out")}
+ found:=false
+ for _,ev:=range second.Events{if ev.UID=="first-0"{found=true}}
+ if !found{t.Error("HTTP 500 batch was discarded rather than retried")}
+}

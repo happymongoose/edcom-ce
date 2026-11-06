@@ -1210,6 +1210,12 @@ class ListFeed(object):
             "email": email,
             "result": "ok",
         }
+        if doc.get("resubscribe",False):
+            from .delivery_admission import blocked
+            reason=blocked(db,l['cid'],email)
+            req.context['result'].update(marketing_eligible=reason is None,suppression_reason=reason,
+                resubscribe=('consent_evidence_required' if reason=='unsubscribed' else
+                    'suppression_retained' if reason else 'already_eligible'))
 
 
 class ListAdd(object):
@@ -2054,7 +2060,7 @@ class SuppList(CRUDSingle):
                 db.get_cid(),
             )
         ):
-            if id in camp["supplists"]:
+            if id in (camp.get("supplists") or []):
                 raise falcon.HTTPBadRequest(
                     title="Suppression list in use",
                     description="This list is in use by one or more draft broadcasts",
@@ -2287,7 +2293,7 @@ class ListSingle(CRUDSingle):
                 db.get_cid(),
             )
         ):
-            if id in camp["lists"]:
+            if id in (camp.get("lists") or []):
                 raise falcon.HTTPBadRequest(
                     title="List in use",
                     description="This list is in use by one or more draft broadcasts",

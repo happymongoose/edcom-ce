@@ -2416,35 +2416,35 @@ class TestAutomationExecution(test_base.TestBase):
         self.assertIsNone(self.enrolment_data(enrolment["id"]).get("claim_token"))
         self.cleanup(automation["id"])
 
-    def test_send_email_complained_contact_skips_send_and_advances(self):
+    def test_send_email_complained_contact_exits_before_send(self):
         email, contact_id = self.create_contact()
         self.assign_single_debug_route()
         automation = self.create_send_email_automation()
         enrolment = self.enrol(automation["id"], email)
         self.suppress_contact_prop(contact_id, "Complained")
 
-        self.assert_suppressed_send_skips_and_advances(
-            email,
-            automation,
-            enrolment,
-            "complained",
-        )
+        result=self.run_next(automation["id"],enrolment["id"])
+        self.assertEqual(result.status_code,200,result.text)
+        self.assertEqual(result.json["enrolment"]["status"],"exited")
+        self.assertEqual(result.json["enrolment"]["exit_metadata"]["source"],"complaint")
+        self.assertEqual(self.debug_email_logs(automation["id"]),[])
+        self.assertIsNone(self.enrolment_data(enrolment["id"]).get("claim_token"))
 
         self.cleanup(automation["id"])
 
-    def test_send_email_bounced_contact_skips_send_and_advances(self):
+    def test_send_email_bounced_contact_exits_before_send(self):
         email, contact_id = self.create_contact()
         self.assign_single_debug_route()
         automation = self.create_send_email_automation()
         enrolment = self.enrol(automation["id"], email)
         self.suppress_contact_unsublog(email, contact_id, bounced=True)
 
-        self.assert_suppressed_send_skips_and_advances(
-            email,
-            automation,
-            enrolment,
-            "bounced",
-        )
+        result=self.run_next(automation["id"],enrolment["id"])
+        self.assertEqual(result.status_code,200,result.text)
+        self.assertEqual(result.json["enrolment"]["status"],"exited")
+        self.assertEqual(result.json["enrolment"]["exit_metadata"]["source"],"hard_bounce")
+        self.assertEqual(self.debug_email_logs(automation["id"]),[])
+        self.assertIsNone(self.enrolment_data(enrolment["id"]).get("claim_token"))
 
         self.cleanup(automation["id"])
 

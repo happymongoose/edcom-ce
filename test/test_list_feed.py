@@ -110,7 +110,7 @@ class TestListFeed(test_base.TestBase):
             'resubscribe': True
         })
 
-        assert self.db.single("select unsubscribed from unsublogs where cid = %s and email = %s", cid, email) is None
+        assert self.db.single("select unsubscribed from unsublogs where cid = %s and email = %s", cid, email) == True
         result = self.user_post(f'/api/lists/{lid}/find', json={
             'operator': 'and',
             'parts': [{
@@ -124,13 +124,13 @@ class TestListFeed(test_base.TestBase):
                 'desc': False,
             }
         })
-        assert result['result']['rows'][0]['Unsubscribed'] == ''
+        assert result['result']['rows'][0]['Unsubscribed'] == 'true'
 
         lst = self.db.lists.get(lid)
-        assert lst['unsubscribed'] == 0
+        assert lst['unsubscribed'] == 1
 
         self.db.execute(
-            "insert into unsublogs (cid, email, rawhash, unsubscribed, complained, bounced) values (%s, %s, %s, false, false, true)",
+            "insert into unsublogs (cid, email, rawhash, unsubscribed, complained, bounced) values (%s, %s, %s, false, false, true) on conflict (cid,email) do update set bounced=true",
             cid,
             email,
             999999999,
@@ -148,5 +148,5 @@ class TestListFeed(test_base.TestBase):
             'resubscribe': True
         })
 
-        assert self.db.single("select bounced from unsublogs where cid = %s and email = %s", cid, email) is None
+        assert self.db.single("select bounced from unsublogs where cid = %s and email = %s", cid, email) == True
         assert self.db.single("select unsubscribed from unsublogs where cid = %s and email = %s", other_cid, email) == True

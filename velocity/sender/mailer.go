@@ -474,12 +474,33 @@ var tracklinkre *regexp.Regexp = regexp.MustCompile(`https?://[^/]+(?:/api/track
 var tracklinkre2 *regexp.Regexp = regexp.MustCompile(`(https?://[^/]+/)(?:api/track|public/click|web/follow|blog/update)\?([^ '">]+)`)
 var defflagre *regexp.Regexp = regexp.MustCompile(`\s*default\s*=(.+)`)
 
-func (s *SenderConn) send(ud UserData, settingsid, mapkey string, settings *MTASettings, dkim *DKIMSettings) ConnResult {
+func (s *SenderConn) send(ud UserData, settingsid, mapkey string, settings *MTASettings, dkim *DKIMSettings) (result ConnResult) {
 	tmstart := time.Now()
 
 	email := ud.GetField("Email", "")
 	domain := email[strings.IndexRune(email, '@')+1:]
 	cmd := ud.GetCmd()
+	tokenSink := mainSender.GetSinkID()
+	tokenKey := recipientSigningKey(tokenSink)
+	if tokenKey == "" {
+		return ConnResult{deferflag: true, defererror: true, retry: true, stattype: ErrStat, defermsg: "Recipient signing configuration unavailable"}
+	}
+
+	admissionID := ""
+	admissionOutcome := "rejected"
+	defer func() {
+		if admissionID != "" {
+			confirmed := finishNativeAdmission(admissionID, admissionOutcome)
+			if !confirmed {
+				queueEvent(Event{Type: "attempt", GateID: admissionID, CampID: cmd.ID, Email: email, Msg: admissionOutcome})
+				result.retry = false
+				result.defermsg = "Delivery outcome retained for reconciliation"
+			}
+			if admissionOutcome == "unknown" {
+				result.retry = false
+			}
+		}
+	}()
 
 	ipdomains := settings.IPDomains[s.ip]
 	if ipdomains == nil {
@@ -560,7 +581,7 @@ func (s *SenderConn) send(ud UserData, settingsid, mapkey string, settings *MTAS
 		case "!!trackingid":
 			return s.writeString(w, mainSender.GetTrackingID(mainSender.GetSinkID(), settingsid, s.ip))
 		case "!!uid":
-			return w.Write(s.encryptUser(email, true))
+			return s.writeString(w, signedRecipientToken(cmd.ID, tokenSink, string(s.encryptUser(email, true)), tokenKey))
 		case "!!campid":
 			return s.writeString(w, cmd.ID)
 		case "!!domain":
@@ -730,7 +751,7 @@ func (s *SenderConn) send(ud UserData, settingsid, mapkey string, settings *MTAS
 					dkimerr := fmt.Sprintf("DKIM error: %s", err)
 					trace.Printf("%s:SOFT:%s:%s:%s:%s in %s", cmd.ID, email, s.ip, ehlodomain, dkimerr, time.Since(tmstart))
 					if !ud.IsTest() {
-						eventChan <- Event{
+						queueEvent(Event{
 							Type:       "soft",
 							Email:      email,
 							CampID:     cmd.ID,
@@ -738,7 +759,7 @@ func (s *SenderConn) send(ud UserData, settingsid, mapkey string, settings *MTAS
 							IP:         s.ip,
 							Domain:     domain,
 							Msg:        filterMsg(dkimerr, email, s.ip, s.mxdomain),
-						}
+						})
 					}
 					return ConnResult{defermsg: dkimerr, stattype: SoftStat}
 				}
@@ -748,6 +769,9 @@ func (s *SenderConn) send(ud UserData, settingsid, mapkey string, settings *MTAS
 		}
 	}
 
+	if cmd.UseDKIM && len(dkimheaders) == 0 {
+		return ConnResult{deferflag: true, defererror: true, retry: true, stattype: ErrStat, defermsg: "No matching usable DKIM key; sending held"}
+	}
 	for _, dkimheader := range dkimheaders {
 		body = append([]byte(dkimheader), body...)
 	}
@@ -792,14 +816,14 @@ func (s *SenderConn) send(ud UserData, settingsid, mapkey string, settings *MTAS
 			if code == 0 {
 				trace.Printf("%s:ERR:%s:%s:%s:%s (%s) in %s", cmd.ID, email, s.ip, ehlodomain, err, f, time.Since(tmstart))
 				if !ud.IsTest() {
-					eventChan <- Event{
+					queueEvent(Event{
 						Type:       "err",
 						CampID:     cmd.ID,
 						SettingsID: settingsid,
 						IP:         s.ip,
 						Domain:     domain,
 						Msg:        filterMsg(err.Error(), email, s.ip, s.mxdomain),
-					}
+					})
 				}
 				return ConnResult{
 					deferflag:  true,
@@ -826,14 +850,14 @@ func (s *SenderConn) send(ud UserData, settingsid, mapkey string, settings *MTAS
 			if strings.Contains(ml, k) {
 				trace.Printf("%s:ERRT:%s:%s:%s:%s (%s) in %s", cmd.ID, email, s.ip, ehlodomain, msg, f, time.Since(tmstart))
 				if !ud.IsTest() {
-					eventChan <- Event{
+					queueEvent(Event{
 						Type:       "err",
 						CampID:     cmd.ID,
 						SettingsID: settingsid,
 						IP:         s.ip,
 						Domain:     domain,
 						Msg:        filterMsg(msg, email, s.ip, s.mxdomain),
-					}
+					})
 				}
 				return ConnResult{
 					deferflag:    true,
@@ -862,14 +886,14 @@ func (s *SenderConn) send(ud UserData, settingsid, mapkey string, settings *MTAS
 
 		if retry {
 			if !ud.IsTest() {
-				eventChan <- Event{
+				queueEvent(Event{
 					Type:       "defer",
 					CampID:     cmd.ID,
 					SettingsID: settingsid,
 					IP:         s.ip,
 					Domain:     domain,
 					Msg:        filterMsg(msg, email, s.ip, s.mxdomain),
-				}
+				})
 			}
 			trace.Printf("%s:DEFER:%s:%s:%s:%d %s (%s) in %s", cmd.ID, email, s.ip, ehlodomain, code, msg, f, time.Since(tmstart))
 		} else {
@@ -880,18 +904,18 @@ func (s *SenderConn) send(ud UserData, settingsid, mapkey string, settings *MTAS
 				t = "HARD"
 				stattype = HardStat
 				if !ud.IsTest() {
-					eventChan <- Event{
+					queueEvent(Event{
 						Type:       "hard",
 						Email:      email,
 						CampID:     cmd.ID,
 						SettingsID: settingsid,
 						IP:         s.ip,
 						Msg:        filterMsg(msg, email, s.ip, s.mxdomain),
-					}
+					})
 				}
 			} else {
 				if !ud.IsTest() {
-					eventChan <- Event{
+					queueEvent(Event{
 						Type:       "soft",
 						Email:      email,
 						CampID:     cmd.ID,
@@ -899,7 +923,7 @@ func (s *SenderConn) send(ud UserData, settingsid, mapkey string, settings *MTAS
 						IP:         s.ip,
 						Domain:     domain,
 						Msg:        filterMsg(msg, email, s.ip, s.mxdomain),
-					}
+					})
 				}
 			}
 
@@ -911,7 +935,7 @@ func (s *SenderConn) send(ud UserData, settingsid, mapkey string, settings *MTAS
 				stattype = SoftStat
 				trace.Printf("%s:SOFT:%s:%s:%s:Retry time expired", cmd.ID, email, s.ip, ehlodomain)
 				if !ud.IsTest() {
-					eventChan <- Event{
+					queueEvent(Event{
 						Type:       "soft",
 						Email:      email,
 						CampID:     cmd.ID,
@@ -919,7 +943,7 @@ func (s *SenderConn) send(ud UserData, settingsid, mapkey string, settings *MTAS
 						IP:         s.ip,
 						Domain:     domain,
 						Msg:        "Retry time expired",
-					}
+					})
 				}
 				retry = false
 			}
@@ -951,14 +975,14 @@ func (s *SenderConn) send(ud UserData, settingsid, mapkey string, settings *MTAS
 			msg := fmt.Sprintf("DNS Error for %s: %s", s.mxdomain, err)
 			trace.Printf("%s:ERR:%s:%s:%s:%s in %s", cmd.ID, email, s.ip, ehlodomain, msg, time.Since(tmstart))
 			if !ud.IsTest() {
-				eventChan <- Event{
+				queueEvent(Event{
 					Type:       "err",
 					CampID:     cmd.ID,
 					SettingsID: settingsid,
 					IP:         s.ip,
 					Domain:     domain,
 					Msg:        msg,
-				}
+				})
 			}
 			return ConnResult{
 				defererror: true,
@@ -988,14 +1012,14 @@ func (s *SenderConn) send(ud UserData, settingsid, mapkey string, settings *MTAS
 			if netconn == nil {
 				trace.Printf("%s:ERR:%s:%s:%s:Unable to connect to server in %s", cmd.ID, email, s.ip, ehlodomain, time.Since(tmstart))
 				if !ud.IsTest() {
-					eventChan <- Event{
+					queueEvent(Event{
 						Type:       "err",
 						CampID:     cmd.ID,
 						SettingsID: settingsid,
 						IP:         s.ip,
 						Domain:     domain,
 						Msg:        "Unable to connect to server",
-					}
+					})
 				}
 				return ConnResult{
 					defererror: true,
@@ -1031,6 +1055,14 @@ func (s *SenderConn) send(ud UserData, settingsid, mapkey string, settings *MTAS
 		}
 	}
 
+	var admissionAllowed bool
+	admissionID, admissionAllowed, err = acquireNativeAdmission(ud)
+	if err != nil {
+		return ConnResult{deferflag: true, defererror: true, retry: true, stattype: ErrStat, defermsg: "Current delivery eligibility could not be established"}
+	}
+	if !admissionAllowed {
+		return ConnResult{nolog: true, stattype: NoneStat, defermsg: "Recipient is suppressed or delivery was already recorded"}
+	}
 	s.attempts++
 
 	if config.NoMail == "" {
@@ -1049,6 +1081,7 @@ func (s *SenderConn) send(ud UserData, settingsid, mapkey string, settings *MTAS
 			return handleError(err, false, "Data")
 		}
 
+		admissionOutcome = "unknown"
 		_, err = bodywrite.Write(body)
 		if err != nil {
 			return handleError(err, false, "Body")
@@ -1056,6 +1089,9 @@ func (s *SenderConn) send(ud UserData, settingsid, mapkey string, settings *MTAS
 
 		err = bodywrite.Close()
 		if err != nil {
+			if reply, ok := err.(*textproto.Error); ok && reply.Code >= 400 {
+				admissionOutcome = "rejected"
+			}
 			return handleError(err, false, "Close")
 		}
 	} else if rand.Intn(500) == 0 {
@@ -1071,15 +1107,16 @@ func (s *SenderConn) send(ud UserData, settingsid, mapkey string, settings *MTAS
 		time.Sleep(25 * time.Millisecond)
 	}
 
+	admissionOutcome = "sent"
 	trace.Printf("%s:SEND:%s:%s:%s:Message delivered in %s", cmd.ID, email, s.ip, ehlodomain, time.Since(tmstart))
 	if !ud.IsTest() {
-		eventChan <- Event{
+		queueEvent(Event{
 			Type:       "send",
 			CampID:     cmd.ID,
 			SettingsID: settingsid,
 			IP:         s.ip,
 			Domain:     domain,
-		}
+		})
 		logChan <- SendLog{
 			CampID: cmd.ID,
 			Email:  email,

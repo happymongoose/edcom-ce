@@ -1,11 +1,11 @@
 package sender
 
 import (
-	"crypto/rand"
-	"encoding/hex"
+	"bytes"
 	"fmt"
 	"github.com/chrj/smtpd"
 	"os"
+	"path/filepath"
 	"strings"
 	"sync"
 )
@@ -17,7 +17,7 @@ var allowedLock sync.Mutex
 func mailHandler(peer smtpd.Peer, env smtpd.Envelope) error {
 	defer handlePanic()
 
-	trace.Printf(":MAIL:::Incoming from %s to %v via %s (%v)", env.Sender, env.Recipients, peer.HeloName, peer.Addr)
+	trace.Printf(":MAIL:::Incoming mail received")
 
 	allowedLock.Lock()
 
@@ -33,43 +33,68 @@ func mailHandler(peer smtpd.Peer, env smtpd.Envelope) error {
 
 	allowedLock.Unlock()
 
-	checkComplaint(env.Data)
-
-	var idbytes []byte = make([]byte, 16)
-	_, err := rand.Read(idbytes)
-	if err != nil {
-		trace.Printf(":MAIL:::Error creating incoming mail ID: %s", err)
-		return &smtpd.Error{Code: 451, Message: "Local error in processing"}
+	if err := checkComplaint(env.Data); err != nil {
+		return &smtpd.Error{Code: 451, Message: "Feedback storage temporarily unavailable"}
 	}
 
-	id := hex.EncodeToString(idbytes)
-
-	tmpname := fmt.Sprintf("/mail/tmp/%s", id)
-
-	f, err := os.Create(tmpname)
-	if err != nil {
-		trace.Printf(":TRACE:::Error creating incoming mail file: %s", err)
-		return &smtpd.Error{Code: 451, Message: "Local error in processing"}
-	}
-
-	f.WriteString(fmt.Sprintf("X-Peer-HeloName: %s\r\n", peer.HeloName))
-	f.WriteString(fmt.Sprintf("X-Peer-Addr: %v\r\n", peer.Addr))
-	f.WriteString(fmt.Sprintf("X-From: %s\r\n", env.Sender))
-	for _, r := range env.Recipients {
-		f.WriteString(fmt.Sprintf("X-Rcpt: %s\r\n", r))
-	}
-	f.Write(env.Data)
-	f.Close()
-
-	err = os.Chown(tmpname, config.MailUID, config.MailGID)
-	if err != nil {
-		trace.Printf(":TRACE:::Error calling chown() on %s: %s", tmpname, err)
-	}
-
-	err = os.Rename(tmpname, fmt.Sprintf("/mail/new/%s", id))
-	if err != nil {
-		trace.Printf(":TRACE:::Error renaming incoming mail file: %s", err)
-		return &smtpd.Error{Code: 451, Message: "Local error in processing"}
+	if err := storeIncomingMail(peer, env); err != nil {
+		trace.Println(":MAIL:::Incoming storage failed; SMTP acceptance withheld")
+		return &smtpd.Error{Code: 451, Message: "Incoming storage temporarily unavailable"}
 	}
 	return nil
+}
+
+var incomingRoot = "/mail"
+
+func incomingDirectories() error {
+	for _, part := range []string{"tmp", "cur", "new"} {
+		dir := filepath.Join(incomingRoot, part)
+		if err := os.MkdirAll(dir, 0750); err != nil {
+			return err
+		}
+		if err := os.Chown(dir, config.MailUID, config.MailGID); err != nil {
+			return err
+		}
+	}
+	return syncDirectory(incomingRoot)
+}
+
+func storeIncomingMail(peer smtpd.Peer, env smtpd.Envelope) error {
+	if err := incomingDirectories(); err != nil {
+		return err
+	}
+	file, err := os.CreateTemp(filepath.Join(incomingRoot, "tmp"), "incoming-")
+	if err != nil {
+		return err
+	}
+	name := file.Name()
+	defer os.Remove(name)
+	defer file.Close()
+	var headers bytes.Buffer
+	fmt.Fprintf(&headers, "X-Peer-HeloName: %s\r\nX-Peer-Addr: %v\r\nX-From: %s\r\n", peer.HeloName, peer.Addr, env.Sender)
+	for _, recipient := range env.Recipients {
+		fmt.Fprintf(&headers, "X-Rcpt: %s\r\n", recipient)
+	}
+	if _, err = file.Write(headers.Bytes()); err != nil {
+		return err
+	}
+	if _, err = file.Write(env.Data); err != nil {
+		return err
+	}
+	if err = file.Chown(config.MailUID, config.MailGID); err != nil {
+		return err
+	}
+	if err = file.Sync(); err != nil {
+		return err
+	}
+	if err = file.Close(); err != nil {
+		return err
+	}
+	if err = os.Rename(name, filepath.Join(incomingRoot, "new", filepath.Base(name))); err != nil {
+		return err
+	}
+	if err = syncDirectory(filepath.Join(incomingRoot, "new")); err != nil {
+		return err
+	}
+	return syncDirectory(filepath.Join(incomingRoot, "tmp"))
 }
