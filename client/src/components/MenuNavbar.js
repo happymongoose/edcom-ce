@@ -291,6 +291,10 @@ export default class MenuNavbar extends Component {
                           <BackendDropdownMenuSignupPageIcon className="dropdown-icon signup-page"/>
                           Sign-up Page
                         </RouteNavItem>
+                        {props.user && props.user.admin === true && !props.loggedInImpersonate && <RouteNavItem href="/deliverability">
+                          <i className="fa fa-heartbeat dropdown-icon" aria-hidden="true" />
+                          Deliverability
+                        </RouteNavItem>}
                         <RouteNavItem href="/backups">
                           <i className="fa fa-database dropdown-icon" aria-hidden="true" />
                           Backups &amp; Restore

@@ -59,6 +59,7 @@ from . import transactional
 from . import automations
 from .delivery_admission import Admission, FinishAdmission
 from .backup_health import BackupHealth
+from .deliverability_monitor import Overview as DeliverabilityOverview, RunDetail as DeliverabilityRunDetail, Action as DeliverabilityAction
 from .backup_admin import BackupOverview, BackupAction, BackupOAuthCallback
 
 import logging
@@ -114,7 +115,7 @@ class JSONTranslator(object):
         ):
             return
 
-        private_backup_request = req.path.startswith('/api/admin/backups/')
+        private_backup_request = req.path.startswith('/api/admin/backups/') or req.path.startswith('/api/admin/deliverability/')
         private_feedback_request = req.path.startswith(('/api/events/','/api/delivery-admissions/'))
         if private_feedback_request:
             body = req.bounded_stream.read(2 * 1024 * 1024 + 1)
@@ -3902,6 +3903,9 @@ app.add_route("/api/invite", Invite())
 app.add_route("/api/resendcode", ResendCode())
 app.add_route("/api/login", Login())
 app.add_route("/api/admin/backup-health", BackupHealth())
+app.add_route("/api/admin/deliverability", DeliverabilityOverview())
+app.add_route("/api/admin/deliverability/runs/{run_id}", DeliverabilityRunDetail())
+app.add_route("/api/admin/deliverability/actions/{action}", DeliverabilityAction())
 app.add_route("/api/admin/backups", BackupOverview())
 app.add_route("/api/admin/backups/actions/{action}", BackupAction())
 app.add_route("/api/admin/backups/oauth/callback", BackupOAuthCallback())

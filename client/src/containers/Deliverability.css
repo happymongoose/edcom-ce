@@ -1,0 +1,22 @@
+.deliverability-page { padding-bottom: 40px; }
+.deliverability-timing { display: grid; grid-template-columns: minmax(180px, 260px) 1fr; gap: 6px 18px; margin: 18px 0; }
+.deliverability-timing dd { margin: 0; overflow-wrap: anywhere; }
+.deliverability-page .nav-tabs { margin-top: 24px; }
+.deliverability-finding { border: 1px solid #d7dde3; border-left: 4px solid #66798a; border-radius: 4px; padding: 16px 20px; margin: 16px 0; background: #fff; }
+.deliverability-finding.status-failure { border-left-color: #b52b27; }
+.deliverability-finding.status-pass { border-left-color: #287a42; }
+.deliverability-finding.status-warning, .deliverability-finding.status-stale { border-left-color: #997000; }
+.deliverability-finding-heading { display: flex; justify-content: space-between; gap: 20px; align-items: baseline; }
+.deliverability-finding h3 { margin: 0 0 12px; font-size: 18px; }
+.deliverability-status { font-weight: bold; text-transform: capitalize; white-space: nowrap; }
+.deliverability-finding pre { max-height: 240px; overflow: auto; margin-top: 10px; white-space: pre-wrap; overflow-wrap: anywhere; }
+.deliverability-ack { display: flex; gap: 10px; margin-top: 14px; }
+.deliverability-run-note { font-size: 13px; }
+.deliverability-page details summary { cursor: pointer; text-decoration: underline; }
+@media (max-width: 640px) {
+ .deliverability-timing { display: block; }
+ .deliverability-timing dd { margin-bottom: 12px; }
+ .deliverability-finding-heading, .deliverability-ack { display: block; }
+ .deliverability-ack .btn { margin-top: 8px; }
+ .deliverability-status { display: block; margin-bottom: 8px; }
+}

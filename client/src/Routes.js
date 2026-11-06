@@ -49,6 +49,7 @@ import IPReputation from "./containers/IPReputation";
 import IPDelivery from "./containers/IPDelivery";
 import AdminLog from "./containers/AdminLog";
 import Backups from "./containers/Backups";
+import Deliverability from "./containers/Deliverability";
 import CustBCs from "./containers/CustBCs";
 import CustBCsByBC from "./containers/CustBCsByBC";
 import StatMsgs from "./containers/StatMsgs";
@@ -176,6 +177,7 @@ export default ({ childProps }) => {
     <AppliedRoute path="/ipdelivery" exact component={IPDelivery} props={childProps} />
     <AppliedRoute path="/adminlog" exact component={AdminLog} props={childProps} />
     <AppliedRoute path="/backups" exact component={Backups} props={childProps} />
+    <AppliedRoute path="/deliverability" exact component={Deliverability} props={childProps} />
     <AppliedRoute path="/custbcs" exact component={CustBCs} props={childProps} />
     <AppliedRoute path="/custbcsbybc" exact component={CustBCsByBC} props={childProps} />
     <AppliedRoute path="/statmsgs" exact component={StatMsgs} props={childProps} />
