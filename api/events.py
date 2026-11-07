@@ -1037,10 +1037,13 @@ class Events(object):
                                 else:
                                     is_camp = False
                             camps[c] = (camp, is_camp)
-                        if camp is not None and camp.get("archived", False) and t not in ("unsub","complaint","hard"):
-                            camp = None
+                        # Archiving suppresses engagement processing, not the
+                        # retained owner of transport work already handed off.
+                        # Late aggregate callbacks still need exact attribution.
                         if camp is not None:
                             campcid = camp["cid"]
+                        if camp is not None and camp.get("archived", False) and t not in ("unsub","complaint","hard"):
+                            camp = None
 
                     if t == "send" and camp is not None and is_camp:
                         owner = db.companies.get(campcid)

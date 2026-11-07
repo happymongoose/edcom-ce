@@ -261,3 +261,18 @@ class NativeFeedbackReceipts(test_base.TestBase):
             self.assertEqual(response.status_code,200)
             self.assertEqual(response.json['status'],'applied')
             apply.assert_not_called()
+
+    def test_archived_campaign_late_aggregate_keeps_owner_and_counts_once(self):
+        self.db.execute("update campaigns set data=data || %s where id=%s",
+            {'archived':True,'delivered':0,'send':0,'hard':0,'soft':0},self.campaign)
+        doc={'format':1,'batch_id':'c'*32,'accesskey':self.key,'events':[],
+             'statevents':[{'t':'send','c':self.campaign,'s':'fixture-policy',
+                 'i':'8.8.8.8','d':'example.invalid','n':1,'j':'d'*32}]}
+        response=self.post(doc)
+        self.assertEqual(response.status_code,200)
+        self.assertEqual(response.json['status'],'applied')
+        counts=lambda:self.db.row("select data->>'delivered',data->>'send' from campaigns where id=%s",self.campaign)
+        self.assertEqual(counts(),('1','1'))
+        self.assertEqual(self.post(doc).json['status'],'applied')
+        self.assertEqual(counts(),('1','1'))
+        self.assertEqual(self.db.single("select status from native_feedback_events where sink_id=%s and event_id=%s",self.sink,'d'*32),'applied')
