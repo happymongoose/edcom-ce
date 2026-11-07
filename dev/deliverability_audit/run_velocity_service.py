@@ -23,6 +23,7 @@ import urllib.request
 
 KEY='fixture-secret'
 FIXTURE_OWNER='fixture-owner'
+FIXTURE_SUBJECT=os.environ.get('EDCOM_FIXTURE_SUBJECT') or 'Full binary safety fixture'
 DKIM_CONFIG=None
 DKIM_PUBLIC=None
 lock=threading.RLock()
@@ -156,7 +157,7 @@ def main():
         def send(recipient):
             doc={'accesskey':KEY,'id':'fixture-send','cid':FIXTURE_OWNER,'usedkim':bool(DKIM_CONFIG),
                 'settingsid':'fixture','email':recipient,'to':recipient,'from':'sender@sender.fixture.invalid',
-                'returnpath':'bounce@sender.fixture.invalid','subject':'Full binary safety fixture','bodydomain':'127.0.0.2',
+                'returnpath':'bounce@sender.fixture.invalid','subject':FIXTURE_SUBJECT,'bodydomain':'127.0.0.2',
                 'template':'<p>Fixture body</p><img src="{{!!webroot}}/l?t=open&r={{!!trackingid}}&c={{!!campid}}&u={{!!uid}}">'}
             if os.environ.get('EDCOM_FIXTURE_CUSTOM_HEADERS')=='1':doc['headers']='From: {{!!from}}\nReply-To: {{!!replyto}}\nTo: {{!!to}}\nSubject: {{!!subject}}\nDate: {{!!date}}\nMIME-Version: 1.0\nContent-Type: text/html; charset=utf-8\nContent-Transfer-Encoding: quoted-printable\nMessage-ID: <{{!!msgid}}>\nList-Unsubscribe: <http://127.0.0.2/l?t=unsub&r={{!!trackingid}}&c={{!!campid}}&u={{!!uid}}>\nList-Unsubscribe-Post: List-Unsubscribe=One-Click\n'
             return request('http://127.0.0.1:81/send-addr',doc)
@@ -164,7 +165,7 @@ def main():
         with lock:recipient,raw=messages[0]
         parsed=BytesParser(policy=email.policy.default).parsebytes(raw)
         assert recipient=='owned@recipient.fixture.invalid' and parseaddr(parsed['To'])[1]==recipient
-        assert parsed['Subject']=='Full binary safety fixture' and parsed['List-Unsubscribe-Post']=='List-Unsubscribe=One-Click'
+        assert str(parsed['Subject'])==FIXTURE_SUBJECT and parsed['List-Unsubscribe-Post']=='List-Unsubscribe=One-Click'
         if DKIM_CONFIG:
             import dkim
             dns=lambda name,**kwargs:DKIM_PUBLIC
