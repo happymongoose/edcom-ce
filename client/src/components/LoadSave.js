@@ -1,4 +1,5 @@
 import React, { Component } from "react";
+import {Alert, Button} from "react-bootstrap";
 import parse from "../utils/parse";
 import update from 'immutability-helper';
 import _ from "underscore";
@@ -15,8 +16,10 @@ export default ({extend: ExtendedComponent, initial, get, extra, extramerge, pos
         data: initial,
         isLoading: true,
         isSaving: false,
+        loadError: null,
       }
 
+      this._hasLoaded = false;
       this._loadedCB = null;
       this._formRef = null;
       this._formClose = false;
@@ -38,7 +41,7 @@ export default ({extend: ExtendedComponent, initial, get, extra, extramerge, pos
     }
 
     componentWillMount() {
-      this.reloadData();
+      this.reloadData().catch(() => {});
     }
 
     reloadExtra = async () => {
@@ -60,6 +63,7 @@ export default ({extend: ExtendedComponent, initial, get, extra, extramerge, pos
     }
 
     reloadData = async () => {
+      this.setState({isLoading: !this._hasLoaded, loadError: null});
       try {
         var s = {
           extra: {}
@@ -106,11 +110,21 @@ export default ({extend: ExtendedComponent, initial, get, extra, extramerge, pos
           }
         }
 
-        this.setState(s);
-      } finally {
-        this.setState({isLoading: false}, this._loadedCB);
+        this._hasLoaded = true;
+        this.setState({...s, isLoading: false}, this._loadedCB);
+      } catch (error) {
+        const status = error && error.response && error.response.status;
+        this.setState({
+          isLoading: false,
+          loadError: status === 403 || status === 404 ?
+            'Unable to load this page. It may no longer exist, or you may not have access.' :
+            'Unable to load this page. Please retry.',
+        });
+        throw error;
       }
     }
+
+    retryLoad = () => this.reloadData().catch(() => {});
 
     setLoadedCB = cb => {
       this._loadedCB = cb;
@@ -156,6 +170,18 @@ export default ({extend: ExtendedComponent, initial, get, extra, extramerge, pos
     }
 
     render() {
+      if (this.state.loadError && !this._hasLoaded) {
+        return <div className="container space-top">
+          <Alert bsStyle="danger">
+            <p>{this.state.loadError}</p>
+            <p>
+              <Button onClick={this.retryLoad}>Retry</Button>{' '}
+              {this.props.history && typeof this.props.history.goBack === 'function' &&
+                <Button onClick={() => this.props.history.goBack()}>Back</Button>}
+            </p>
+          </Alert>
+        </div>;
+      }
       return <ExtendedComponent id={this.state.p.id} data={this.state.data} update={this.updateData} save={this.saveData} reload={this.reloadData} reloadExtra={this.reloadExtra} isLoading={this.state.isLoading} isSaving={this.state.isSaving} setLoadedCB={this.setLoadedCB} formRef={this.formRef} formSubmit={this.formSubmit} formClose={this.formClose} {...this.state.extra} {...this.props} />
     }
   }

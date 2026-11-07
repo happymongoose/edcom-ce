@@ -1,10 +1,31 @@
 import os
-import glob
 import stat
 import shutil
 import tempfile
+from pathlib import Path
 from io import IOBase, BufferedReader
 from typing import Any, List
+
+
+class InvalidObjectKey(ValueError):
+    pass
+
+
+def _object_path(bucket: str, key: str, *, allow_root: bool = False) -> str:
+    if (not isinstance(key, str) or (not key and not allow_root)
+            or key.startswith("/") or "\\" in key or "\x00" in key
+            or ".." in key.split("/")):
+        raise InvalidObjectKey("Invalid file reference")
+    try:
+        root = Path(bucket).resolve()
+        target = (root / key).resolve()
+        if ((target == root and not allow_root)
+                or (target != root and root not in target.parents)):
+            raise InvalidObjectKey("Invalid file reference")
+    except (OSError, RuntimeError, ValueError):
+        raise InvalidObjectKey("Invalid file reference")
+    # Validate the resolved target but preserve unlink's symlink semantics.
+    return os.path.join(str(root), key)
 
 
 class S3Object:
@@ -15,29 +36,47 @@ class S3Object:
 
 
 def s3_size(bucket: str, key: str) -> int:
-    return os.path.getsize(os.path.join(bucket, key))
+    return os.path.getsize(_object_path(bucket, key))
 
 
 def s3_list(bucket: str, prefix: str) -> List[S3Object]:
-    bucketlen = len(bucket) + 1
-    files = glob.glob(f"{bucket}/{prefix}**", recursive=True)
-
-    files = [f for f in files if os.path.isfile(f)]
-
-    stats = [os.stat(f) for f in files]
-
-    return sorted(
-        [
-            S3Object(key=f[bucketlen:], size=s.st_size)
-            for f, s in zip(files, stats)
-            if stat.S_ISREG(s.st_mode)
-        ],
-        key=lambda x: x.key,
-    )
+    root = str(Path(bucket).resolve())
+    base = _object_path(root, prefix, allow_root=True)
+    wanted = os.path.relpath(base, root)
+    if wanted == ".":
+        wanted = ""
+    elif prefix.endswith("/"):
+        wanted += "/"
+    start = root if not wanted else (base if prefix.endswith("/") else os.path.dirname(base))
+    result = []
+    for directory, names, files in os.walk(start, followlinks=False):
+        kept = []
+        for name in names:
+            path = os.path.join(directory, name)
+            relative = os.path.relpath(path, root) + "/"
+            if (not name.startswith(".") and not os.path.islink(path)
+                    and (relative.startswith(wanted) or wanted.startswith(relative))):
+                kept.append(name)
+        names[:] = kept
+        for name in files:
+            if name.startswith("."):
+                continue
+            filename = os.path.join(directory, name)
+            key = os.path.relpath(filename, root)
+            if not key.startswith(wanted):
+                continue
+            try:
+                path = _object_path(root, key)
+                info = os.stat(path)
+            except (InvalidObjectKey, FileNotFoundError):
+                continue
+            if stat.S_ISREG(info.st_mode):
+                result.append(S3Object(key=key, size=info.st_size))
+    return sorted(result, key=lambda item: item.key)
 
 
 def s3_delete(bucket: str, key: str) -> None:
-    os.unlink(os.path.join(bucket, key))
+    os.unlink(_object_path(bucket, key))
 
     # don't prune empty directories as this causes a race condition when files are written / deleted at the same time
     # path = os.path.dirname(key)
@@ -110,29 +149,29 @@ def s3_delete_all(bucket: str, before_ts: float, *, dry_run: bool = False,
 
 
 def s3_write(bucket: str, key: str, data: bytes) -> None:
+    topath = _object_path(bucket, key)
     fd, temppath = tempfile.mkstemp()
 
     f = os.fdopen(fd, "w+b")
     f.write(data)
     f.close()
 
-    topath = os.path.join(bucket, key)
     os.makedirs(os.path.dirname(topath), exist_ok=True)
     shutil.move(temppath, topath)
     os.chmod(topath, 0o644)
 
 
 def s3_read(bucket: str, key: str) -> bytes:
-    with open(os.path.join(bucket, key), "rb") as stream:
+    with open(_object_path(bucket, key), "rb") as stream:
         return stream.read()
 
 
 def s3_open_write(bucket: str, key: str) -> IOBase:
-    return open(os.path.join(bucket, key), "wb")
+    return open(_object_path(bucket, key), "wb")
 
 
 def s3_read_range(bucket: str, key: str, start: int, length: int) -> bytes:
-    fp = open(os.path.join(bucket, key), "rb")
+    fp = open(_object_path(bucket, key), "rb")
     fp.seek(start, 0)
     data = fp.read(length)
     fp.close()
@@ -140,23 +179,23 @@ def s3_read_range(bucket: str, key: str, start: int, length: int) -> bytes:
 
 
 def s3_write_stream(bucket: str, key: str, stream: Any) -> None:
+    topath = _object_path(bucket, key)
     fd, temppath = tempfile.mkstemp()
     f = os.fdopen(fd, "w+b")
     shutil.copyfileobj(stream, f)
     f.close()
 
-    topath = os.path.join(bucket, key)
     os.makedirs(os.path.dirname(topath), exist_ok=True)
     shutil.move(temppath, topath)
     os.chmod(topath, 0o644)
 
 
 def s3_read_stream(bucket: str, key: str) -> BufferedReader:
-    return open(os.path.join(bucket, key), "rb")
+    return open(_object_path(bucket, key), "rb")
 
 
 def s3_copy(frombucket: str, fromkey: str, tobucket: str, tokey: str) -> None:
-    frompath = os.path.join(frombucket, fromkey)
-    topath = os.path.join(tobucket, tokey)
+    frompath = _object_path(frombucket, fromkey)
+    topath = _object_path(tobucket, tokey)
     os.makedirs(os.path.dirname(topath), exist_ok=True)
     shutil.copy(frompath, topath)

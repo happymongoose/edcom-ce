@@ -44,7 +44,8 @@ from .shared.utils import (
 from .shared.crud import CRUDCollection, CRUDSingle, check_noadmin, compare_patch
 from .shared.send import send_rate, sparkpost_domain, mg_domain
 from .shared.tasks import tasks, HIGH_PRIORITY
-from .shared.s3 import s3_write, s3_size, s3_read, s3_copy, s3_delete, s3_write_stream
+from .shared.s3 import s3_write, s3_size, s3_read, s3_copy, s3_delete, s3_write_stream, InvalidObjectKey
+from .shared.image_upload import MAX_IMAGE_BYTES, validate_image, read_import_image
 from .shared import contacts
 from .shared.log import get_logger, get_root_logger
 from .shared.version import VERSION
@@ -120,7 +121,7 @@ class JSONTranslator(object):
         if private_feedback_request:
             body = req.bounded_stream.read(2 * 1024 * 1024 + 1)
             if len(body) > 2 * 1024 * 1024:
-                raise falcon.HTTPRequestEntityTooLarge(title='Feedback batch too large')
+                raise falcon.HTTPPayloadTooLarge(title='Feedback batch too large')
         else:
             body = None
         if body is None:
@@ -3354,8 +3355,13 @@ class ImageUpload(object):
             ).encode("utf-8")
         )
         s.extend(b"\r\n")
-        s.extend(req.bounded_stream.read())
+        body = req.bounded_stream.read(MAX_IMAGE_BYTES + 64 * 1024 + 1)
+        if len(body) > MAX_IMAGE_BYTES + 64 * 1024:
+            raise falcon.HTTPPayloadTooLarge(title="Image is too large")
+        s.extend(body)
         msg = email.message_from_bytes(s)
+        if not msg.is_multipart():
+            raise falcon.HTTPBadRequest(title="Missing file", description="A multipart image upload is required.")
 
         filename: str | None = None
         filedata: bytes | None = None
@@ -3367,6 +3373,8 @@ class ImageUpload(object):
                 continue
             m = filenamere.search(cast(str, itemmsg.get(key)))
             if m:
+                if filename is not None:
+                    raise falcon.HTTPBadRequest(title="Invalid image", description="Upload one image at a time.")
                 filename = m.group(1)
                 filedata = cast(bytes, itemmsg.get_payload(decode=True))
 
@@ -3375,13 +3383,7 @@ class ImageUpload(object):
                 title="Missing file", description="No file parameter found"
             )
 
-        _, ext = os.path.splitext(filename)
-
-        if not re.search(r"^\.[a-zA-Z]{3,4}$", ext):
-            raise falcon.HTTPBadRequest(
-                title="Invalid filename",
-                description="File extensions cannot contain special characters",
-            )
+        ext = validate_image(filedata, filename)
 
         md5 = hashlib.md5(filedata).hexdigest()
 
@@ -3401,7 +3403,7 @@ class ImageImport(object):
 
     def on_post(self, req: falcon.Request, resp: falcon.Response) -> None:
         doc = req.context.get("doc")
-        if not doc:
+        if not isinstance(doc, dict) or not doc:
             raise falcon.HTTPBadRequest(
                 title="Not JSON", description="A valid JSON document is required."
             )
@@ -3409,16 +3411,14 @@ class ImageImport(object):
         uploads = os.environ["s3_transferbucket"]
         images = os.environ["s3_imagebucket"]
 
-        md5 = hashlib.md5(s3_read(uploads, doc["key"])).hexdigest()
-
-        ext = os.path.splitext(doc["key"])[1]
-
+        filedata, ext = read_import_image(uploads, doc.get("key"))
+        md5 = hashlib.md5(filedata).hexdigest()
         newkey = "%s%s" % (md5, ext)
 
         try:
             s3_size(images, newkey)
-        except:
-            s3_copy(uploads, doc["key"], images, newkey)
+        except FileNotFoundError:
+            s3_write(images, newkey, filedata)
 
         s3_delete(uploads, doc["key"])
 
@@ -3444,6 +3444,19 @@ class HTMLPreviewImage(object):
         db = DB()
         cookie = db.cookies.get(cookieid)
         if cookie is None or cookie["uid"] != uid:
+            raise falcon.HTTPUnauthorized(
+                title="Invalid login", description="Please log in again"
+            )
+
+        user = db.users.get(uid)
+        company = db.companies.get(user.get("cid")) if user else None
+        if (
+            user is None or user.get("disabled", False) or user.get("banned")
+            or company is None
+            or cookie.get("cid") != user.get("cid")
+            or bool(cookie.get("admin", False)) != bool(user.get("admin", False))
+            or (cookie.get("admin") and not company.get("admin", False))
+        ):
             raise falcon.HTTPUnauthorized(
                 title="Invalid login", description="Please log in again"
             )
@@ -3676,13 +3689,13 @@ class UploadFile(object):
         ext = req.get_param("ext")
 
         if t == "img":
-            if ext is None or not re.search(r"^[a-zA-Z]{3,4}$", ext):
-                raise falcon.HTTPBadRequest()
-            key = "images/%s.%s" % (shortuuid.uuid(), ext)
+            data = req.bounded_stream.read(MAX_IMAGE_BYTES + 1)
+            suffix = validate_image(data, "upload." + ext if ext else "")
+            key = "images/%s%s" % (shortuuid.uuid(), suffix)
+            s3_write(os.environ["s3_transferbucket"], key, data)
         else:
             key = "lists/%s.txt" % shortuuid.uuid()
-
-        s3_write_stream(os.environ["s3_transferbucket"], key, req.bounded_stream)
+            s3_write_stream(os.environ["s3_transferbucket"], key, req.bounded_stream)
 
         req.context["result"] = {
             "key": key,
@@ -3865,21 +3878,28 @@ def http_error_handler(
 def falcon_error_handler(
     ex: Exception, req: falcon.Request, resp: falcon.Response, params: Any
 ) -> None:
+    if isinstance(ex, InvalidObjectKey):
+        raise falcon.HTTPBadRequest(title="Invalid file reference")
     if req.path.startswith(('/api/events/','/api/delivery-admissions/')) or req.path in ('/l', '/api/track'):
         log.error("Sensitive feedback request failed: %s", type(ex).__name__)
         raise falcon.HTTPInternalServerError()
-    path = req.path
-    if path.startswith("/"):
-        path = path[1:]
-    log.exception(
-        "%s %s",
-        path.replace("/", "-"),
-        {
-            "params": req.params,
-            "headers": req.headers,
-        },
+    # Keep diagnostics without credentials, query values or exception messages.
+    frames = []
+    tb = ex.__traceback__
+    while tb is not None and len(frames) < 16:
+        frames.append({
+            "file": os.path.basename(tb.tb_frame.f_code.co_filename),
+            "line": tb.tb_lineno,
+            "function": tb.tb_frame.f_code.co_name,
+        })
+        tb = tb.tb_next
+    log.error(
+        "Request failed route=%s method=%s error=%s frames=%s",
+        getattr(req, "uri_template", None) or "unmatched-request",
+        req.method,
+        type(ex).__name__,
+        frames,
     )
-
     raise falcon.HTTPInternalServerError()
 
 
