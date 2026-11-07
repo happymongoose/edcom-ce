@@ -24,6 +24,7 @@ except ImportError:
 from cryptography.hazmat.primitives.serialization import load_der_public_key
 from cryptography.hazmat.primitives.asymmetric.rsa import RSAPublicKey
 from psycopg2 import sql
+from . import native_telemetry
 
 CONFIG = Path('/config/deliverability-monitoring.json')
 ACCEPTANCE = Path('/config/deliverability-acceptance.json')
@@ -385,8 +386,30 @@ def operational_checks(db,config):
     rows.append(observation('suppression','EDCOM contacts','operations','failure' if mismatches or active else 'pass',
         'Retained suppression and automation consistency',{'partitions_checked':partitions,'profile_mismatches':mismatches,'active_blocked_enrolments':active},
         'Investigate the exact affected scope; monitoring never clears consent or repairs records automatically.' if mismatches or active else ''))
-    rows.append(observation('sender-queue','Native Velocity','operations','not configured','Sender queue-age telemetry unavailable',{},
-        'Add a narrowly scoped authenticated sender telemetry contract; receiver receipts alone cannot prove an empty sender queue.'))
+    if not native:
+        rows.append(observation('sender-queue','Native Velocity','operations','not configured',
+            'Native sender telemetry is not configured',{},
+            'Configure an owned native sender and its restricted HTTPS management endpoint.'))
+    if len(native)>4:
+        rows.append(observation('sender-queue','Native Velocity','operations','unknown',
+            'Native sender telemetry inventory exceeds its bound',{'native_servers':len(native)},
+            'Review the configured native inventory; no telemetry requests were made.'))
+    for sid, data in (native if len(native)<=4 else []):
+        try:
+            report=native_telemetry.fetch(data,config)
+            status,title=native_telemetry.summary(report)
+            rows.append(observation('sender-queue:'+sid,'Native Velocity','operations',status,title,
+                {'scope':'Campaign spools after audience download and durable feedback; direct-send memory queues and per-recipient delivery age are not covered.',
+                 'sender_observed_at':report['observed_at'],'complete':report['complete'],
+                 'campaigns':report['campaigns'],'feedback':report['feedback']},
+                'Review exact retained work, pauses and rate limits; never replay or clear records solely because of age.' if status!='pass' else ''))
+        except native_telemetry.TelemetryError as error:
+            status={'not_configured':'not configured','unsupported':'not configured',
+                    'stale':'stale','clock_skew':'unknown','invalid_response':'unknown',
+                    'authentication_failed':'failure','unavailable':'unavailable'}.get(error.code,'unknown')
+            rows.append(observation('sender-queue:'+sid,'Native Velocity','operations',status,
+                'Native sender telemetry could not be verified',{'reason':error.code},
+                'Check the supported sender release, restricted management TLS, configured identity and credentials. Missing telemetry is not an empty queue.'))
     rows.append(observation('provider-feedback','Mailbox providers','operations','not configured','Provider complaint-loop enrolments unverified',{},
         'Establish eligible provider enrolments and trusted feedback identities. Do not fabricate live complaints.'))
     rows.append(acceptance_check(config))

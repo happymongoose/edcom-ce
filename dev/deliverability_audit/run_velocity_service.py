@@ -116,6 +116,17 @@ def request(url,body=None,method=None):
     with opener.open(urllib.request.Request(url,data=body,method=method,headers=headers),timeout=10) as response:
         return response.status,response.headers,response.read()
 
+def telemetry():
+    from api import native_telemetry
+    req=urllib.request.Request('http://127.0.0.1:81/telemetry',headers={'Authorization':'Bearer '+KEY})
+    with opener.open(req,timeout=5) as response:
+        assert response.status==200 and response.headers.get('Cache-Control')=='no-store'
+        raw=response.read(16385)
+    value=native_telemetry.validate(raw)
+    assert KEY.encode() not in raw and b'@recipient.fixture.invalid' not in raw
+    assert b'/conf' not in raw and b'listdata' not in raw
+    return value
+
 def main():
     if os.environ.get('EDCOM_ISOLATED_VELOCITY_FIXTURE')!='1':raise SystemExit('Explicit disposable-fixture opt-in required')
     # Do not start fake port 25 servers or alter resolver files on a real host.
@@ -154,6 +165,26 @@ def main():
                 'connerrwaitsecs':[1],'ipsettings':{'allips':True,'captime':'2026-11-06T00:00:00Z'}}}}
         if DKIM_CONFIG:settings['dkim']=DKIM_CONFIG
         assert request('http://127.0.0.1:81/settings',settings)[0]==200
+        if os.environ.get('EDCOM_FIXTURE_TELEMETRY')=='1':
+            for method,auth,wanted in [('GET',False,401),('POST',True,405),('DELETE',True,405)]:
+                headers={'Authorization':'Bearer '+KEY} if auth else {}
+                req=urllib.request.Request('http://127.0.0.1:81/telemetry',method=method,headers=headers)
+                try:
+                    with opener.open(req,timeout=5) as response:status=response.status
+                except urllib.error.HTTPError as error:status=error.code
+                assert status==wanted
+            # The public tracking listener must never expose management telemetry,
+            # even if a valid management credential is supplied.
+            req=urllib.request.Request('http://127.0.0.2/telemetry',headers={'Authorization':'Bearer '+KEY})
+            try:
+                with opener.open(req,timeout=5) as response:
+                    public_status=response.status;public_body=response.read(16385)
+            except urllib.error.HTTPError as error:
+                public_status=error.code;public_body=error.read(16385)
+            assert b'campaign_spools_and_feedback' not in public_body
+            assert KEY.encode() not in public_body
+            print('Public tracking listener does not expose telemetry; status='+str(public_status),flush=True)
+
         def send(recipient):
             doc={'accesskey':KEY,'id':'fixture-send','cid':FIXTURE_OWNER,'usedkim':bool(DKIM_CONFIG),
                 'settingsid':'fixture','email':recipient,'to':recipient,'from':'sender@sender.fixture.invalid',

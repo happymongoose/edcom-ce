@@ -150,8 +150,35 @@ class TestDeliverabilityMonitor(test_base.TestBase):
                     self.db.execute("insert into native_feedback_batches(sink_id,batch_id,payload_hash,payload,status) values(%s,%s,%s,%s,'held')",
                         identifier,'a'*64,'b'*64,{'fixture':True})
                 before=self.db.single(sql.SQL('select props from {} where contact_id=%s').format(table),contact)
-                rows=c.operational_checks(self.db,dict(self.config,owner_cid=owner))
+                # Independently defined sender counts must reach exactly the
+                # owning operator's report, never an unrelated sink's report.
+                part={'files':0,'bytes':0,'oldest_age_seconds':None,'temporary_files':0,
+                      'oldest_temporary_age_seconds':None,'complete':True,'issues':[]}
+                sender_report={'format':1,'scope':'campaign_spools_and_feedback',
+                    'observed_at':datetime.now(timezone.utc).isoformat(),
+                    'campaigns':{'spools':2,'active':1,'unknown_age':0,
+                                 'oldest_age_seconds':12,'complete':True,'issues':[]},
+                    'feedback':{name:dict(part) for name in ('records','batches','held')},
+                    'complete':True}
+                conf=dict(self.config,owner_cid=owner)
+                with patch.object(c.native_telemetry,'fetch',return_value=sender_report) as fetch:
+                    rows=c.operational_checks(self.db,conf)
+                self.assertEqual(fetch.call_count,1)
+                self.assertEqual(fetch.call_args.args[0]['url'],'https://mta.sender.example:8443')
+                self.assertEqual(fetch.call_args.args[1]['owner_cid'],owner)
                 by_key={row['key']:row for row in rows}
+                self.assertEqual(by_key['sender-queue:'+sid]['status'],'pass')
+                self.assertEqual(by_key['sender-queue:'+sid]['evidence']['campaigns']['spools'],2)
+                self.assertNotIn('sender-queue:'+other,by_key)
+                for reason,status in [('unsupported','not configured'),('authentication_failed','failure'),
+                                      ('unavailable','unavailable'),('stale','stale'),
+                                      ('invalid_response','unknown')]:
+                    with self.subTest(telemetry_reason=reason):
+                        with patch.object(c.native_telemetry,'fetch',side_effect=c.native_telemetry.TelemetryError(reason)):
+                            unavailable=c.operational_checks(self.db,conf)
+                        row=next(r for r in unavailable if r['key']=='sender-queue:'+sid)
+                        self.assertEqual(row['status'],status)
+                        self.assertEqual(row['evidence'],{'reason':reason})
                 self.assertEqual(by_key['inventory']['status'],'pass')
                 self.assertEqual(by_key['feedback']['evidence']['counts'],{'held':1})
                 self.assertEqual(by_key['suppression']['evidence'],{'partitions_checked':1,'profile_mismatches':1,'active_blocked_enrolments':1})
