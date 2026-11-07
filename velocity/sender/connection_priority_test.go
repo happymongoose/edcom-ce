@@ -182,3 +182,44 @@ func TestConnectionPriorityRejectsInvalidClass(t *testing.T) {
 		}
 	}
 }
+
+func TestConnectionPriorityReusesIdleCapacityAcrossMXHosts(t *testing.T) {
+	s, m, key := priorityFixture(t)
+	m.ipConns[key].busy = make(SenderConnMap)
+	m.ipConns[key].idle[1] = newSenderConn("127.0.0.1", "other.fixture.invalid")
+	client, capture := transportFixture(t, "success")
+	oldIdle := m.ipConns[key].idle[1]
+	oldIdle.conn = client
+	m.ipConns[key].idle[2] = newSenderConn("127.0.0.1", "second.fixture.invalid")
+	s.nextConnID = 2
+	var canceled atomic.Bool
+	done := make(chan *SenderConn, 1)
+	go func() {
+		_, err, _, _, _, conn, _ := s.GetConn("fixture", priorityUser("transactional"), "owned", 0, canceled.Load)
+		if err != nil {
+			done <- nil
+			return
+		}
+		done <- conn
+	}()
+	select {
+	case conn := <-done:
+		if conn == nil || conn.mxdomain != "mx.fixture.invalid" {
+			t.Fatal("wrong idle connection reused")
+		}
+		if oldIdle.conn != nil {
+			t.Fatal("old idle transport remained open")
+		}
+		commands, _ := capture.snapshot()
+		if len(commands) != 0 {
+			t.Fatal("idle replacement issued blocking SMTP commands", commands)
+		}
+	case <-time.After(time.Second):
+		canceled.Store(true)
+		s.lock.Lock()
+		s.connAvailable.Broadcast()
+		s.lock.Unlock()
+		<-done
+		t.Fatal("idle connection for another MX blocked unused connection capacity")
+	}
+}

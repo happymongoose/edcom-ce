@@ -112,6 +112,8 @@ def main():
                     "ipdomains": domains, "mtasettings": {"fixture": {"numconns": 1,
                     "retryfor": 1, "sendsperconn": 1000, "deferwaitsecs": [1], "connerrwaitsecs": [1],
                     "ipsettings": {"allips": True, "captime": "2026-11-06T00:00:00Z"}}}}
+        restart=os.environ.get("EDCOM_PRIORITY_RESTART")=="1"
+        if restart:settings["ippauses"]=[{"settingsid":"fixture","domaingroupid":"recipient.fixture.invalid","ip":"127.0.0.2","discard":False}]
         fixture.request("http://127.0.0.1:81/settings", settings)
         expected = set()
         def send(sendid, recipients, delivery_class):
@@ -130,7 +132,7 @@ def main():
             assert fixture.request("http://127.0.0.1:81/send-lists", command)[0] == 200
         for batch in range(32):
             send("bulk-%d" % batch, ["bulk-%d-%d@recipient.fixture.invalid" % (batch, n) for n in range(20)], "bulk")
-        wait(lambda: len(received) >= 20)
+        if not restart:wait(lambda: len(received) >= 20)
         injected = {}
         for n in range(17):
             recipient = "urgent-%d@recipient.fixture.invalid" % n
@@ -138,6 +140,22 @@ def main():
             send("urgent-%d" % n, [recipient], "transactional")
         blocked=os.environ.get('EDCOM_PRIORITY_BLOCKED_RECIPIENT')
         if blocked:send('blocked-urgent',[blocked],'transactional')
+        if restart:
+            expected_spools=32+17+bool(blocked)
+            wait(lambda: len(list(Path('/conf').glob('send-*/state.json')))==expected_spools)
+            classes={}
+            for path in Path('/conf').glob('send-*/state.json'):
+                saved=json.loads(path.read_text())
+                kind=saved['cmd'].get('deliveryclass')
+                classes[kind]=classes.get(kind,0)+1
+            assert classes=={'bulk':32,'transactional':17+bool(blocked)},classes
+            assert not received and not fixture.admissions,'Pause did not keep SMTP idle'
+            process.kill();process.wait(timeout=10)
+            process=subprocess.Popen([sys.argv[1]],stdout=trace,stderr=trace)
+            wait(ready,15)
+            assert not received,'Paused queue started SMTP during recovery'
+            settings['ippauses']=[]
+            fixture.request('http://127.0.0.1:81/settings',settings)
         wait(lambda: set(injected).issubset(received))
         with fixture.lock:
             urgent_positions = [order.index(r) for r in injected]
@@ -152,7 +170,7 @@ def main():
         assert all(item["outcome"] == "sent" for item in fixture.outcomes)
         assert len({item["attempt_id"] for item in fixture.outcomes}) == len(expected)
         final_check()
-        result = {"status": "passed", "actual_native_binary": True, "actual_send_lists": True,
+        result = {"status": "passed", "actual_native_binary": True, "queued_restart_verified": restart, "actual_send_lists": True,
                   "actual_smtp_data": len(received), "bulk_recipients": 640,
                   "transactional_recipients": 17, "lost": 0, "duplicates": 0,
                   "transactional_latency_p50_seconds": round(latencies[len(latencies)//2], 3),

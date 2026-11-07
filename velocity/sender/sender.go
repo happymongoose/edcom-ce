@@ -864,6 +864,16 @@ func (s *Sender) GetConn(settingsid string, ud UserData, campid string, mxindex 
 							return false, nil, mapkey, key, connid, conn, mta.Settings
 						}
 					}
+					// A pool may cover several MX hosts. An idle connection to a
+					// different host must not hold its last slot until idle expiry.
+					// Close only idle transport, without a blocking SMTP QUIT.
+					for len(conns.idle) > 0 && len(conns.busy) < conns.dynamicLimit && (len(conns.idle)+len(conns.busy)) >= conns.dynamicLimit {
+						for idleID, idle := range conns.idle {
+							idle.reset()
+							delete(conns.idle, idleID)
+							break
+						}
+					}
 					if (len(conns.idle) + len(conns.busy)) < conns.dynamicLimit {
 						s.nextConnID++
 						conn := newSenderConn(ip, mxdomain)
