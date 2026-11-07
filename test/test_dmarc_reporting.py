@@ -225,3 +225,15 @@ class TestDmarcReporting(test_base.TestBase):
             blocked=self.ingest()
         self.assertEqual(blocked['status'],'quota_exceeded')
         self.assertEqual(self.db.single('select count(*) from dmarc_reports where owner_cid=%s',self.owner),0)
+
+    def test_pause_reconnect_and_stalled_scheduler_never_look_connected(self):
+        self.save()
+        self.assertEqual(self.row()[2]['state']['status'],'queued')
+        self.save(enabled=False,password='')
+        self.assertEqual(self.row()[2]['state']['status'],'paused')
+        self.assertFalse(m.overview(self.db,self.owner)['collector_stale'])
+        self.save(enabled=True,password='')
+        self.assertEqual(self.row()[2]['state']['status'],'queued')
+        data=self.row()[2];data['next_due_at']=m.stamp(m.now()-m.timedelta(hours=1))
+        self.db.execute('update dmarc_mailboxes set data=%s where owner_cid=%s',data,self.owner)
+        self.assertTrue(m.overview(self.db,self.owner)['collector_stale'])

@@ -93,4 +93,12 @@ describe('customer DMARC reporting',()=>{
     expect(div.textContent).toContain('Those messages remain in the mailbox');
   });
 
+  it('shows stalled collection as stale even when the last connection succeeded',async()=>{
+    const view=config();view.collector_stale=true;
+    axios.get.mockReturnValueOnce(Promise.resolve({data:view}));
+    mount();await flush();
+    expect(div.textContent).toContain('Collection status: stale');
+    expect(div.textContent).toContain('Scheduled mailbox checks are overdue');
+  });
+
 });

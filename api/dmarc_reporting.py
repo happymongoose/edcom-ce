@@ -74,6 +74,7 @@ def save(db,owner,actor,doc):
         old_domains=[x[0] for x in db.execute('select domain from dmarc_domains where owner_cid=%s and enabled',owner)]
         reset=changed or sorted(old_domains)!=domains
         config['state']={} if reset else dict(old[2].get('state',{}))
+        config['state'].update(status='queued' if config['enabled'] else 'paused',error_code=None)
         config['next_due_at']=stamp()
         db.execute("""insert into dmarc_mailboxes(owner_cid,id,data,secret) values(%s,%s,%s,%s)
             on conflict(owner_cid) do update set revision=dmarc_mailboxes.revision+1,
@@ -107,7 +108,9 @@ def overview(db,owner):
     reports=[dict(value,report_key=key,received_at=stamp(created)) for key,value,created in db.execute(
         "select report_key,data - 'rows',created_at from dmarc_reports where owner_cid=%s order by created_at desc limit 100",owner)]
     # Reports contain receiver claims, not evidence of Inbox placement or per-recipient delivery.
-    return {'installed':True,'configured':True,'mailbox':public,'domains':domain_view(db,owner,data['report_address']),
+    stale=bool(data.get('enabled') and secret and data.get('next_due_at') and
+               datetime.fromisoformat(data['next_due_at'])<now()-timedelta(minutes=15))
+    return {'installed':True,'configured':True,'collector_stale':stale,'mailbox':public,'domains':domain_view(db,owner,data['report_address']),
             'reports':reports,'quota_messages':db.single("select count(*) from dmarc_mail_receipts where owner_cid=%s and data->>'status'='quota_exceeded'",owner),'unresolved_conflicts':db.single("select count(*) from dmarc_mail_receipts where owner_cid=%s and data->>'status'='conflict'",owner),'message':'Read-only aggregate reports. Unrelated messages remain in the mailbox. Reports do not establish Inbox placement.'}
 
 def txt_values(name):
