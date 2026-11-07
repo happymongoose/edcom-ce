@@ -4,7 +4,7 @@ This module is stdlib-only so Postfix and the application collector share the
 same bounded persistence contract. Raw mail never enters public file buckets.
 """
 from contextlib import contextmanager
-import fcntl,json,os,re,sqlite3,time
+import fcntl,json,os,re,sqlite3,stat,time
 from pathlib import Path
 
 MAX_MESSAGE=12*1024*1024
@@ -47,10 +47,22 @@ def database(path):
     path.parent.mkdir(parents=True,exist_ok=True,mode=0o700)
     if path.exists() and not path.is_file():raise SpoolError('spool_path')
     with exclusive(path):
-        old=os.umask(0o007)
-        try:db=sqlite3.connect(path,timeout=5,isolation_level=None)
-        finally:os.umask(old)
+        # SQLite creates new databases with mode 0644 before umask. Precreate
+        # privately with explicit shared-group permissions, and keep journal
+        # creation group-accessible until the connection closes.
+        flags=getattr(os,'O_NOFOLLOW',0)|getattr(os,'O_CLOEXEC',0)
+        try:fd=os.open(path,os.O_RDWR|os.O_CREAT|os.O_EXCL|flags,0o660)
+        except FileExistsError:fd=os.open(path,os.O_RDONLY|flags)
         try:
+            info=os.fstat(fd)
+            if not stat.S_ISREG(info.st_mode) or info.st_nlink!=1:raise SpoolError('spool_path')
+            if stat.S_IMODE(info.st_mode)!=0o660:
+                if info.st_uid!=os.geteuid():raise SpoolError('spool_permissions')
+                os.fchmod(fd,0o660)
+        finally:os.close(fd)
+        old=os.umask(0o007);db=None
+        try:
+            db=sqlite3.connect(path,timeout=5,isolation_level=None)
             db.execute('pragma foreign_keys=on')
             db.execute('pragma synchronous=FULL')
             db.execute('pragma journal_mode=DELETE')
@@ -63,7 +75,9 @@ def database(path):
                 reason text)""")
             db.execute('create index if not exists messages_status on messages(status,id)')
             yield db
-        finally:db.close()
+        finally:
+            if db is not None:db.close()
+            os.umask(old)
 
 def valid_recipient(address):
     return isinstance(address,str) and len(address)<=320 and bool(RECIPIENT.fullmatch(address))

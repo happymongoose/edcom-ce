@@ -82,3 +82,35 @@ def test_size_symlink_and_bad_map_rejections(tmp_path):
     with patch.object(s,'MAX_MESSAGE',3):
         with pytest.raises(s.SpoolError):s.accept(path,A,b'four')
     with pytest.raises(s.SpoolError):s.synchronize(path,[A,A])
+
+
+def test_database_and_live_journal_shared_rw_under_restrictive_umask(tmp_path):
+    import os,stat
+    old=os.umask(0o077)
+    try:
+        path=prepared(tmp_path)
+        assert stat.S_IMODE(path.stat().st_mode)==0o660
+        assert stat.S_IMODE((tmp_path/'spool.sqlite.lock').stat().st_mode)==0o660
+        with s.database(path) as db:
+            db.execute('begin immediate')
+            db.execute('update recipients set enabled=0')
+            journal=tmp_path/'spool.sqlite-journal'
+            assert journal.exists()
+            assert stat.S_IMODE(journal.stat().st_mode)==0o660
+            db.execute('rollback')
+        assert s.known(path,A)
+    finally:os.umask(old)
+
+def test_owner_repairs_legacy_database_mode_without_world_access(tmp_path):
+    import os,stat
+    path=prepared(tmp_path);path.chmod(0o640)
+    assert s.known(path,A)
+    assert stat.S_IMODE(path.stat().st_mode)==0o660
+
+def test_hardlinked_database_rejected_without_changing_external_file(tmp_path):
+    import os,stat
+    sentinel=tmp_path/'outside.sqlite';sentinel.write_bytes(b'Owned external sentinel');sentinel.chmod(0o600)
+    path=tmp_path/'spool.sqlite';os.link(sentinel,path)
+    with pytest.raises(s.SpoolError):s.pending(path)
+    assert sentinel.read_bytes()==b'Owned external sentinel'
+    assert stat.S_IMODE(sentinel.stat().st_mode)==0o600

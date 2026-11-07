@@ -30,6 +30,14 @@ The collector processes addresses fairly and imports reports idempotently.
 Processing receipts are capped at 100,000 per customer. At capacity, new
 imports defer to operator archiving; saved history is never silently deleted.
 
+The receiver uses UID/GID 1001. Its private state directory is mode 2770
+and database/lock files are mode 0660. Database files are precreated with
+explicit permissions; a restrictive process umask must not remove group writes.
+Rollback journals retain group access so either UID can recover an interrupted
+writer. Hardlinked or non-regular database files are rejected. The hardened scheduler retains its
+existing user and dropped capabilities and needs supplementary group 1001.
+Do not solve access failures by granting DAC override or world permissions.
+
 The state directory must support reliable POSIX file locking. Native Linux
 storage is preferred for service fixtures. Dovecot's separate acceptance fixture
 uses a Linux Docker volume because Docker Desktop host bind mounts broke its
@@ -82,6 +90,8 @@ pending mail, replay unrelated sending queues or restore Redis automatically.
 
 ## Executed acceptance tooling
 
+- dev/rehearse_dmarc_spool_permissions.py: actual dropped-capability root denial,
+  group-only shared-spool access and receiver UID access on a native Linux volume.
 - dev/rehearse_managed_dmarc_receiver.py: real SMTP/TLS, unknown recipient and
   relay rejection, envelope routing, abrupt restart, mixed-runtime concurrent
   collection, quota/read-only backpressure, size/recipient limits and no
