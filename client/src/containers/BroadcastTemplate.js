@@ -37,6 +37,7 @@ class BroadcastTemplate extends Component {
   }
 
   save = async () => {
+    if (this.props.data.sent_at) return;
     if (this._saveCB) {
       await  this._saveCB();
     }
@@ -174,7 +175,7 @@ class BroadcastTemplate extends Component {
           link={'/broadcasts/settings?id=' + this.props.id}
           onLinkClick={this.onLinkClick}
           preheader={
-            this.props.data.type !== 'raw' ?
+            !ro && this.props.data.type !== 'raw' ?
               <Preheader obj={this.props.data} onChange={this.handleChange} black />
             :
               undefined
