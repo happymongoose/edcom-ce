@@ -118,10 +118,11 @@ class JSONTranslator(object):
             return
 
         private_backup_request = req.path.startswith('/api/admin/backups/') or req.path.startswith('/api/admin/deliverability/') or req.path.startswith('/api/dmarc-reporting')
-        private_feedback_request = req.path.startswith(('/api/events/','/api/delivery-admissions/'))
+        private_host_request = req.path.startswith('/api/host-health/')
+        private_feedback_request = private_host_request or req.path.startswith(('/api/events/','/api/delivery-admissions/'))
         if private_feedback_request:
-            body = req.bounded_stream.read(2 * 1024 * 1024 + 1)
-            if len(body) > 2 * 1024 * 1024:
+            body = req.bounded_stream.read(8193 if private_host_request else 2 * 1024 * 1024 + 1)
+            if len(body) > (8192 if private_host_request else 2 * 1024 * 1024):
                 raise falcon.HTTPPayloadTooLarge(title='Feedback batch too large')
         else:
             body = None
@@ -140,7 +141,7 @@ class JSONTranslator(object):
             log.debug("request body: %s", body)
         try:
             req.context["doc"] = json.loads(body.decode("utf-8"))
-        except (ValueError, UnicodeDecodeError):
+        except (ValueError, UnicodeDecodeError, RecursionError):
             if not private_backup_request and not private_feedback_request:
                 log.info("Invalid body:")
                 log.info(repr(body))
@@ -215,6 +216,7 @@ class RateLimit(object):
 
 
 allowedpaths = [
+    re.compile(r"^/api/host-health/[a-z][a-z0-9-]{0,31}$"),
     re.compile(r"^/api/admin/backups/oauth/callback$"),
     re.compile(r"^/api/links/"),
     re.compile(r"^/api/events/"),
@@ -3910,6 +3912,10 @@ app.add_error_handler(falcon.HTTPStatus, http_error_handler)
 
 app.req_options.strip_url_path_trailing_slash = True
 
+from .dmarc_managed import Settings as ManagedDmarcSettings
+app.add_route("/api/dmarc-reporting/managed", ManagedDmarcSettings())
+from .host_health import Report as HostHealthReport
+app.add_route("/api/host-health/{host_id}", HostHealthReport())
 app.add_route("/api/ping", Ping())
 app.add_route("/api/stats/{sinkid}", events.Stats())
 app.add_route("/api/events/{sinkid}", events.Events())

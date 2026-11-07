@@ -23,3 +23,7 @@ config/dmarc-mailboxes.local.json
 config/dmarc-mailbox.key
 
 docs/dmarc-mailbox-setup-private.md
+
+config/host-health.json
+
+config/dmarc-managed.json

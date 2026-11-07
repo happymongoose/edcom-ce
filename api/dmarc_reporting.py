@@ -11,6 +11,7 @@ import falcon
 from psycopg2 import IntegrityError
 
 from . import dmarc_mailbox as transport
+from . import dmarc_managed as managed
 from .dmarc_parser import domain, message_reports, InvalidReport
 from .shared.db import open_db
 
@@ -18,6 +19,7 @@ LOCK=720880583
 MAX_BATCH=50
 MAX_STORED_REPORTS=2000
 MAX_STORED_BYTES=64*1024*1024
+MAX_MAIL_RECEIPTS=100000
 
 def now():return datetime.now(timezone.utc)
 def stamp(value=None):return (value or now()).isoformat()
@@ -90,27 +92,40 @@ def save(db,owner,actor,doc):
 
 def domain_view(db,owner,address):
     result=[]
-    for name,challenge,verified,proof in db.execute('select domain,challenge,verified_at,proof from dmarc_domains where owner_cid=%s and enabled order by domain',owner):
-        dest=address.rsplit('@',1)[-1]
+    profile=current(db,owner)
+    is_managed=bool(profile and profile[2].get('mode')=='managed' and managed.installed(db))
+    domains=list(db.execute('select domain,challenge,verified_at,proof from dmarc_domains where owner_cid=%s and enabled order by domain',owner))
+    for name,challenge,verified,proof in domains:
+        report_address=db.single('select managed_alias from dmarc_domains where owner_cid=%s and domain=%s',owner,name) if is_managed else address
+        report_address=report_address or address
+        dest=report_address.rsplit('@',1)[-1]
         result.append({'domain':name,'verified_at':stamp(verified) if verified else None,'proof':proof,
             'verification_record':{'name':'_edcom-dmarc.'+name,'type':'TXT','value':'edcom-dmarc-verification='+challenge},
-            'report_uri':'mailto:'+address,
-            'external_authorization':None if dest==name else {'name':name+'._report._dmarc.'+dest,'type':'TXT','value':'v=DMARC1'}})
+            'report_uri':'mailto:'+report_address,
+            'managed':is_managed,
+            'external_authorization':None if dest==name or is_managed else {'name':name+'._report._dmarc.'+dest,'type':'TXT','value':'v=DMARC1'}})
     return result
 
 def overview(db,owner):
     if not installed(db):return {'installed':False}
     row=current(db,owner)
-    if not row:return {'installed':True,'configured':False,'domains':[],'reports':[]}
+    if not row:return {'installed':True,'configured':False,'domains':[],'reports':[],'managed':managed.availability(db)}
     identity,revision,data,secret=row
-    public={k:data.get(k) for k in ('label','report_address','imap_host','imap_port','username','enabled','state','next_due_at')}
+    public={k:data.get(k) for k in ('mode','label','report_address','imap_host','imap_port','username','enabled','state','next_due_at')}
     public['password_configured']=bool(secret)
     reports=[dict(value,report_key=key,received_at=stamp(created)) for key,value,created in db.execute(
         "select report_key,data - 'rows',created_at from dmarc_reports where owner_cid=%s order by created_at desc limit 100",owner)]
     # Reports contain receiver claims, not evidence of Inbox placement or per-recipient delivery.
     stale=bool(data.get('enabled') and secret and data.get('next_due_at') and
                datetime.fromisoformat(data['next_due_at'])<now()-timedelta(minutes=15))
-    return {'installed':True,'configured':True,'collector_stale':stale,'mailbox':public,'domains':domain_view(db,owner,data['report_address']),
+    if data.get('mode')=='managed':
+        last=data.get('state',{}).get('collector_checked_at') or data.get('next_due_at')
+        stale=bool(data.get('enabled') and (not last or datetime.fromisoformat(last)<now()-timedelta(minutes=15)))
+    managed_review=0
+    if data.get('mode')=='managed':
+        managed_review=db.single("select count(*) from dmarc_mail_receipts where owner_cid=%s and mailbox_id=%s and (data->>'status' in ('unrecognised','conflict','quota_exceeded') or coalesce((data->'counts'->>'outside_scope')::int,0)>0)",owner,identity)
+    receipt_capacity=db.single('select count(*) from dmarc_mail_receipts where owner_cid=%s',owner)>=MAX_MAIL_RECEIPTS
+    return {'installed':True,'configured':True,'receipt_capacity_reached':receipt_capacity,'managed_review_messages':managed_review,'managed':managed.availability(db),'collector_stale':stale,'mailbox':public,'domains':domain_view(db,owner,data['report_address']),
             'reports':reports,'quota_messages':db.single("select count(*) from dmarc_mail_receipts where owner_cid=%s and data->>'status'='quota_exceeded'",owner),'unresolved_conflicts':db.single("select count(*) from dmarc_mail_receipts where owner_cid=%s and data->>'status'='conflict'",owner),'message':'Read-only aggregate reports. Unrelated messages remain in the mailbox. Reports do not establish Inbox placement.'}
 
 def txt_values(name):
@@ -144,7 +159,7 @@ def verify(db,owner,name,actor):
 def request_collection(db,owner,actor):
     with db.transaction():
         row=current(db,owner,True)
-        if not row or not row[2].get('enabled') or not row[3]:raise falcon.HTTPConflict(title='Configure an enabled mailbox first')
+        if not row or not row[2].get('enabled') or (not row[3] and row[2].get('mode')!='managed'):raise falcon.HTTPConflict(title='Configure an enabled mailbox first')
         data=dict(row[2]);last=data.get('last_requested_at')
         if last and now()-datetime.fromisoformat(last)<timedelta(seconds=60):
             raise falcon.HTTPTooManyRequests(title='Please wait one minute before requesting another check')
@@ -163,16 +178,20 @@ def disconnect(db,owner,actor):
         audit(db,owner,'mailbox_disconnected',actor)
     return overview(db,owner)
 
-def ingest(db,owner,identity,revision,uidvalidity,uid,raw):
+def ingest(db,owner,identity,revision,uidvalidity,uid,raw,expected_domain=None):
     try:reports=message_reports(raw);error=None
     except InvalidReport as exc:reports=[];error=str(exc)
     with db.transaction():
         row=current(db,owner,True)
         if not row or row[0]!=identity or row[1]!=revision or not row[2].get('enabled'):return None
+        if (db.single('select count(*) from dmarc_mail_receipts where owner_cid=%s',owner)>=MAX_MAIL_RECEIPTS
+            and not db.single('select 1 from dmarc_mail_receipts where owner_cid=%s and mailbox_id=%s and uidvalidity=%s and uid=%s',owner,identity,uidvalidity,uid)):
+            return {'status':'quota_exceeded','error_code':'receipt_capacity',
+                'counts':{'imported':0,'duplicate':0,'conflict':0,'outside_scope':0,'quota_exceeded':1}}
         allowed={x[0] for x in db.execute('select domain from dmarc_domains where owner_cid=%s and enabled and verified_at is not null',owner)}
         counts={'imported':0,'duplicate':0,'conflict':0,'outside_scope':0,'quota_exceeded':0};usage=None
         for report in reports:
-            if report['domain'] not in allowed:counts['outside_scope']+=1;continue
+            if report['domain'] not in allowed or (expected_domain is not None and report['domain']!=expected_domain):counts['outside_scope']+=1;continue
             old=db.row('select content_hash from dmarc_reports where owner_cid=%s and report_key=%s',owner,report['report_key'])
             if old:
                 counts['duplicate' if old[0]==report['content_hash'] else 'conflict']+=1

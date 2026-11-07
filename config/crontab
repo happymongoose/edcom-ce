@@ -21,3 +21,5 @@
 */5 * * * * /scripts/cron.py api.deliverability_monitor tick 38
 
 */5 * * * * /scripts/cron.py api.dmarc_reporting tick 42
+
+* * * * * /scripts/cron.py api.dmarc_managed tick 44

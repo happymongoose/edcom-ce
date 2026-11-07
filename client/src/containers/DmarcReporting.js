@@ -6,7 +6,7 @@ import TitlePage from '../components/TitlePage';
 import {FormControlLabel} from '../components/FormControls';
 import './Deliverability.css';
 
-const blank=()=>({label:'',report_address:'',imap_host:'',imap_port:993,username:'',password:'',domainsText:'',enabled:true});
+const blank=()=>({mode:'imap',confirm_switch:false,label:'',report_address:'',imap_host:'',imap_port:993,username:'',password:'',domainsText:'',enabled:true});
 const date=value=>value?new Date(value).toLocaleString('en-GB',{timeZone:'Europe/London'}):'Not recorded';
 const errorText=error=>(error.response && error.response.data && (error.response.data.title || error.response.data.description)) || 'The request failed. Please retry.';
 const initial=()=>({view:null,form:blank(),busy:false,error:'',message:'',dirty:false,detail:null,confirmDisconnect:false});
@@ -24,7 +24,7 @@ export default class DmarcReporting extends Component {
   componentWillUnmount(){this.alive=false;this.generation+=1;clearInterval(this.timer);}
   headers=()=>({'X-Auth-UID':this.props.loggedInUID,'X-Auth-Cookie':this.props.loggedInCookie,
     'X-Auth-Impersonate':this.props.loggedInImpersonate || '','X-DMARC-Action':'1'});
-  formFor=view=>Object.assign(blank(),view.mailbox || {},{password:'',domainsText:(view.domains || []).map(x=>x.domain).join('\n')});
+  formFor=view=>Object.assign(blank(),view.mailbox || {},{mode:view.mailbox && view.mailbox.mode==='managed'?'managed':'imap',confirm_switch:false,password:'',domainsText:(view.domains || []).map(x=>x.domain).join('\n')});
   load=async(reset=false,force=false)=>{
     if(this.loading || (this.posting && !force))return;
     this.loading=true;const generation=this.generation;
@@ -40,13 +40,14 @@ export default class DmarcReporting extends Component {
     this.posting=true;this.loading=false;const generation=++this.generation;
     this.setState({busy:true,error:'',message:''});
     const form=this.state.form;
-    const payload={label:form.label,report_address:form.report_address,imap_host:form.imap_host,imap_port:993,
+    const domains=form.domainsText.split(/\r?\n/).map(x=>x.trim()).filter(Boolean);
+    const payload=form.mode==='managed'?{domains,enabled:form.enabled,confirm_switch:form.confirm_switch}:{label:form.label,report_address:form.report_address,imap_host:form.imap_host,imap_port:993,
       username:form.username,password:form.password,enabled:form.enabled,
-      domains:form.domainsText.split(/\r?\n/).map(x=>x.trim()).filter(Boolean)};
+      domains};
     try{
-      const {data}=await axios.put('/api/dmarc-reporting',payload,{headers:this.headers()});
+      const {data}=await axios.put(form.mode==='managed'?'/api/dmarc-reporting/managed':'/api/dmarc-reporting',payload,{headers:this.headers()});
       if(this.alive && generation===this.generation)this.setState({view:data,form:this.formFor(data),dirty:false,
-        message:'Mailbox settings saved. Verify the listed domains before collection can begin.'});
+        message:form.mode==='managed'?'Reporting settings saved. Verify the listed domains before collection can begin.':'Mailbox settings saved. Verify the listed domains before collection can begin.'});
     }catch(error){if(this.alive && generation===this.generation)this.setState({error:errorText(error)});}
     finally{if(generation===this.generation){this.posting=false;this.setState({busy:false});}}
   };
@@ -59,8 +60,8 @@ export default class DmarcReporting extends Component {
       if(!this.alive || generation!==this.generation)return;
       if(action==='collect')await this.load(false,true);
       else this.setState({view:data,form:this.state.dirty?this.state.form:this.formFor(data)});
-      if(this.alive && generation===this.generation)this.setState({message:action==='collect'?'Check queued for the next five-minute scheduler tick.':
-        action==='verify'?'Domain ownership verified.':'Collection stopped and the stored password removed. Saved reports are retained.'});
+      if(this.alive && generation===this.generation)this.setState({message:action==='collect'?(this.state.view && this.state.view.mailbox && this.state.view.mailbox.mode==='managed'?'Check queued for the next one-minute scheduler tick.':'Check queued for the next five-minute scheduler tick.'):
+        action==='verify'?'Domain ownership verified.':this.state.view && this.state.view.mailbox && this.state.view.mailbox.mode==='managed'?'Collection stopped and managed reporting addresses deactivated. Saved reports are retained.':'Collection stopped and the stored password removed. Saved reports are retained.'});
     }catch(error){if(this.alive && generation===this.generation)this.setState({error:errorText(error)});}
     finally{if(generation===this.generation){this.posting=false;this.setState({busy:false});}}
   };
@@ -75,14 +76,16 @@ export default class DmarcReporting extends Component {
     const {view,form,busy,error,message,detail}=this.state;
     const mailbox=view && view.mailbox;
     const state=(mailbox && mailbox.state) || {};
+    const managed=!!(mailbox && mailbox.mode==='managed');
+    const switching=!!(mailbox && !managed && form.mode==='managed');
     const field=(id,label,props={})=><FormControlLabel key={id} id={id} label={label} aria-label={label}
       obj={form} onChange={this.change} disabled={busy} space {...props}/>;
     return <MenuNavbar {...this.props} isAdmin={!!(this.props.user && this.props.user.admin && !this.props.loggedInImpersonate)}>
       <TitlePage title="DMARC reports"/>
       <div className="container deliverability-page" style={{maxWidth:1100}}>
         {this.props.user && this.props.user.admin && !this.props.loggedInImpersonate && <Alert bsStyle="info">These settings belong to your administrator account. To manage a customer's reports, use Login as Customer from Customer Accounts.</Alert>}
-        <p>Collect aggregate authentication reports from a dedicated mailbox for this customer. Several of this customer's domains can share the mailbox.</p>
-        <p>Mailboxes are read without deleting messages or marking them read. Use a separate mailbox for each customer: its login can read every message in that inbox.</p>
+        <p>Monitor aggregate authentication reports for this customer's verified domains. Use an EDCOM-managed reporting address or connect your own dedicated mailbox.</p>
+        {form.mode==='imap' && <p>Mailboxes are read without deleting messages or marking them read. Use a separate mailbox for each customer: its login can read every message in that inbox.</p>}
         {error && <Alert bsStyle="danger">{error}</Alert>}
         {message && <Alert bsStyle="info">{message}</Alert>}
         {!view && <p>Loading reporting settings…</p>}
@@ -90,30 +93,41 @@ export default class DmarcReporting extends Component {
         {view && view.installed && <div>
           {mailbox && <div className="deliverability-finding">
             <h3>Collection status: {view.collector_stale?'stale':state.status || 'Not checked yet'}</h3>
-            <p>Last check: {date(state.last_checked_at)} · Last successful connection: {date(state.last_success_at)} · Times shown in Europe/London.</p>
+            <p>Last check: {date(state.last_checked_at)} · Last successful collection: {date(state.last_success_at)} · Times shown in Europe/London.</p>
             {view.collector_stale && <Alert bsStyle="warning">Scheduled mailbox checks are overdue. Results may be stale; ask the operator to check the reporting scheduler.</Alert>}
             {state.error_code && <Alert bsStyle="warning">The mailbox check failed ({state.error_code}). Check the connection settings and retry.</Alert>}
+            {view.receipt_capacity_reached && <Alert bsStyle="warning">Processing history is full. Ask the operator to archive older processing history. New messages are retained and imports are paused.</Alert>}
+            {managed && !!view.managed_review_messages && <Alert bsStyle="warning">{view.managed_review_messages} incoming {view.managed_review_messages===1?'message could':'messages could'} not be fully imported. Ask the operator to review them. Quarantined raw messages are retained for up to seven days. Pending messages are retained until processed.</Alert>}
             {!!view.quota_messages && <Alert bsStyle="warning">Report storage limit reached for {view.quota_messages} {view.quota_messages===1?'message':'messages'}. Those messages remain in the mailbox; ask the operator to review storage and reprocessing.</Alert>}
             {!!view.unresolved_conflicts && <Alert bsStyle="warning">{view.unresolved_conflicts} conflicting report messages need operator review. Existing reports were preserved.</Alert>}
             {state.last_counts && <p>Last check: {state.last_counts.imported} new reports, {state.last_counts.duplicate} duplicates,
-              {' '}{state.last_counts.unrecognised} unrecognised messages retained in the mailbox.</p>}
-            <Button disabled={busy || !mailbox.enabled || !mailbox.password_configured} onClick={()=>this.action('collect')}>Check mailbox now</Button>
-            {' '}<Button disabled={busy || !mailbox.password_configured} onClick={()=>this.setState({confirmDisconnect:true})}>Disconnect mailbox</Button>
-            {this.state.confirmDisconnect && <Alert bsStyle="warning">Stop collection and remove the stored password? Saved reports will be retained.
-              {' '}<Button disabled={busy} onClick={()=>{this.setState({confirmDisconnect:false});this.action('disconnect');}}>Disconnect and remove password</Button>
+              {' '}{state.last_counts.unrecognised} unrecognised messages {managed?'sent to quarantine':'retained in the mailbox'}.</p>}
+            <Button disabled={busy || !mailbox.enabled || (!managed && !mailbox.password_configured)} onClick={()=>this.action('collect')}>{managed?'Check for reports now':'Check mailbox now'}</Button>
+            {' '}<Button disabled={busy || (!managed && !mailbox.password_configured)} onClick={()=>this.setState({confirmDisconnect:true})}>{managed?'Stop collection':'Disconnect mailbox'}</Button>
+            {this.state.confirmDisconnect && <Alert bsStyle="warning">{managed?'Stop collection and deactivate managed reporting addresses? Saved reports will be retained.':'Stop collection and remove the stored password? Saved reports will be retained.'}
+              {' '}<Button disabled={busy} onClick={()=>{this.setState({confirmDisconnect:false});this.action('disconnect');}}>{managed?'Stop managed collection':'Disconnect and remove password'}</Button>
               {' '}<Button onClick={()=>this.setState({confirmDisconnect:false})}>Cancel</Button></Alert>}
           </div>}
           <form onSubmit={this.save} className="deliverability-finding">
-            <h3>Mailbox settings</h3>
+            <h3>Reporting settings</h3>
+            {field('mode','Receive reports using',{componentClass:'select',children:[
+              <option key="imap" value="imap">My own IMAP mailbox</option>,
+              <option key="managed" value="managed" disabled={!(view.managed && view.managed.available) && !managed}>EDCOM-managed reporting addresses</option>
+            ]})}
+            {form.mode==='managed' && <p>EDCOM provides a separate reporting address for each verified domain. Add that address to your domain's DMARC report destinations. No mailbox password is needed.</p>}
+            {form.mode==='managed' && !(view.managed && view.managed.available) && <Alert bsStyle="warning">Managed reception is currently unavailable. Ask the operator to check the receiving service.</Alert>}
+            {switching && <Checkbox id="confirm_switch" checked={form.confirm_switch} onChange={event=>this.setState({form:Object.assign({},form,{confirm_switch:event.target.checked}),dirty:true})}>Replace my IMAP connection and remove its stored password. Keep saved reports.</Checkbox>}
+            {form.mode==='imap' && <div>
             {field('label','Connection name')}
             {field('report_address','DMARC reporting email address',{type:'email',required:true})}
             {field('imap_host','Incoming IMAP hostname',{required:true,help:'Use the provider’s incoming-mail server. Certificate-verified TLS on port 993 is required.'})}
             {field('username','Mailbox username',{required:true,autoComplete:'off'})}
             {field('password','Mailbox password',{type:'password',autoComplete:'new-password',
               help:mailbox && mailbox.password_configured?'A password is stored securely. Leave blank to keep it, or enter one to replace it.':'Use the mailbox password or provider app password.'})}
+            </div>}
             {field('domainsText','Domains to monitor',{componentClass:'textarea',rows:4,required:true,help:'One domain per line. Domain ownership must be verified before reports are imported.'})}
             <Checkbox checked={form.enabled} disabled={busy} onChange={event=>this.setState({form:Object.assign({},form,{enabled:event.target.checked}),dirty:true})}>Enable scheduled collection</Checkbox>
-            <Button type="submit" bsStyle="primary" disabled={busy}>{busy?'Working…':'Save mailbox settings'}</Button>
+            <Button type="submit" bsStyle="primary" disabled={busy || (switching && !form.confirm_switch) || (form.mode==='managed' && !(view.managed && view.managed.available))}>{busy?'Working…':form.mode==='managed'?'Save managed reporting settings':'Save mailbox settings'}</Button>
           </form>
           {(view.domains || []).map(item=><div className="deliverability-finding" key={item.domain}>
             <h3>{item.domain}: {item.verified_at?'Ownership verified':'Verification required'}</h3>
@@ -137,6 +151,8 @@ export default class DmarcReporting extends Component {
             </tbody></Table>}
           {detail && <div className="deliverability-finding"><h3>Reported sources for {detail.domain}</h3>
             <p>{detail.reporter} · Report {detail.report_id}. Showing up to 200 of {detail.row_count} rows.</p>
+            {(detail.warnings||[]).includes('missing_org_name') && <p role="note">The report omitted its organisation name. Its supplied contact address is shown instead.</p>}
+            {(detail.warnings||[]).includes('zero_length_period') && <p role="note">The report gives the same start and end time. Its reporting period may be incomplete.</p>}
             <Table responsive striped><thead><tr><th>Source IP</th><th>Messages</th><th>DKIM alignment</th><th>SPF alignment</th><th>Disposition</th></tr></thead><tbody>
               {detail.rows.map((row,i)=><tr key={i}><td>{row.source_ip}</td><td>{row.count}</td><td>{row.dkim}</td><td>{row.spf}</td><td>{row.disposition}</td></tr>)}
             </tbody></Table>

@@ -20,6 +20,21 @@ func handleUnsubscribe(w http.ResponseWriter, r *http.Request, q url.Values) {
 	w.Header().Set("Cache-Control", "no-store")
 	w.Header().Set("Referrer-Policy", "no-referrer")
 	w.Header().Set("Content-Type", "text/html; charset=utf-8")
+	// Preview messages have no marketing subscription to change. Keep their
+	// historical links harmless, including automatic one-click requests.
+	if len(q["c"]) == 1 && q.Get("c") == "test" {
+		switch r.Method {
+		case "GET", "HEAD", "POST":
+			w.WriteHeader(http.StatusOK)
+			if r.Method != "HEAD" {
+				io.WriteString(w, "<!doctype html><html><head><meta name=\"referrer\" content=\"no-referrer\"><title>Preview email</title></head><body><main><h1>Preview email</h1><p>This is a preview email. Unsubscribe links in previews do not change subscriptions.</p></main></body></html>")
+			}
+		default:
+			w.Header().Set("Allow", "GET, HEAD, POST")
+			w.WriteHeader(http.StatusMethodNotAllowed)
+		}
+		return
+	}
 	switch r.Method {
 	case "GET", "HEAD":
 		w.WriteHeader(http.StatusOK)

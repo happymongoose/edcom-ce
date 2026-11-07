@@ -7,6 +7,8 @@ import json
 import re
 import time
 import zipfile
+import zlib
+from email.utils import parseaddr
 from email import policy
 from email.message import EmailMessage
 from email.parser import BytesParser
@@ -75,12 +77,22 @@ def parse_xml(payload, at=None):
         return value
     metadata=one(root,'report_metadata')
     report_id=text(metadata,'report_id')
-    reporter=text(metadata,'org_name',limit=256)
+    warnings=[]
+    reporter=text(metadata,'org_name',required=False,limit=256)
+    if not reporter:
+        contact=text(metadata,'email',limit=320)
+        if (parseaddr(contact)[1]!=contact or contact.count('@')!=1
+                or any(char.isspace() or ord(char)<32 for char in contact)):
+            raise InvalidReport('invalid_reporter')
+        domain(contact.rsplit('@',1)[-1])
+        reporter=contact
+        warnings.append('missing_org_name')
     period=one(metadata,'date_range')
     begin=integer(text(period,'begin'),4102444800)
     end=integer(text(period,'end'),4102444800)
-    if end<=begin or end-begin>31*86400 or end>(at if at is not None else time.time())+86400:
+    if end<begin or end-begin>31*86400 or end>(at if at is not None else time.time())+86400:
         raise InvalidReport('invalid_period')
+    if end==begin:warnings.append('zero_length_period')
     published=one(root,'policy_published')
     policy_domain=domain(text(published,'domain'))
     p=text(published,'p')
@@ -114,6 +126,7 @@ def parse_xml(payload, at=None):
     data={'domain':policy_domain,'report_id':report_id,'reporter':reporter,
           'begin':begin,'end':end,'policy':p,'rows':result,'errors':errors,
           'total':total,'aligned':sum(x['count'] for x in result if x['dkim']=='pass' or x['spf']=='pass')}
+    if warnings:data['warnings']=warnings
     canonical=json.dumps(data,sort_keys=True,separators=(',',':')).encode()
     data['content_hash']=hashlib.sha256(canonical).hexdigest()
     identity=[policy_domain,reporter,report_id,begin,end]
@@ -123,12 +136,25 @@ def parse_xml(payload, at=None):
 def unpack(payload):
     if not isinstance(payload,bytes) or not payload or len(payload)>MAX_ATTACHMENT:
         raise InvalidReport('attachment_size')
-    if payload.startswith(b'\x1f\x8b'):
+    if payload.startswith(bytes([31,139])):
+        # Some real receivers append CRLF to gzip attachment bytes. Accept bounded
+        # whitespace/zero padding after a verified stream, never arbitrary garbage.
+        pending=payload;decoded=bytearray();members=0
         try:
-            with gzip.GzipFile(fileobj=io.BytesIO(payload)) as stream:xml=stream.read(MAX_XML+1)
-        except Exception:raise InvalidReport('invalid_gzip') from None
-        if len(xml)>MAX_XML:raise InvalidReport('xml_size')
-        return [xml]
+            while pending.startswith(bytes([31,139])):
+                members+=1
+                if members>10:raise InvalidReport('gzip_member_limit')
+                decoder=zlib.decompressobj(31)
+                value=decoder.decompress(pending,MAX_XML-len(decoded)+1)
+                decoded.extend(value)
+                if len(decoded)>MAX_XML:raise InvalidReport('xml_size')
+                if not decoder.eof:raise InvalidReport('invalid_gzip')
+                pending=decoder.unused_data
+            if len(pending)>1024 or pending.strip(bytes([0,9,10,13,32])):
+                raise InvalidReport('invalid_gzip')
+        except InvalidReport:raise
+        except zlib.error:raise InvalidReport('invalid_gzip') from None
+        return [bytes(decoded)]
     if payload.startswith(b'PK\x03\x04'):
         try:
             with zipfile.ZipFile(io.BytesIO(payload)) as archive:

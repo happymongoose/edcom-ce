@@ -236,7 +236,13 @@ func (config *Config) initAllowedDomains() {
 }
 
 func compileCmd(cmd *APICmd) {
-	if cmd.Headers == "" {
+	if cmd.ID == "test" {
+		headers := cmd.Headers
+		if headers == "" {
+			headers = defaultHeaders
+		}
+		cmd.headerCompiled = fasttemplate.New(normaliseHeaderTemplate(previewHeaders(headers)), "{{", "}}")
+	} else if cmd.Headers == "" {
 		cmd.headerCompiled = defaultHeaderTemplate
 	} else {
 		cmd.headerCompiled = fasttemplate.New(normaliseHeaderTemplate(cmd.Headers), "{{", "}}")

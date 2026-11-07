@@ -1,0 +1,6 @@
+
+# Preserve exact upstream mail/XML/archive bytes; manifest and frozen facts remain reviewable text.
+test/fixtures/dmarc_public/*.eml binary
+test/fixtures/dmarc_public/*.xml binary
+test/fixtures/dmarc_public/*.gz binary
+test/fixtures/dmarc_public/*.zip binary

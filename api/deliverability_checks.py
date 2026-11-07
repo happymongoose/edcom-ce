@@ -24,7 +24,7 @@ except ImportError:
 from cryptography.hazmat.primitives.serialization import load_der_public_key
 from cryptography.hazmat.primitives.asymmetric.rsa import RSAPublicKey
 from psycopg2 import sql
-from . import native_telemetry
+from . import native_telemetry,host_health,dmarc_managed
 
 CONFIG = Path('/config/deliverability-monitoring.json')
 ACCEPTANCE = Path('/config/deliverability-acceptance.json')
@@ -412,6 +412,8 @@ def operational_checks(db,config):
                 'Check the supported sender release, restricted management TLS, configured identity and credentials. Missing telemetry is not an empty queue.'))
     rows.append(observation('provider-feedback','Mailbox providers','operations','not configured','Provider complaint-loop enrolments unverified',{},
         'Establish eligible provider enrolments and trusted feedback identities. Do not fabricate live complaints.'))
+    rows.extend(host_health.observations(db,owner,observation))
+    rows.extend(dmarc_managed.observations(db,owner,observation))
     rows.append(acceptance_check(config))
     return rows
 

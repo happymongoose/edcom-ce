@@ -100,3 +100,7 @@ AGENTS.md
 /docs/dmarc-mailbox-setup-private.md
 
 /docs/summernote-dmarc-progress-*.md
+
+config/host-health.json
+
+config/dmarc-managed.json

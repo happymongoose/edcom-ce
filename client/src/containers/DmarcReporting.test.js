@@ -72,11 +72,14 @@ describe('customer DMARC reporting',()=>{
     mount();await flush();
     expect(div.textContent).toContain('3 (60.0%)');
     expect(div.querySelectorAll('img').length).toBe(0);
-    axios.get.mockReturnValueOnce(Promise.resolve({data:{domain:'example.test',reporter:'Owned fixture',report_id:'owned',row_count:2,
+    axios.get.mockReturnValueOnce(Promise.resolve({data:{domain:'example.test',reporter:'Owned fixture',report_id:'owned',row_count:2,warnings:['missing_org_name','zero_length_period','<img src=x>'],
       rows:[{source_ip:'192.0.2.1',count:3,dkim:'pass',spf:'fail',disposition:'none'},{source_ip:'2001:db8::1',count:2,dkim:'fail',spf:'fail',disposition:'quarantine'}]}}));
     TestUtils.Simulate.click(button('View sources'));await flush();
     expect(div.textContent).toContain('192.0.2.1');expect(div.textContent).toContain('2001:db8::1');
     expect(div.textContent).toContain('up to 200 of 2 rows');
+    expect(div.textContent).toContain('supplied contact address');
+    expect(div.textContent).toContain('reporting period may be incomplete');
+    expect(div.querySelectorAll('img').length).toBe(0);
   });
   it('shows a failed verification without inventing a verified state',async()=>{
     mount();await flush();
@@ -101,4 +104,32 @@ describe('customer DMARC reporting',()=>{
     expect(div.textContent).toContain('Scheduled mailbox checks are overdue');
   });
 
+  it('allocates managed addresses without sending IMAP credentials and requires replacement confirmation',async()=>{
+    const view=config();view.managed={available:true,reporting_domain:'reports.example.test'};
+    axios.get.mockReturnValueOnce(Promise.resolve({data:view}));
+    mount();await flush();
+    TestUtils.Simulate.change(div.querySelector('#mode'),{target:{id:'mode',value:'managed'}});
+    await flush();
+    expect(div.querySelector('#password')).toBe(null);
+    expect(button('Save managed reporting settings').disabled).toBe(true);
+    TestUtils.Simulate.change(div.querySelector('#confirm_switch'),{target:{checked:true}});
+    await flush();
+    expect(button('Save managed reporting settings').disabled).toBe(false);
+    const managed=config();managed.mailbox.mode='managed';managed.mailbox.password_configured=false;
+    managed.managed=view.managed;managed.managed_review_messages=1;managed.receipt_capacity_reached=true;managed.domains[0].report_uri='mailto:r-'+('a'.repeat(48))+'@reports.example.test';
+    axios.put.mockReturnValueOnce(Promise.resolve({data:managed}));
+    TestUtils.Simulate.submit(div.querySelector('form'));await flush();
+    expect(axios.put.mock.calls[0][0]).toBe('/api/dmarc-reporting/managed');
+    expect(axios.put.mock.calls[0][1]).toEqual({domains:['example.test'],enabled:true,confirm_switch:true});
+    expect(div.textContent).toContain(managed.domains[0].report_uri);
+    expect(button('Check for reports now').disabled).toBe(false);
+    expect(button('Stop collection').disabled).toBe(false);
+    expect(div.textContent).toContain('1 incoming message could not be fully imported');
+    expect(div.textContent).toContain('Pending messages are retained until processed');
+    expect(div.textContent).toContain('Processing history is full');
+  });
+  it('does not offer unavailable managed reception as an active choice',async()=>{
+    mount();await flush();
+    expect(div.querySelector('option[value="managed"]').disabled).toBe(true);
+  });
 });
