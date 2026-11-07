@@ -474,6 +474,7 @@ func reloadCmds() {
 }
 
 type SendListsState struct {
+	QueuedAt      string         `json:"queued_at,omitempty"`
 	CmdData       *SendListsCmd  `json:"cmd"`
 	ListCount     int            `json:"listcount"`
 	CurrentList   int            `json:"currentlist"`
@@ -795,7 +796,7 @@ func sendLists(cmd *SendListsCmd) {
 		return
 	}
 
-	state := &SendListsState{ListCount: listcount, DomainOffsets: make(map[string]int), CmdData: cmd, id: cmd.ID, sendid: cmd.SendID, dir: dir, statefile: fmt.Sprintf("%s/state.json", dir),
+	state := &SendListsState{QueuedAt: time.Now().UTC().Format(time.RFC3339Nano), ListCount: listcount, DomainOffsets: make(map[string]int), CmdData: cmd, id: cmd.ID, sendid: cmd.SendID, dir: dir, statefile: fmt.Sprintf("%s/state.json", dir),
 		statefiletmp: fmt.Sprintf("%s/state.json.tmp", dir)}
 
 	state.Save()
@@ -1189,7 +1190,12 @@ var lastSettingsLock sync.Mutex
 func (h *handler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	defer handlePanic()
 
-	trace.Printf(":API:::%s %s %s", r.RemoteAddr, r.Method, filterBinary(r.URL.String()))
+	if r.URL.Path == "/telemetry" {
+		serveTelemetry(w, r)
+		return
+	}
+
+	trace.Printf(":API:::%s %s %s", r.RemoteAddr, r.Method, filterBinary(r.URL.EscapedPath()))
 
 	/*
 		if r.Method == "GET" {
