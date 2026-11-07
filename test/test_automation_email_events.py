@@ -29,6 +29,8 @@ class TestAutomationEmailEvents(test_base.TestBase):
     def tearDown(self):
         cid = self.user_cookie["cid"]
         if self.created_step_run_ids:
+            self.db.execute('delete from hourstats where campid = any(%s)', self.created_step_run_ids)
+            self.db.execute('delete from statmsgs where campid = any(%s)', self.created_step_run_ids)
             self.db.execute(
                 "delete from automation_email_events where send_step_run_id = any(%s)",
                 self.created_step_run_ids,
@@ -65,6 +67,8 @@ class TestAutomationEmailEvents(test_base.TestBase):
                 self.created_mailgun_ids,
             )
         if self.created_sink_ids:
+            self.db.execute('delete from native_feedback_events where sink_id = any(%s)', self.created_sink_ids)
+            self.db.execute('delete from native_feedback_batches where sink_id = any(%s)', self.created_sink_ids)
             self.db.execute("delete from sinks where id = any(%s)", self.created_sink_ids)
         if self.created_emails:
             self.db.execute("delete from unsublogs where cid = %s and email = any(%s)", cid, self.created_emails)
@@ -766,3 +770,85 @@ class TestAutomationEmailEvents(test_base.TestBase):
         data=self.db.single("select data from automation_enrolments where id=%s",send["enrolment_id"])
         self.assertEqual(data["status"],"exited")
         self.assertEqual(data["exit_metadata"]["source"],"unsubscribe")
+
+    def aggregate_doc(self, step, event_type='send', count=1, identity=100):
+        return {'format':1,'batch_id':format(identity,'032x'),'accesskey':self.aggregate_key,
+            'events':[],'statevents':[{'j':format(identity+1000,'032x'),'t':event_type,
+            'c':step['step_run_id'],'s':'fixture-policy','i':'8.8.8.8',
+            'd':'example.invalid','n':count}]}
+
+    def test_velocity_automation_transport_aggregates_keep_owner_count_once_and_never_guess_recipient(self):
+        email,contact_id=self.create_contact()
+        step=self.create_automation_send_step_run(contact_id,email)
+        self.aggregate_sink,self.aggregate_key=self.create_sink()
+        before=self.db.single(f'select props from contacts."contacts_{self.user_cookie["cid"]}" where contact_id=%s',contact_id)
+        for index,(kind,column) in enumerate([('send','send'),('defer','defercnt'),('err','err'),('soft','soft'),('hard','hard')],1):
+            with self.subTest(kind=kind):
+                doc=self.aggregate_doc(step,kind,index,index+100)
+                for _ in range(2):
+                    result=self.simulate_post('/api/events/'+self.aggregate_sink,json=doc)
+                    self.assertEqual(result.status_code,200)
+                    self.assertEqual(result.json['status'],'applied')
+                self.assertEqual(self.db.single('select sum('+column+') from hourstats where campid=%s',step['step_run_id']),index)
+        self.assertEqual(before,self.db.single(f'select props from contacts."contacts_{self.user_cookie["cid"]}" where contact_id=%s',contact_id))
+        self.assertIsNone(self.db.single('select true from unsublogs where cid=%s and email=%s',self.user_cookie['cid'],email))
+        self.assertEqual(self.db.single("select data->>'status' from automation_enrolments where id=%s",step['enrolment_id']),'ready')
+
+    def test_velocity_automation_aggregate_owner_has_priority_over_colliding_campaign(self):
+        email,contact_id=self.create_contact()
+        step=self.create_automation_send_step_run(contact_id,email)
+        self.aggregate_sink,self.aggregate_key=self.create_sink()
+        self.db.execute('insert into campaigns(id,cid,data) values(%s,%s,%s)',
+            step['step_run_id'],'unrelated-owner',{'name':'Unrelated ID collision','send':0,'delivered':0,'hard':0,'soft':0})
+        self.created_campaign_ids.append(step['step_run_id'])
+        result=self.simulate_post('/api/events/'+self.aggregate_sink,json=self.aggregate_doc(step,count=2))
+        self.assertEqual(result.status_code,200)
+        self.assertEqual(self.db.single('select distinct campcid from hourstats where campid=%s',step['step_run_id']),self.user_cookie['cid'])
+        self.assertEqual(self.db.single("select data->>'send' from campaigns where id=%s",step['step_run_id']),'0')
+
+    def test_velocity_automation_aggregate_non_send_node_is_held(self):
+        email,contact_id=self.create_contact()
+        step=self.create_automation_send_step_run(contact_id,email)
+        self.aggregate_sink,self.aggregate_key=self.create_sink()
+        self.db.execute("update automation_step_runs set node_type='wait' where id=%s",step['step_run_id'])
+        self.db.execute('insert into campaigns(id,cid,data) values(%s,%s,%s)',step['step_run_id'],self.user_cookie['cid'],{'name':'Non-send collision','send':0,'delivered':0,'hard':0,'soft':0})
+        self.created_campaign_ids.append(step['step_run_id'])
+        result=self.simulate_post('/api/events/'+self.aggregate_sink,json=self.aggregate_doc(step))
+        self.assertEqual(result.status_code,202)
+        self.assertEqual(result.json['status'],'held')
+        self.assertEqual(self.db.single('select count(*) from hourstats where campid=%s',step['step_run_id']),0)
+
+    def test_velocity_automation_aggregate_foreign_owner_is_rejected_without_receipt(self):
+        email,contact_id=self.create_contact()
+        step=self.create_automation_send_step_run(contact_id,email)
+        self.aggregate_sink,self.aggregate_key=self.create_sink()
+        self.db.execute('update automation_step_runs set cid=%s where id=%s','unrelated-owner',step['step_run_id'])
+        result=self.simulate_post('/api/events/'+self.aggregate_sink,json=self.aggregate_doc(step))
+        self.assertEqual(result.status_code,403)
+        self.assertEqual(self.db.single('select count(*) from native_feedback_batches where sink_id=%s',self.aggregate_sink),0)
+        self.assertEqual(self.db.single('select count(*) from hourstats where campid=%s',step['step_run_id']),0)
+
+    def test_velocity_identified_automation_hard_bounce_still_suppresses_exact_contact(self):
+        email,contact_id=self.create_contact()
+        step=self.create_automation_send_step_run(contact_id,email)
+        self.aggregate_sink,self.aggregate_key=self.create_sink()
+        doc=self.aggregate_doc(step,event_type='hard')
+        doc['events']=doc.pop('statevents');doc['statevents']=[]
+        doc['events'][0]['e']=email
+        result=self.simulate_post('/api/events/'+self.aggregate_sink,json=doc)
+        self.assertEqual(result.status_code,200)
+        props=self.db.single(f'select props from contacts."contacts_{self.user_cookie["cid"]}" where contact_id=%s',contact_id)
+        self.assertEqual(props['Bounced'],['true'])
+        self.assertTrue(self.db.single('select bounced from unsublogs where cid=%s and email=%s',self.user_cookie['cid'],email))
+
+
+    def test_velocity_parent_sink_counts_child_automation_without_changing_ownership(self):
+        email,contact_id=self.create_contact()
+        step=self.create_automation_send_step_run(contact_id,email)
+        self.aggregate_sink,self.aggregate_key=self.create_sink()
+        parent=self.db.single('select cid from companies where id=%s',self.user_cookie['cid'])
+        self.assertTrue(parent)
+        self.db.execute('update sinks set cid=%s where id=%s',parent,self.aggregate_sink)
+        result=self.simulate_post('/api/events/'+self.aggregate_sink,json=self.aggregate_doc(step,count=2))
+        self.assertEqual(result.status_code,200)
+        self.assertEqual(self.db.row('select cid,campcid,send from hourstats where campid=%s',step['step_run_id']),(parent,self.user_cookie['cid'],2))

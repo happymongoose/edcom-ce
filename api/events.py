@@ -933,6 +933,7 @@ class Events(object):
 
             groups = {}
             camps: Dict[str, Tuple[JsonObj | None, bool]] = {}
+            automation_owners: Dict[str, Tuple[str, str] | None] = {}
             links = {}
 
             for evlist in (doc["events"], doc["statevents"]):
@@ -966,7 +967,7 @@ class Events(object):
                         u=verified_uid(db,c,u)
                         if not u:raise ValueError("Invalid signed feedback token")
 
-                    if t in ("unsub","complaint","hard") and c:
+                    if t in ("unsub","complaint","hard") and c and (t != "hard" or u or email):
                         applied = apply_automation_unsubscribe(
                             db, c, u, sender_cid=sendingsink["cid"],
                             contact_email=email or None, event_type=t,
@@ -1016,35 +1017,47 @@ class Events(object):
                     camp = None
                     is_camp = True
                     if c != "test" and not c.startswith("tx-"):
-                        if c in camps:
-                            camp, is_camp = camps[c]
-                        else:
-                            camp = json_obj(
-                                db.row(
-                                    "select id, cid, data - 'parts' - 'rawText' from campaigns where id = %s",
-                                    c,
-                                )
+                        if c not in automation_owners:
+                            automation_owners[c] = db.row(
+                                "select cid, node_type from automation_step_runs where id = %s", c
                             )
-                            if camp is None:
+                        automation_owner = automation_owners[c]
+                        if automation_owner is not None:
+                            if automation_owner[1] != "send_email":
+                                raise ValueError("Invalid automation feedback send identity")
+                            # Match admission/receipt ownership precedence. Step IDs
+                            # cannot fall through into an unrelated campaign even
+                            # if separate tables contain the same identifier.
+                            campcid = automation_owner[0]
+                        else:
+                            if c in camps:
+                                camp, is_camp = camps[c]
+                            else:
                                 camp = json_obj(
                                     db.row(
-                                        "select id, cid, data - 'parts' - 'rawText' from messages where id = %s",
+                                        "select id, cid, data - 'parts' - 'rawText' from campaigns where id = %s",
                                         c,
                                     )
                                 )
                                 if camp is None:
-                                    log.info("event rejected: no campaign")
-                                else:
-                                    is_camp = False
-                            camps[c] = (camp, is_camp)
-                        # Archiving suppresses engagement processing, not the
-                        # retained owner of transport work already handed off.
-                        # Late aggregate callbacks still need exact attribution.
-                        if camp is not None:
-                            campcid = camp["cid"]
-                        if camp is not None and camp.get("archived", False) and t not in ("unsub","complaint","hard"):
-                            camp = None
-
+                                    camp = json_obj(
+                                        db.row(
+                                            "select id, cid, data - 'parts' - 'rawText' from messages where id = %s",
+                                            c,
+                                        )
+                                    )
+                                    if camp is None:
+                                        log.info("event rejected: no campaign")
+                                    else:
+                                        is_camp = False
+                                camps[c] = (camp, is_camp)
+                            # Archiving suppresses engagement processing, not the
+                            # retained owner of transport work already handed off.
+                            # Late aggregate callbacks still need exact attribution.
+                            if camp is not None:
+                                campcid = camp["cid"]
+                            if camp is not None and camp.get("archived", False) and t not in ("unsub","complaint","hard"):
+                                camp = None
                     if t == "send" and camp is not None and is_camp:
                         owner = db.companies.get(campcid)
                         if owner and owner["cid"] == sendingsink["cid"]:
@@ -1151,7 +1164,7 @@ class Events(object):
                             # outcome unknown. Never acknowledge a failed effect
                             # as applied or log recipient tokens.
                             raise
-                    elif t == "soft":
+                    elif t == "soft" and (u or email):
                         if not u and not email:
                             log.info("event rejected: no uid/email")
                             continue
