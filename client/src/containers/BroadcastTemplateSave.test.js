@@ -18,3 +18,18 @@ it('waits for the draft snapshot before persistence and stops on snapshot failur
   await expect(page.save()).rejects.toMatchObject({message:'Upload still pending'});
   expect(save.mock.calls.length).toBe(1);
 });
+
+it('keeps a draft, pending editor snapshot and navigation untouched when its details are invalid',async()=>{
+  const save=jest.fn(),snapshot=jest.fn(),push=jest.fn(),reloadUser=jest.fn();
+  const page=new BroadcastTemplate({data:{},save,history:{push},reloadUser});
+  page.editorTabs={validate:jest.fn(()=>false)};page._saveCB=snapshot;
+  await page.handleSubmit({preventDefault:jest.fn()});
+  await page.onLinkClick('/broadcasts');
+  await page.saveAndExit();
+  await page.sendTest('owned@example.invalid');
+  expect(page.editorTabs.validate).toHaveBeenCalledTimes(4);
+  expect(snapshot).not.toHaveBeenCalled();
+  expect(save).not.toHaveBeenCalled();
+  expect(reloadUser).not.toHaveBeenCalled();
+  expect(push).not.toHaveBeenCalled();
+});

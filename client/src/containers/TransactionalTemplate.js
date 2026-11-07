@@ -34,6 +34,7 @@ class TransactionalTemplate extends Component {
   }
 
   save = async () => {
+    if(this.editorTabs && !this.editorTabs.validate())return false;
     if (this._saveCB) {
       await this._saveCB();
     }
@@ -44,7 +45,7 @@ class TransactionalTemplate extends Component {
   handleSubmit = async event => {
     var isclose = this.props.formClose(event);
 
-    await this.save();
+    if(await this.save()===false)return;
     await this.props.reloadUser(); // for footer
 
     if (isclose) {
@@ -79,7 +80,7 @@ class TransactionalTemplate extends Component {
   }
 
   sendTest = async (to, route, json, includeInLog) => {
-    await this.save();
+    if(await this.save()===false)return;
 
     await axios.post('/api/transactional/templates/' + this.props.id + '/test', {
       to: to,
@@ -148,7 +149,7 @@ class TransactionalTemplate extends Component {
         <SaveNavbar title="Edit Template" user={this.props.user} buttons={this.navbarButtons()}
           isSaving={this.props.isSaving} onBack={this.goBack} id={this.props.id}>
           <EDFormSection onSubmit={this.handleSubmit} formRef={this.props.formRef} nobottomspace={true}>
-            <PersistentEditorTabs id="transactional-editor" identity={this.props.id+':'+this.props.loggedInUID+':'+this.props.loggedInImpersonate}
+            <PersistentEditorTabs ref={tabs=>{this.editorTabs=tabs;}} id="transactional-editor" identity={this.props.id+':'+this.props.loggedInUID+':'+this.props.loggedInImpersonate}
               initialTab="content" tabs={[{key:'details',label:'Email details'},{key:'content',label:'Email content'}]}>
             <div>
             <EDFormBox>

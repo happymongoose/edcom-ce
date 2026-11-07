@@ -47,4 +47,14 @@ describe('persistent editor tabs',()=>{
     render('other-document');
     expect(tabs.state.active).toBe('content');
   });
+
+it('uses the owning form validation for direct save controls',()=>{
+  const form=document.createElement('form');div.parentNode.insertBefore(form,div);form.appendChild(div);
+  form.reportValidity=jest.fn(()=>false);
+  expect(tabs.validate()).toBe(false);
+  expect(form.reportValidity).toHaveBeenCalledTimes(1);
+  form.reportValidity.mockReturnValue(true);
+  expect(tabs.validate()).toBe(true);
+  form.parentNode.insertBefore(div,form);form.remove();
+});
 });

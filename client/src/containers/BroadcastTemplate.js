@@ -40,6 +40,7 @@ class BroadcastTemplate extends Component {
   }
 
   save = async () => {
+    if(this.editorTabs && !this.editorTabs.validate())return false;
     if (this.props.data.sent_at) return;
     if (this._saveCB) {
       await  this._saveCB();
@@ -54,7 +55,7 @@ class BroadcastTemplate extends Component {
     event.preventDefault();
 
     if (!ro) {
-      await this.save();
+      if(await this.save()===false)return;
 
       await this.props.reloadUser();
     }
@@ -65,7 +66,7 @@ class BroadcastTemplate extends Component {
   }
 
   onLinkClick = async url => {
-    await this.save();
+    if(await this.save()===false)return;
 
     await this.props.reloadUser();
 
@@ -83,7 +84,7 @@ class BroadcastTemplate extends Component {
   saveAndExit = async () => {
     var ro = !!this.props.data.sent_at;
     if (!ro) {
-      await this.save();
+      if(await this.save()===false)return;
 
       await this.props.reloadUser();
     }
@@ -100,7 +101,7 @@ class BroadcastTemplate extends Component {
   }
 
   sendTest = async (to, route, json, includeInLog, subjectVariant) => {
-    await this.save();
+    if(await this.save()===false)return;
 
     await axios.post('/api/broadcasts/' + this.props.id + '/test', {
       to: to,
@@ -194,7 +195,7 @@ class BroadcastTemplate extends Component {
 	    />
 	  </span>
           <div style={{height:'52px'}}/>
-          <PersistentEditorTabs id="broadcast-editor" identity={this.props.id+':'+this.props.loggedInUID+':'+this.props.loggedInImpersonate}
+          <PersistentEditorTabs ref={tabs=>{this.editorTabs=tabs;}} id="broadcast-editor" identity={this.props.id+':'+this.props.loggedInUID+':'+this.props.loggedInImpersonate}
             initialTab="content" tabs={[{key:'details',label:'Email details'},{key:'content',label:'Email content'}]}>
             <div className="container" style={{maxWidth:1100,textAlign:'left'}}>
               <TemplateHeader user={this.props.user} data={this.props.data} update={this.update} readOnly={ro} fields={this.props.allfields}/>

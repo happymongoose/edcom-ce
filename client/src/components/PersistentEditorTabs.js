@@ -19,6 +19,13 @@ export default class PersistentEditorTabs extends Component {
       }
     });
   };
+  validate=()=>{
+    let form=this.root;
+    while(form && form.tagName!=='FORM')form=form.parentElement;
+    if(!form)return true;
+    if(typeof form.reportValidity==='function')return form.reportValidity();
+    return typeof form.checkValidity==='function'?form.checkValidity():true;
+  };
   invalid=event=>{
     const target=event.target;
     let panel=target;

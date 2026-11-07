@@ -129,6 +129,7 @@ class AutomationEmail extends Component {
   }
 
   save = async () => {
+    if(this.editorTabs && !this.editorTabs.validate())return false;
     if (this._saveCB) {
       await this._saveCB();
     }
