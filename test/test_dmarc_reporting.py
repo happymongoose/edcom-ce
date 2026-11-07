@@ -260,3 +260,57 @@ class TestDmarcReporting(test_base.TestBase):
         self.assertEqual(transport.unseal(self.owner,new[0],new[3]),'owned-mailbox-secret')
         self.assertEqual(self.ingest()['counts']['duplicate'],1)
         self.assertEqual(self.db.single('select count(*) from dmarc_mail_receipts where owner_cid=%s',self.owner),2)
+
+    def test_polling_intervals_default_and_strict_validation(self):
+        self.assertEqual(self.save()['mailbox']['collection_interval_minutes'],120)
+        for value in (60,120,240,360):
+            self.assertEqual(self.save(collection_interval_minutes=value)['mailbox']['collection_interval_minutes'],value)
+        for value in (True,False,"120",120.0,0,5,720,None,[],{}):
+            with self.subTest(value=value):
+                with self.assertRaises(m.falcon.HTTPBadRequest):self.save(collection_interval_minutes=value)
+
+    def test_normal_poll_backoff_recovery_and_cursor_retention(self):
+        self.save();self.verified()
+        fixed=m.now()
+        with patch.object(m,'now',return_value=fixed), patch.object(transport,'connect',return_value=nullcontext(object())), patch.object(transport,'uid_validity',return_value='valid'), patch.object(transport,'pending_uids',return_value=[]):
+            result=m.collect(self.db,self.owner)
+        due=m.datetime.fromisoformat(self.row()[2]['next_due_at'])
+        self.assertGreaterEqual((due-fixed).total_seconds(),120*60)
+        self.assertLessEqual((due-fixed).total_seconds(),122*60)
+        self.assertEqual(result['consecutive_errors'],0)
+        for number,minutes in enumerate((15,30,60,120,120),1):
+            with patch.object(m,'now',return_value=fixed), patch.object(transport,'connect',side_effect=transport.MailboxError('connection')):
+                result=m.collect(self.db,self.owner)
+            self.assertEqual(result['consecutive_errors'],number)
+            self.assertEqual(result['uidvalidity'],'valid')
+            delay=(m.datetime.fromisoformat(self.row()[2]['next_due_at'])-fixed).total_seconds()
+            self.assertGreaterEqual(delay,minutes*60)
+            self.assertLessEqual(delay,(minutes+2)*60)
+        with patch.object(transport,'connect',return_value=nullcontext(object())), patch.object(transport,'uid_validity',return_value='valid'), patch.object(transport,'pending_uids',return_value=[]):
+            result=m.collect(self.db,self.owner)
+        self.assertEqual(result['consecutive_errors'],0)
+        self.assertIsNone(result['error_code'])
+
+    def test_unexpected_collector_failure_preserves_committed_cursor(self):
+        self.save();self.verified()
+        def fail(db,owner):
+            self.ingest(uid=99)
+            raise RuntimeError('isolated fixture failure')
+        with patch.object(m,'open_db',return_value=nullcontext(self.db)),patch.object(m,'collect',side_effect=fail):
+            m.tick()
+        row=self.row()
+        self.assertEqual(row[2]['state']['last_uid'],99)
+        self.assertEqual(row[2]['state']['error_code'],'collector_failed')
+        self.assertGreater(m.datetime.fromisoformat(row[2]['next_due_at']),m.now()+m.timedelta(minutes=14))
+
+    def test_late_collector_failure_does_not_overwrite_reconfigured_mailbox(self):
+        self.save();self.verified()
+        def change_and_fail(db,owner):
+            self.save(imap_host='new.example.test')
+            raise RuntimeError('isolated fixture failure')
+        with patch.object(m,'open_db',return_value=nullcontext(self.db)),patch.object(m,'collect',side_effect=change_and_fail):
+            m.tick()
+        row=self.row()
+        self.assertEqual(row[2]['imap_host'],'new.example.test')
+        self.assertEqual(row[2]['state']['status'],'queued')
+        self.assertNotEqual(row[2]['state'].get('error_code'),'collector_failed')

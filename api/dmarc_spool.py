@@ -91,6 +91,7 @@ def synchronize(path,addresses):
         try:
             db.execute('update recipients set enabled=0')
             db.executemany('insert into recipients values(?,1) on conflict(address) do update set enabled=1',[(a,) for a in addresses])
+            db.execute("update messages set status='quarantine',reason='revoked' where status='pending' and not exists(select 1 from recipients where address=messages.recipient and enabled=1)")
             db.execute('commit')
         except Exception:db.execute('rollback');raise
 
@@ -117,13 +118,26 @@ def accept(path,address,raw):
             return ident
         except Exception:db.execute('rollback');raise
 
-def pending(path,limit=50):
+def pending(path,limit=50,addresses=None):
     if type(limit) is not int or not 1<=limit<=50:raise SpoolError('batch')
+    if addresses is not None:
+        addresses=list(addresses)
+        if len(addresses)>240 or any(not valid_recipient(a) for a in addresses):raise SpoolError('recipient_map')
+        if not addresses:return []
+    clause='' if addresses is None else ' and recipient in ('+','.join('?' for _ in addresses)+')'
+    parameters=([] if addresses is None else addresses)+[limit]
     with database(path) as db:
         # Round-robin aliases: one noisy customer cannot monopolise each batch.
         return list(db.execute("""select id,recipient,raw from (
             select id,recipient,raw,row_number() over(partition by recipient order by id) as position
-            from messages where status='pending') order by position,id limit ?""",(limit,)))
+            from messages where status='pending'"""+clause+") order by position,id limit ?",parameters))
+
+def pending_counts(path,addresses):
+    addresses=list(addresses)
+    if len(addresses)>240 or any(not valid_recipient(a) for a in addresses):raise SpoolError('recipient_map')
+    if not addresses:return {}
+    with database(path) as db:
+        return dict(db.execute("select recipient,count(*) from messages where status='pending' and recipient in ("+','.join('?' for _ in addresses)+') group by recipient',addresses))
 
 def acknowledge(path,ident):
     with database(path) as db:

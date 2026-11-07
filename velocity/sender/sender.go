@@ -353,11 +353,12 @@ type Sender struct {
 	Warmups map[string]*Warmup `json:"warmups"`
 	DKIM    *DKIMSettings      `json:"dkim"`
 
-	lock          sync.Mutex
-	lastSave      time.Time
-	nextConnID    uint64
-	connAvailable *sync.Cond
-	trackingIDs   map[string][]string
+	lock               sync.Mutex
+	lastSave           time.Time
+	nextConnID         uint64
+	connAvailable      *sync.Cond
+	connectionPriority connectionPriority
+	trackingIDs        map[string][]string
 }
 
 var mainSender *Sender
@@ -499,7 +500,7 @@ func (s *Sender) checkIdle() {
 				}
 			}
 		}
-		if founddefer || ismin {
+		if founddefer || ismin || len(s.connectionPriority.waiters) > 0 {
 			s.connAvailable.Broadcast()
 		}
 		s.lock.Unlock()
@@ -693,6 +694,8 @@ func (s *Sender) getMTA(settingsid string) *MTA {
 func (s *Sender) GetConn(settingsid string, ud UserData, campid string, mxindex int, cancelcb func() bool) (bool, error, string, ConnKey, uint64, *SenderConn, *MTASettings) {
 	s.lock.Lock()
 	defer s.lock.Unlock()
+	waiter := s.connectionPriority.add(transactionalDelivery(ud))
+	defer func() { s.connectionPriority.remove(waiter); s.connAvailable.Broadcast() }()
 
 	emptyconnkey := ConnKey{}
 
@@ -708,6 +711,10 @@ func (s *Sender) GetConn(settingsid string, ud UserData, campid string, mxindex 
 	domain := email[strings.IndexRune(email, '@')+1:]
 
 	for {
+		s.connectionPriority.reset(waiter)
+		if cancelcb != nil && cancelcb() {
+			return true, errors.New("canceled"), "", emptyconnkey, 0, nil, nil
+		}
 		// what IPs are available...
 		availIPs := mta.Settings.allIPs
 		if !ipsettings.AllIPs && len(ipsettings.IPList) > 0 {
@@ -841,13 +848,19 @@ func (s *Sender) GetConn(settingsid string, ud UserData, campid string, mxindex 
 					mta.ipConns[key] = conns
 				}
 
-				if !s.overLimit(mapkey, mta, limits, len(conns.busy)) {
+				if !s.overLimit(mapkey, mta, limits, 0) {
+					scope := connectionScope{mta: mta, key: key}
+					s.connectionPriority.eligible(scope, waiter)
+					if !s.connectionPriority.turn(scope, waiter) || s.overLimit(mapkey, mta, limits, len(conns.busy)) {
+						continue
+					}
 					for connid, conn := range conns.idle {
 						if conn.mxdomain == mxdomain {
 							conns.busy[connid] = conn
 							delete(conns.idle, connid)
 							conn.lastUsed = time.Now()
 							limits.lastAttempt = conn.lastUsed
+							s.connectionPriority.granted(scope, waiter)
 							return false, nil, mapkey, key, connid, conn, mta.Settings
 						}
 					}
@@ -857,6 +870,7 @@ func (s *Sender) GetConn(settingsid string, ud UserData, campid string, mxindex 
 						conns.busy[s.nextConnID] = conn
 						conn.lastUsed = time.Now()
 						limits.lastAttempt = conn.lastUsed
+						s.connectionPriority.granted(scope, waiter)
 						return false, nil, mapkey, key, s.nextConnID, conn, mta.Settings
 					}
 				}

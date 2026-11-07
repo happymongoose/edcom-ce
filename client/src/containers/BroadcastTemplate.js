@@ -1,3 +1,6 @@
+import TemplateHeader from '../components/TemplateHeader';
+import BroadcastSubjectSettings from '../components/BroadcastSubjectSettings';
+import PersistentEditorTabs from '../components/PersistentEditorTabs';
 import React, { Component } from "react";
 import withLoadSave from "../components/LoadSave";
 import LoaderPanel from "../components/LoaderPanel";
@@ -89,7 +92,7 @@ class BroadcastTemplate extends Component {
   }
 
   handleChange = event => {
-    this.props.update({[event.target.id]: {$set: event.target.value}});
+    this.update({[event.target.id]: {$set: event.target.value}});
   }
 
   updateEmails = emails => {
@@ -174,12 +177,6 @@ class BroadcastTemplate extends Component {
           backText="Edit Settings"
           link={'/broadcasts/settings?id=' + this.props.id}
           onLinkClick={this.onLinkClick}
-          preheader={
-            !ro && this.props.data.type !== 'raw' ?
-              <Preheader obj={this.props.data} onChange={this.handleChange} black />
-            :
-              undefined
-          }
           buttons={this.wizardNavbarButtons()} user={this.props.user} />
         <EDFormSection onSubmit={this.handleSubmit} nospace noShadow>
           <TestLog show={this.state.showTestLog} onClose={this.testLogClosed} />
@@ -196,19 +193,24 @@ class BroadcastTemplate extends Component {
 	      lasttest={this.props.lasttest}
 	    />
 	  </span>
-          {
-            this.props.data.type &&
-              <div style={{height: '52px'}}/>
-          }
+          <div style={{height:'52px'}}/>
+          <PersistentEditorTabs id="broadcast-editor" identity={this.props.id+':'+this.props.loggedInUID+':'+this.props.loggedInImpersonate}
+            initialTab="content" tabs={[{key:'details',label:'Email details'},{key:'content',label:'Email content'}]}>
+            <div className="container" style={{maxWidth:1100,textAlign:'left'}}>
+              <TemplateHeader user={this.props.user} data={this.props.data} update={this.update} readOnly={ro} fields={this.props.allfields}/>
+              <BroadcastSubjectSettings data={this.props.data} update={this.update} readOnly={ro} available={this.props.user && this.props.user.broadcast_subject_tests_enabled}/>
+              {!ro && this.props.data.type!=='raw' && <Preheader obj={this.props.data} onChange={this.handleChange}/>}
+            </div>
+            <div>
           {
             !this.props.data.type?
-              <TemplateEditor fixed user={this.props.user} data={this.props.data} update={this.update} readOnly={ro} fields={this.props.allfields} />
+              <TemplateEditor user={this.props.user} data={this.props.data} update={this.update} readOnly={ro} fields={this.props.allfields} />
             :
               this.props.data.type === 'beefree' ?
                 <TemplateBeefreeEditor data={this.props.data} update={this.update}
                   onChange={() => this.setState({changed: true})}
                   setSaveCB={cb => this._saveCB = cb}
-                  fullScreen={true}
+                  fullScreen={false}
                   readOnly={ro} fields={this.props.allfields} loggedInImpersonate={this.props.loggedInImpersonate}
                   user={this.props.user} nospace />
                 :
@@ -217,6 +219,8 @@ class BroadcastTemplate extends Component {
                 :
                   <TemplateWYSIWYGEditor setSaveCB={cb => this._saveCB = cb} data={this.props.data} update={this.update} readOnly={ro} fields={this.props.allfields} loggedInUID={this.props.loggedInUID} loggedInCookie={this.props.loggedInCookie} loggedInImpersonate={this.props.loggedInImpersonate} nospace />
           }
+            </div>
+          </PersistentEditorTabs>
         </EDFormSection>
       </LoaderPanel>
     );

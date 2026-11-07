@@ -319,6 +319,7 @@ type SettingsCmd struct {
 }
 
 type SendListsCmd struct {
+	DeliveryClass string `json:"deliveryclass,omitempty"`
 	APICmd
 	ListURLs     []string       `json:"listurls"`
 	ListData     string         `json:"listdata"`
@@ -1244,6 +1245,9 @@ func (h *handler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		defer r.Body.Close()
 
 		err = decoder.Decode(&sendlists)
+		if err == nil && sendlists.DeliveryClass != "" && sendlists.DeliveryClass != "bulk" && sendlists.DeliveryClass != "transactional" {
+			err = fmt.Errorf("invalid delivery class")
+		}
 		cmd = &sendlists.APICmd
 	case "/cancel":
 		decoder := json.NewDecoder(r.Body)

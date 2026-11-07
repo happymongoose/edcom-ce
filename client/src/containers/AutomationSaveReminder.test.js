@@ -109,13 +109,28 @@ it('still offers the reminder when browser preference storage is unavailable', (
     if (excluded) axios.post.mockImplementation(() => Promise.reject({response: {data: {description: 'Contact matches an exit rule'}}}));
     const input = container.querySelector('input[placeholder="Existing contact email"]');
     TestUtils.Simulate.change(input, {target: {value: 'disposable@example.invalid'}});
-    let form = input.parentNode;
-    while (form.tagName !== 'FORM') form = form.parentNode;
-    TestUtils.Simulate.submit(form);
+    click(container.querySelector('#automation-editor-tab-activity'));
+    expect(container.querySelector('#automation-editor-panel-activity').hidden).toBe(false);
+    expect(container.querySelector('form form')).toBe(null);
+    input.checkValidity=jest.fn(()=>true);
+    click(button(container, 'Enrol Contact'));
+    expect(input.checkValidity).toHaveBeenCalledTimes(1);
     await tick();
     expect(axios.post.mock.calls[0]).toEqual(['/api/automations/test/enrolments', {email: 'disposable@example.invalid'}]);
     expect(axios.patch).not.toHaveBeenCalled();
     expect(notify.show).toHaveBeenCalledWith(excluded ? 'Contact matches an exit rule' : 'Contact enrolled', excluded ? 'error' : 'success');
     expect(dialog()).toBe(null);
   });
+});
+
+it('validates an activity email without submitting or saving the automation form',async()=>{
+  await mount();
+  click(container.querySelector('#automation-editor-tab-activity'));
+  const input=container.querySelector('#automation-enrol-email');
+  TestUtils.Simulate.change(input,{target:{value:'invalid address'}});
+  input.checkValidity=jest.fn(()=>false);input.reportValidity=jest.fn();
+  click(button(container,'Enrol Contact'));
+  expect(input.reportValidity).toHaveBeenCalledTimes(1);
+  expect(axios.post).not.toHaveBeenCalled();
+  expect(axios.patch).not.toHaveBeenCalled();
 });

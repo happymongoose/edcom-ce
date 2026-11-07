@@ -1008,7 +1008,10 @@ def send_backend_mail(
     source_id: str | None = None,
     source_ids: JsonObj | None = None,
     metadata: JsonObj | None = None,
+    delivery_class: str = "bulk",
 ) -> bool:
+    if delivery_class not in ("bulk", "transactional"):
+        raise ValueError("Invalid internal delivery class")
     demo, imagebucket, bodydomain, headers, fromencoding, subjectencoding, usedkim = (
         get_frontend_params(db, usercid)
     )
@@ -1258,6 +1261,7 @@ def send_backend_mail(
                 json={
                     "id": campid,
                     "sendid": shortuuid.uuid(),
+                    "deliveryclass": delivery_class,
                     "domaincounts": {domain: 1},
                     "from": fromaddr,
                     "returnpath": returnpath,

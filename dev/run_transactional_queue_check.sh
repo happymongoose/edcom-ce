@@ -38,7 +38,7 @@ API_ID=$(docker create --memory 2g --cpus 2 --network "$NETWORK" \
     python /scripts/run_db_migrations.py
     cd /test
     python setup.py
-    python -m unittest -v test_interactive_queue test_transactional_queue
+    python -m unittest -v test_interactive_queue test_transactional_queue test_priority_workers
     python /devtools/benchmark_transactional_queue.py
   ')
 docker start -a "$API_ID"

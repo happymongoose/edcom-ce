@@ -1,0 +1,3 @@
+.persistent-editor-tabs > .nav-tabs{margin-bottom:20px;text-align:left;}
+.persistent-editor-tabs > [hidden]{display:none !important;}
+.persistent-editor-tabs > .nav-tabs [role=tab]:focus{outline:2px solid #337ab7;outline-offset:-2px;}

@@ -34,7 +34,7 @@ SPLIT = os.environ.get('transactional_task_queue', '').lower() in ('true', '1')
 BATCHES, PER_BATCH = 8, 100
 HTTP_DELAY, DELIVERY_DELAY = 2, .04
 report = {'reserved_transactional_worker': SPLIT, 'bulk_recipients': BATCHES * PER_BATCH,
-          'bulk_workers': 1, 'transactional_workers': int(SPLIT),
+          'total_worker_slots': 2, 'bulk_worker_slots': 1 if SPLIT else 2, 'reserved_transactional_slots': int(SPLIT),
           'bulk_http_delay_seconds': HTTP_DELAY, 'fake_recipient_delay_seconds': DELIVERY_DELAY}
 case = TestBase(); case.setUp()
 db, cid = case.db, case.user_cookie['cid']
@@ -75,6 +75,7 @@ class Sink(BaseHTTPRequestHandler):
             if self.path == '/settings':
                 self.send_response(200); self.end_headers(); return
             assert self.path == '/send-lists', self.path
+            assert obj.get('deliveryclass', 'bulk') == ('transactional' if 'listdata' in obj else 'bulk')
             if 'listdata' in obj:
                 rows = list(MPDictReader(io.BytesIO(base64.b64decode(obj['listdata']))))
             else:
@@ -138,11 +139,25 @@ try:
     for n in range(BATCHES * PER_BATCH): writer.writerow({'Email': 'bulk-%d@example.invalid' % n})
     listkey = 'lists/slow-bulk.blk'
     s3_write(os.environ['s3_databucket'], listkey, contents.getvalue())
-    for lane in (['celery', 'transactional'] if SPLIT else ['celery']):
-        workers.append(subprocess.Popen(['celery', '-A', 'api.app.tasks', 'worker', '--loglevel=WARNING',
-            '--concurrency=1', '--queues='+lane, '--hostname='+lane+'@%h', '--without-gossip', '--without-mingle'],
+    if SPLIT:
+        workers.append(subprocess.Popen([sys.executable, '-m', 'api.shared.priority_workers'],
             cwd='/', stdout=log, stderr=subprocess.STDOUT, env=os.environ.copy()))
-    wait_for(lambda: len(tasks.control.ping(timeout=1)) == len(workers), 'readiness', 60)
+    else:
+        workers.append(subprocess.Popen(['celery', '-A', 'api.app.tasks', 'worker', '--loglevel=WARNING',
+            '--concurrency=2', '--queues=celery,interactive,transactional', '--hostname=shared@%h',
+            '--without-gossip', '--without-mingle'], cwd='/', stdout=log, stderr=subprocess.STDOUT,
+            env=os.environ.copy()))
+    wait_for(lambda: len(tasks.control.ping(timeout=1)) == (2 if SPLIT else 1), 'readiness', 60)
+    import socket
+    control = '/devtools/release_tools/worker_control.py'
+    discovered = json.loads(subprocess.check_output([sys.executable, control, 'discover',
+        json.dumps([socket.gethostname()])], text=True, env=dict(os.environ,PYTHONPATH='/')).splitlines()[-1])
+    assert len(discovered) == (2 if SPLIT else 1)
+    for mode in ('cancel', 'resume'):
+        controlled = json.loads(subprocess.check_output([sys.executable, control, mode,
+            json.dumps(discovered)], text=True, env=dict(os.environ,PYTHONPATH='/')).splitlines()[-1])
+        assert controlled['controlled_workers'] == len(discovered)
+    report['worker_discovery_cancel_resume_verified'] = True
     data = {'policytype': 'mta', 'sinkid': sinkid, 'sendid': 'slow-bulk', 'from': 'sender@example.invalid',
             'fromdomain': 'example.invalid', 'replyto': 'sender@example.invalid', 'subject': 'Fake bulk',
             'template': 'templates/slow-bulk.html', 'listkey': listkey, 'settingsid': policyid}

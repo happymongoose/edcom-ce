@@ -1,3 +1,4 @@
+import PersistentEditorTabs from '../components/PersistentEditorTabs';
 import React, { Component } from "react";
 import withLoadSave from "../components/LoadSave";
 import LoaderPanel from "../components/LoaderPanel";
@@ -147,6 +148,9 @@ class TransactionalTemplate extends Component {
         <SaveNavbar title="Edit Template" user={this.props.user} buttons={this.navbarButtons()}
           isSaving={this.props.isSaving} onBack={this.goBack} id={this.props.id}>
           <EDFormSection onSubmit={this.handleSubmit} formRef={this.props.formRef} nobottomspace={true}>
+            <PersistentEditorTabs id="transactional-editor" identity={this.props.id+':'+this.props.loggedInUID+':'+this.props.loggedInImpersonate}
+              initialTab="content" tabs={[{key:'details',label:'Email details'},{key:'content',label:'Email content'}]}>
+            <div>
             <EDFormBox>
               <FormControlLabel
                 id="name"
@@ -156,7 +160,7 @@ class TransactionalTemplate extends Component {
                 required={true}
               />
               <div className="space20"/>
-              <TemplateHeader user={this.props.user} data={this.props.data} update={this.props.update} transactional={true} />
+              <TemplateHeader user={this.props.user} data={this.props.data} update={this.update} transactional={true} />
               <ControlLabel className="space20">Message Tag</ControlLabel>
               <Select2
                 id="tag"
@@ -193,7 +197,7 @@ class TransactionalTemplate extends Component {
                   this.props.data.type !== 'raw' &&
                     <FormControlLabel
                       id="preheader"
-                      label="Prevew text pre-header (optional)"
+                      label="Preview text (optional)"
                       obj={this.props.data}
                       onChange={this.onChange}
                     />
@@ -212,6 +216,8 @@ class TransactionalTemplate extends Component {
                 />
               </Col>
             </Row>
+            </div>
+            <div>
             <FormGroup className={this.props.data.type === 'beefree' ? "nobottomspace" : ""}>
               {
                 !this.props.data.type?
@@ -231,6 +237,8 @@ class TransactionalTemplate extends Component {
                         loggedInCookie={this.props.loggedInCookie} loggedInImpersonate={this.props.loggedInImpersonate} transactional={true} />
               }
             </FormGroup>
+            </div>
+            </PersistentEditorTabs>
           </EDFormSection>
         </SaveNavbar>
       </LoaderPanel>

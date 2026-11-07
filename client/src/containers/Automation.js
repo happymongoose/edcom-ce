@@ -1,3 +1,4 @@
+import PersistentEditorTabs from '../components/PersistentEditorTabs';
 import React, { Component } from "react";
 import { Button, DropdownButton, FormControl, MenuItem, Modal, Panel, PanelGroup } from "react-bootstrap";
 import axios from "axios";
@@ -1243,6 +1244,15 @@ class Automation extends Component {
     );
   }
 
+  submitActivity = (event,action) => {
+    event.preventDefault();event.stopPropagation();
+    let group=event.currentTarget;
+    while(group && (!group.classList || !group.classList.contains('form-inline')))group=group.parentElement;
+    const input=group && group.querySelector('input');
+    if(input && typeof input.checkValidity==='function' && !input.checkValidity()) {if(input.reportValidity)input.reportValidity();return;}
+    return action(event);
+  }
+
   renderEnrolments() {
     const data = this.props.data;
     const summary = (this.props.enrolmentsData && this.props.enrolmentsData.summary) || automationEnrolmentCounts(this.props.enrolments || []);
@@ -1270,9 +1280,9 @@ class Automation extends Component {
               Active {summary.active || 0} / Enrolled {summary.enrolled || 0}
             </span>
           </h4>
-          <form className="form-inline" onSubmit={this.enrolContact}>
+          <div className="form-inline" role="group" aria-label="Enrol a contact" onKeyDown={event=>{if(event.key==='Enter')this.submitActivity(event,this.enrolContact);}}>
             <FormControl
-              type="email"
+              type="email" form="automation-activity-actions" id="automation-enrol-email" aria-label="Existing contact email"
               value={this.state.enrolEmail}
               onChange={this.enrolEmailChange}
               placeholder="Existing contact email"
@@ -1281,19 +1291,19 @@ class Automation extends Component {
             />
             {' '}
             <LoaderButton
-              type="submit"
+              type="button" onClick={event=>this.submitActivity(event,this.enrolContact)}
               bsStyle="primary"
               text="Enrol Contact"
               loadingText="Enrolling..."
               isLoading={this.state.isEnrolling}
               disabled={this.state.isEnrolling || !this.state.enrolEmail.trim()}
             />
-          </form>
+          </div>
         </div>
         <div className="flex-items space-between" style={{gap: '12px', marginTop: '14px'}}>
-          <form className="form-inline" onSubmit={this.searchEnrolments}>
+          <div className="form-inline" role="group" aria-label="Search enrolments" onKeyDown={event=>{if(event.key==='Enter')this.submitActivity(event,this.searchEnrolments);}}>
             <FormControl
-              type="email"
+              type="email" form="automation-activity-actions" id="automation-search-enrolment" aria-label="Search enrolled email"
               value={this.state.enrolmentSearch}
               onChange={this.enrolmentSearchChange}
               placeholder="Search enrolled email"
@@ -1302,14 +1312,14 @@ class Automation extends Component {
             />
             {' '}
             <LoaderButton
-              type="submit"
+              type="button" onClick={event=>this.submitActivity(event,this.searchEnrolments)}
               bsStyle="default"
               text="Search"
               loadingText="Searching..."
               isLoading={this.state.isSearchingEnrolments}
               disabled={this.state.isSearchingEnrolments || !this.state.enrolmentSearch.trim()}
             />
-          </form>
+          </div>
           <div>
             <Button href={this.impersonatedHref(fullActiveHref)} target="_blank" rel="noopener noreferrer">
               Show all active contacts
@@ -2021,6 +2031,33 @@ class Automation extends Component {
                   <p>Not published</p>
               }
             </EDFormBox>
+            <PersistentEditorTabs id="automation-editor" identity={this.props.id+':'+this.props.loggedInUID+':'+this.props.loggedInImpersonate}
+              initialTab="workflow" tabs={[{key:'workflow',label:'Workflow'},{key:'settings',label:'Settings'},{key:'activity',label:'Activity'}]}>
+              <div>
+            {this.renderEmails()}
+            {this.renderPreflight()}
+            <AutomationWorkflowEditor
+              automationId={this.props.id}
+              automations={this.props.automations || []}
+              nodes={nodes}
+              publishedNodes={(data.published && data.published.nodes) || []}
+              publishedRevision={data.published_revision || 0}
+              moveDecisions={data.draft.moves || {}}
+              emails={this.props.emails || []}
+              lists={this.props.lists || []}
+              tags={this.props.tags || []}
+              entryTags={entryTagValues(data.entry)}
+              update={this.props.update}
+              nodeContactCount={node => automationNodeContactCount(
+                node,
+                (data.draft && data.draft.nodes) || [],
+                (data.published && data.published.nodes) || [],
+                (this.props.enrolmentsData && this.props.enrolmentsData.summary) || {}
+              )}
+              renderNodeContactCount={this.renderNodeContactCount.bind(this)}
+            />
+              </div>
+              <div>
             <EDFormBox space>
               <h4>Entry</h4>
               {_.map(entryTriggers(data.entry), (trigger, index, triggers) => this.renderEntryTrigger(trigger, index, triggers.length))}
@@ -2052,30 +2089,12 @@ class Automation extends Component {
                 onEditingChange={exitRuleEditing => this.setState({exitRuleEditing})}
                 onChange={rules => this.props.update({exit_rules: {$set: rules}})} />
             </EDFormBox>
-            {this.renderEmails()}
-            {this.renderPreflight()}
-            <AutomationWorkflowEditor
-              automationId={this.props.id}
-              automations={this.props.automations || []}
-              nodes={nodes}
-              publishedNodes={(data.published && data.published.nodes) || []}
-              publishedRevision={data.published_revision || 0}
-              moveDecisions={data.draft.moves || {}}
-              emails={this.props.emails || []}
-              lists={this.props.lists || []}
-              tags={this.props.tags || []}
-              entryTags={entryTagValues(data.entry)}
-              update={this.props.update}
-              nodeContactCount={node => automationNodeContactCount(
-                node,
-                (data.draft && data.draft.nodes) || [],
-                (data.published && data.published.nodes) || [],
-                (this.props.enrolmentsData && this.props.enrolmentsData.summary) || {}
-              )}
-              renderNodeContactCount={this.renderNodeContactCount.bind(this)}
-            />
+              </div>
+              <div>
             {this.renderEnrolments()}
             {canViewAutomationDiagnostics(this.props) ? this.renderHistory() : null}
+              </div>
+            </PersistentEditorTabs>
           </EDFormSection>
         </LoaderPanel>
         </fieldset>

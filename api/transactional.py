@@ -700,7 +700,7 @@ class Send(object):
         req.context["result"] = {"tag": tag, "to": doc["to"], "result": "ok"}
 
 
-@tasks.task(priority=LOW_PRIORITY)
+@tasks.task(priority=HIGH_PRIORITY)
 def send_txn(company: JsonObj, data: JsonObj) -> None:
     with open_db() as db:
         mycid = None
@@ -882,6 +882,7 @@ def send_txn(company: JsonObj, data: JsonObj) -> None:
                 campid=campid,
                 toname=data["toname"],
                 raise_err=True,
+                delivery_class="transactional",
             )
             log.info(
                 "Transactional message %s for customer %s processed by backend; delivered=%s",

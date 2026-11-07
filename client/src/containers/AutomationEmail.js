@@ -1,3 +1,4 @@
+import PersistentEditorTabs from '../components/PersistentEditorTabs';
 import AutomationSubjectTests from './AutomationSubjectTests';
 import React, { Component } from "react";
 import { Button, Row, Col } from "react-bootstrap";
@@ -133,10 +134,12 @@ class AutomationEmail extends Component {
     }
 
     if (!this.props.data.name || !this.props.data.name.trim()) {
+      if(this.editorTabs)this.editorTabs.select('details');
       notify.show('Email name is required', 'error');
       return false;
     }
     if (!this.props.data.subject || !this.props.data.subject.trim()) {
+      if(this.editorTabs)this.editorTabs.select('details');
       notify.show('Subject is required', 'error');
       return false;
     }
@@ -261,7 +264,7 @@ class AutomationEmail extends Component {
           update={this.update}
           onChange={() => this.setState({changed: true})}
           setSaveCB={cb => this._saveCB = cb}
-          fullScreen={true}
+          fullScreen={false}
           fields={this.props.allfields}
           loggedInImpersonate={this.props.loggedInImpersonate}
           user={this.props.user}
@@ -321,6 +324,10 @@ class AutomationEmail extends Component {
           </span>
           <Prompt when={this.state.changed} message="Are you sure you want to exit without saving?" />
           <EDFormSection onSubmit={this.handleSubmit} formRef={this.props.formRef}>
+            <PersistentEditorTabs ref={tabs=>{this.editorTabs=tabs;}} id="automation-email-editor"
+              identity={this.props.data.id+':'+this.props.loggedInUID+':'+this.props.loggedInImpersonate}
+              initialTab="content" tabs={[{key:'details',label:'Email details'},{key:'content',label:'Email content'}]}>
+              <div>
             <EDFormBox>
               <FormControlLabel
                 id="name"
@@ -398,9 +405,13 @@ class AutomationEmail extends Component {
                 </Col>
               </Row>
             </EDFormBox>
+              </div>
+              <div>
             <EDFormBox space>
               {this.renderEditor()}
             </EDFormBox>
+              </div>
+            </PersistentEditorTabs>
           </EDFormSection>
           </div>
         </LoaderPanel>

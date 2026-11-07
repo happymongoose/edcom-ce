@@ -20,9 +20,18 @@ MAX_BATCH=50
 MAX_STORED_REPORTS=2000
 MAX_STORED_BYTES=64*1024*1024
 MAX_MAIL_RECEIPTS=100000
+COLLECTION_INTERVALS=(60,120,240,360)
+DEFAULT_COLLECTION_INTERVAL=120
 
 def now():return datetime.now(timezone.utc)
 def stamp(value=None):return (value or now()).isoformat()
+def next_collection_at(owner,config,state,backlog=False):
+    interval=config.get('collection_interval_minutes',DEFAULT_COLLECTION_INTERVAL)
+    errors=min(int(state.get('consecutive_errors',0)),8)
+    minutes=min(interval,15*2**(errors-1)) if errors else 5 if backlog else interval
+    stagger=int(hashlib.sha256(owner.encode()).hexdigest()[:8],16)%121
+    return stamp(now()+timedelta(minutes=minutes,seconds=stagger))
+
 def installed(db):return bool(db.single("select to_regclass('dmarc_mailboxes')"))
 def authorize(req,write=False):
     if req.context.get('api') or not req.context.get('uid') or not req.context['db'].get_cid():
@@ -36,7 +45,7 @@ def current(db,owner,lock=False):
     return db.row('select id,revision,data,secret from dmarc_mailboxes where owner_cid=%s'+(' for update' if lock else ''),owner)
 
 def validated(doc):
-    allowed={'label','report_address','imap_host','imap_port','username','password','domains','enabled'}
+    allowed={'label','report_address','imap_host','imap_port','username','password','domains','enabled','collection_interval_minutes'}
     if not isinstance(doc,dict) or set(doc)-allowed:raise falcon.HTTPBadRequest(title='Invalid mailbox settings')
     for name in ('label','report_address','imap_host','username','password'):
         if name in doc and (not isinstance(doc[name],str) or len(doc[name])>1024 or any(ord(c)<32 for c in doc[name])):
@@ -57,10 +66,13 @@ def validated(doc):
     if type(doc.get('imap_port',993)) is not int or doc.get('imap_port',993)!=993:
         raise falcon.HTTPBadRequest(title='IMAP requires certificate-verified TLS on port 993')
     if type(doc.get('enabled',True)) is not bool:raise falcon.HTTPBadRequest(title='Invalid enabled setting')
+    interval=doc.get('collection_interval_minutes',DEFAULT_COLLECTION_INTERVAL)
+    if type(interval) is not int or interval not in COLLECTION_INTERVALS:
+        raise falcon.HTTPBadRequest(title='Choose an inbox check interval of one, two, four or six hours')
     username=doc.get('username','').strip()
     if not username:raise falcon.HTTPBadRequest(title='A mailbox username is required')
     return {'label':doc.get('label','').strip()[:120] or address,'report_address':address,
-            'imap_host':host,'imap_port':993,'username':username,'enabled':doc.get('enabled',True)},domains,doc.get('password','')
+            'imap_host':host,'imap_port':993,'username':username,'enabled':doc.get('enabled',True),'collection_interval_minutes':interval},domains,doc.get('password','')
 
 def save(db,owner,actor,doc):
     config,domains,password=validated(doc)
@@ -77,6 +89,8 @@ def save(db,owner,actor,doc):
         reset=changed or sorted(old_domains)!=domains
         config['state']={} if reset else dict(old[2].get('state',{}))
         config['state'].update(status='queued' if config['enabled'] else 'paused',error_code=None)
+        if not reset and config['enabled'] and old[2].get('handover',{}).get('enabled'):
+            for key in ('handover','managed_state','managed_next_due_at'):config[key]=old[2].get(key)
         config['next_due_at']=stamp()
         db.execute("""insert into dmarc_mailboxes(owner_cid,id,data,secret) values(%s,%s,%s,%s)
             on conflict(owner_cid) do update set id=excluded.id,revision=dmarc_mailboxes.revision+1,
@@ -94,15 +108,17 @@ def domain_view(db,owner,address):
     result=[]
     profile=current(db,owner)
     is_managed=bool(profile and profile[2].get('mode')=='managed' and managed.installed(db))
+    overlap=bool(profile and profile[2].get('handover',{}).get('enabled') and managed.installed(db))
     domains=list(db.execute('select domain,challenge,verified_at,proof from dmarc_domains where owner_cid=%s and enabled order by domain',owner))
     for name,challenge,verified,proof in domains:
         report_address=db.single('select managed_alias from dmarc_domains where owner_cid=%s and domain=%s',owner,name) if is_managed else address
+        pending_address=db.single('select managed_alias from dmarc_domains where owner_cid=%s and domain=%s',owner,name) if overlap else None
         report_address=report_address or address
         dest=report_address.rsplit('@',1)[-1]
         result.append({'domain':name,'verified_at':stamp(verified) if verified else None,'proof':proof,
             'verification_record':{'name':'_edcom-dmarc.'+name,'type':'TXT','value':'edcom-dmarc-verification='+challenge},
             'report_uri':'mailto:'+report_address,
-            'managed':is_managed,
+            'managed':is_managed,'managed_report_uri':'mailto:'+pending_address if pending_address else None,
             'external_authorization':None if dest==name or is_managed else {'name':name+'._report._dmarc.'+dest,'type':'TXT','value':'v=DMARC1'}})
     return result
 
@@ -111,7 +127,8 @@ def overview(db,owner):
     row=current(db,owner)
     if not row:return {'installed':True,'configured':False,'domains':[],'reports':[],'managed':managed.availability(db)}
     identity,revision,data,secret=row
-    public={k:data.get(k) for k in ('mode','label','report_address','imap_host','imap_port','username','enabled','state','next_due_at')}
+    public={k:data.get(k) for k in ('mode','label','report_address','imap_host','imap_port','username','enabled','state','next_due_at','collection_interval_minutes','handover','managed_state','managed_next_due_at')}
+    public['collection_interval_minutes']=data.get('collection_interval_minutes',DEFAULT_COLLECTION_INTERVAL)
     public['password_configured']=bool(secret)
     reports=[dict(value,report_key=key,received_at=stamp(created)) for key,value,created in db.execute(
         "select report_key,data - 'rows',created_at from dmarc_reports where owner_cid=%s order by created_at desc limit 100",owner)]
@@ -120,9 +137,11 @@ def overview(db,owner):
                datetime.fromisoformat(data['next_due_at'])<now()-timedelta(minutes=15))
     if data.get('mode')=='managed':
         last=data.get('state',{}).get('collector_checked_at') or data.get('next_due_at')
-        stale=bool(data.get('enabled') and (not last or datetime.fromisoformat(last)<now()-timedelta(minutes=15)))
+        due=data.get('next_due_at')
+        stale=bool(data.get('enabled') and (not last or datetime.fromisoformat(last)<now()-timedelta(minutes=5)
+                   or (due and datetime.fromisoformat(due)<now()-timedelta(minutes=5))))
     managed_review=0
-    if data.get('mode')=='managed':
+    if data.get('mode')=='managed' or data.get('handover',{}).get('enabled'):
         managed_review=db.single("select count(*) from dmarc_mail_receipts where owner_cid=%s and mailbox_id=%s and (data->>'status' in ('unrecognised','conflict','quota_exceeded') or coalesce((data->'counts'->>'outside_scope')::int,0)>0)",owner,identity)
     receipt_capacity=db.single('select count(*) from dmarc_mail_receipts where owner_cid=%s',owner)>=MAX_MAIL_RECEIPTS
     return {'installed':True,'configured':True,'receipt_capacity_reached':receipt_capacity,'managed_review_messages':managed_review,'managed':managed.availability(db),'collector_stale':stale,'mailbox':public,'domains':domain_view(db,owner,data['report_address']),
@@ -164,6 +183,7 @@ def request_collection(db,owner,actor):
         if last and now()-datetime.fromisoformat(last)<timedelta(seconds=60):
             raise falcon.HTTPTooManyRequests(title='Please wait one minute before requesting another check')
         data['last_requested_at']=stamp();data['next_due_at']=stamp()
+        if data.get('handover',{}).get('enabled'):data['managed_next_due_at']=stamp()
         data['state']=dict(data.get('state',{}),status='queued')
         db.execute('update dmarc_mailboxes set data=%s where owner_cid=%s',data,owner)
         audit(db,owner,'collection_requested',actor)
@@ -188,6 +208,7 @@ def ingest(db,owner,identity,revision,uidvalidity,uid,raw,expected_domain=None):
             and not db.single('select 1 from dmarc_mail_receipts where owner_cid=%s and mailbox_id=%s and uidvalidity=%s and uid=%s',owner,identity,uidvalidity,uid)):
             return {'status':'quota_exceeded','error_code':'receipt_capacity',
                 'counts':{'imported':0,'duplicate':0,'conflict':0,'outside_scope':0,'quota_exceeded':1}}
+        if expected_domain is not None and row[2].get('mode')!='managed' and not row[2].get('handover',{}).get('enabled'):return None
         allowed={x[0] for x in db.execute('select domain from dmarc_domains where owner_cid=%s and enabled and verified_at is not null',owner)}
         counts={'imported':0,'duplicate':0,'conflict':0,'outside_scope':0,'quota_exceeded':0};usage=None
         for report in reports:
@@ -208,10 +229,12 @@ def ingest(db,owner,identity,revision,uidvalidity,uid,raw,expected_domain=None):
             counts['imported']+=1
         receipt={'status':'unrecognised' if error else 'quota_exceeded' if counts['quota_exceeded'] else 'conflict' if counts['conflict'] else 'processed',
                  'error_code':error,'counts':counts}
+        if expected_domain is not None:receipt['managed_domain']=expected_domain
         db.execute("""insert into dmarc_mail_receipts(owner_cid,mailbox_id,uidvalidity,uid,data) values(%s,%s,%s,%s,%s)
             on conflict(owner_cid,mailbox_id,uidvalidity,uid) do update set data=excluded.data""",owner,identity,uidvalidity,uid,receipt)
-        data=dict(row[2]);state=dict(data.get('state',{}));state.update(uidvalidity=uidvalidity,last_uid=uid)
-        data['state']=state
+        state_key='managed_state' if expected_domain is not None and row[2].get('mode')!='managed' else 'state'
+        data=dict(row[2]);state=dict(data.get(state_key,{}));state.update(uidvalidity=uidvalidity,last_uid=uid)
+        data[state_key]=state
         db.execute('update dmarc_mailboxes set data=%s where owner_cid=%s and revision=%s',data,owner,revision)
         return receipt
 
@@ -228,7 +251,7 @@ def _collect(db,owner):
     identity,revision,config,secret=row
     if not db.single('select 1 from dmarc_domains where owner_cid=%s and enabled and verified_at is not null limit 1',owner):
         state=dict(config.get('state',{}),status='domain_verification_required',last_checked_at=stamp())
-        db.execute('update dmarc_mailboxes set data=data || %s where owner_cid=%s and revision=%s',{'state':state,'next_due_at':stamp(now()+timedelta(minutes=15))},owner,revision)
+        db.execute('update dmarc_mailboxes set data=data || %s where owner_cid=%s and revision=%s',{'state':state,'next_due_at':stamp(now()+timedelta(minutes=config.get('collection_interval_minutes',DEFAULT_COLLECTION_INTERVAL)))},owner,revision)
         return state
     state=dict(config.get('state',{}));counts={'imported':0,'duplicate':0,'conflict':0,'outside_scope':0,'unrecognised':0,'quota_exceeded':0};backlog=False
     try:
@@ -250,12 +273,14 @@ def _collect(db,owner):
                 state.update(uidvalidity=validity,last_uid=uid)
             backlog=len(uids)==MAX_BATCH
         state.update(status='warning' if counts['conflict'] or counts['quota_exceeded'] else 'connected',last_checked_at=stamp(),
-                     last_success_at=stamp(),last_counts=counts,error_code=None)
+                     last_success_at=stamp(),last_counts=counts,error_code=None,consecutive_errors=0)
     except transport.MailboxError as exc:
-        state.update(status='error',last_checked_at=stamp(),error_code=str(exc))
-    due=now()+timedelta(minutes=5 if backlog else 15)
+        state.update(status='error',last_checked_at=stamp(),error_code=str(exc),
+                     consecutive_errors=min(int(state.get('consecutive_errors',0))+1,8))
+    if counts['imported']:state['last_new_report_at']=stamp()
+    due=next_collection_at(owner,config,state,backlog)
     db.execute('update dmarc_mailboxes set data=data || %s where owner_cid=%s and revision=%s',
-               {'state':state,'next_due_at':stamp(due)},owner,revision)
+               {'state':state,'next_due_at':due},owner,revision)
     return state
 
 def tick():
@@ -269,12 +294,16 @@ def tick():
                 order by (data->>'next_due_at')::timestamptz limit 12""")]
             for owner in owners:
                 if time.monotonic()-started>120:break
+                before=current(db,owner)
                 try:collect(db,owner)
                 except Exception:
                     # Fixed diagnostic only. Never log server replies, messages or credentials.
-                    db.execute('update dmarc_mailboxes set data=data || %s where owner_cid=%s',
-                        {'state':{'status':'error','error_code':'collector_failed','last_checked_at':stamp()},
-                         'next_due_at':stamp(now()+timedelta(minutes=15))},owner)
+                    latest=current(db,owner)
+                    if not before or not latest or latest[:2]!=before[:2]:continue
+                    state=dict(latest[2].get('state',{}),status='error',error_code='collector_failed',last_checked_at=stamp())
+                    state['consecutive_errors']=min(int(state.get('consecutive_errors',0))+1,8)
+                    db.execute('update dmarc_mailboxes set data=data || %s where owner_cid=%s and id=%s and revision=%s',
+                        {'state':state,'next_due_at':next_collection_at(owner,latest[2],state)},owner,latest[0],latest[1])
         finally:db.execute('select pg_advisory_unlock(%s)',LOCK)
 
 class Overview:
@@ -292,6 +321,8 @@ class Action:
         if not isinstance(doc,dict):raise falcon.HTTPBadRequest(title='Invalid action')
         if action=='verify' and set(doc)=={'domain'}:result=verify(db,owner,doc['domain'],req.context.get('uid'))
         elif action=='collect' and not doc:result=request_collection(db,owner,req.context.get('uid'))
+        elif action=='cancel-handover' and not doc:result=managed.cancel_handover(db,owner,req.context.get('uid'))
+        elif action=='complete-handover' and doc=={'confirm_stop_imap':True} and type(doc.get('confirm_stop_imap')) is bool:result=managed.complete_handover(db,owner,req.context.get('uid'))
         elif action=='disconnect' and not doc:result=disconnect(db,owner,req.context.get('uid'))
         else:raise falcon.HTTPBadRequest(title='Invalid action')
         req.context['result']=result

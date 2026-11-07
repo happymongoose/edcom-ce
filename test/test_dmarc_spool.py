@@ -17,7 +17,9 @@ def test_envelope_routing_ignores_forged_headers_and_is_durable(tmp_path):
     assert s.pending(path)==[(ident,A,raw)]
     assert s.known(path,A) and not s.known(path,'unknown@reports.example.test')
     s.synchronize(path,[B])
-    assert not s.known(path,A) and s.pending(path)[0][1]==A
+    assert not s.known(path,A) and not s.pending(path)
+    with s.database(path) as db:
+        assert db.execute('select id,recipient,raw,status,reason from messages where id=?',(ident,)).fetchone()==(ident,A,raw,'quarantine','revoked')
     with pytest.raises(s.UnknownRecipient):s.accept(path,A,raw)
     s.quarantine(path,ident,'revoked')
     assert not s.pending(path) and s.metrics(path)['quarantine']['messages']==1
@@ -114,3 +116,13 @@ def test_hardlinked_database_rejected_without_changing_external_file(tmp_path):
     with pytest.raises(s.SpoolError):s.pending(path)
     assert sentinel.read_bytes()==b'Owned external sentinel'
     assert stat.S_IMODE(sentinel.stat().st_mode)==0o600
+
+
+def test_due_alias_filter_applies_before_batch_limit(tmp_path):
+    path=prepared(tmp_path)
+    for n in range(50):s.accept(path,A,('not due '+str(n)).encode())
+    ident=s.accept(path,B,b'due report')
+    assert s.pending(path,addresses=[B])==[(ident,B,b'due report')]
+    assert s.pending(path,addresses=[])==[]
+    with pytest.raises(s.SpoolError):s.pending(path,addresses=[A]*241)
+    assert len(s.pending(path))==50

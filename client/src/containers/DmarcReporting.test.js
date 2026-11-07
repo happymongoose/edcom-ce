@@ -100,33 +100,55 @@ describe('customer DMARC reporting',()=>{
     const view=config();view.collector_stale=true;
     axios.get.mockReturnValueOnce(Promise.resolve({data:view}));
     mount();await flush();
-    expect(div.textContent).toContain('Collection status: stale');
+    expect(div.textContent).toContain('Report checks are overdue');
     expect(div.textContent).toContain('Scheduled mailbox checks are overdue');
   });
 
-  it('allocates managed addresses without sending IMAP credentials and requires replacement confirmation',async()=>{
+  it('prepares new addresses without dropping the existing inbox or sending its credentials',async()=>{
     const view=config();view.managed={available:true,reporting_domain:'reports.example.test'};
     axios.get.mockReturnValueOnce(Promise.resolve({data:view}));
     mount();await flush();
     TestUtils.Simulate.change(div.querySelector('#mode'),{target:{id:'mode',value:'managed'}});
     await flush();
     expect(div.querySelector('#password')).toBe(null);
-    expect(button('Save managed reporting settings').disabled).toBe(true);
-    TestUtils.Simulate.change(div.querySelector('#confirm_switch'),{target:{checked:true}});
-    await flush();
-    expect(button('Save managed reporting settings').disabled).toBe(false);
-    const managed=config();managed.mailbox.mode='managed';managed.mailbox.password_configured=false;
-    managed.managed=view.managed;managed.managed_review_messages=1;managed.receipt_capacity_reached=true;managed.domains[0].report_uri='mailto:r-'+('a'.repeat(48))+'@reports.example.test';
-    axios.put.mockReturnValueOnce(Promise.resolve({data:managed}));
+    expect(button('Prepare new reporting addresses').disabled).toBe(false);
+    const overlap=config();overlap.mailbox.handover={enabled:true,status:'prepared'};
+    overlap.managed=view.managed;
+    overlap.domains[0].managed_report_uri='mailto:r-'+('a'.repeat(48))+'@reports.example.test';
+    axios.put.mockReturnValueOnce(Promise.resolve({data:overlap}));
     TestUtils.Simulate.submit(div.querySelector('form'));await flush();
     expect(axios.put.mock.calls[0][0]).toBe('/api/dmarc-reporting/managed');
-    expect(axios.put.mock.calls[0][1]).toEqual({domains:['example.test'],enabled:true,confirm_switch:true});
-    expect(div.textContent).toContain(managed.domains[0].report_uri);
+    expect(axios.put.mock.calls[0][1]).toEqual({domains:['example.test'],enabled:true,confirm_switch:false,prepare_only:true});
+    expect(div.textContent).toContain(overlap.domains[0].managed_report_uri);
+    expect(div.textContent).toContain('Your old inbox is still connected');
+    expect(div.querySelector('#password').value).toBe('');
+    expect(button('Finish changeover')).toBeDefined();
+    TestUtils.Simulate.click(button('Finish changeover'));await flush();
+    expect(axios.post).not.toHaveBeenCalled();
+    axios.post.mockReturnValueOnce(Promise.reject({response:{data:{title:'Wait for a matching report'}}}));
+    TestUtils.Simulate.click(button('Verify and finish changeover'));await flush();
+    expect(axios.post.mock.calls[0][1]).toEqual({confirm_stop_imap:true});
+    expect(div.textContent).toContain('Wait for a matching report');
+    expect(div.textContent).toContain('Your old inbox is still connected');
+  });
+  it('keeps managed storage and report-review warnings visible',async()=>{
+    const managed=config();managed.mailbox.mode='managed';managed.mailbox.password_configured=false;
+    managed.managed={available:true};managed.managed_review_messages=1;managed.receipt_capacity_reached=true;
+    managed.domains[0].report_uri='mailto:r-'+('a'.repeat(48))+'@reports.example.test';
+    axios.get.mockReturnValueOnce(Promise.resolve({data:managed}));
+    mount();await flush();
     expect(button('Check for reports now').disabled).toBe(false);
     expect(button('Stop collection').disabled).toBe(false);
     expect(div.textContent).toContain('1 incoming message could not be fully imported');
     expect(div.textContent).toContain('Pending messages are retained until processed');
     expect(div.textContent).toContain('Processing history is full');
+  });
+  it('saves a numeric inbox interval and displays the selected value',async()=>{
+    mount();await flush();
+    expect(div.querySelector('#collection_interval_minutes').value).toBe('120');
+    TestUtils.Simulate.change(div.querySelector('#collection_interval_minutes'),{target:{id:'collection_interval_minutes',value:'240'}});
+    TestUtils.Simulate.submit(div.querySelector('form'));await flush();
+    expect(axios.put.mock.calls[0][1].collection_interval_minutes).toBe(240);
   });
   it('does not offer unavailable managed reception as an active choice',async()=>{
     mount();await flush();

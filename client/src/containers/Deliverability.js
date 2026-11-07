@@ -6,8 +6,52 @@ import TitlePage from '../components/TitlePage';
 import './Deliverability.css';
 
 export const londonDate = value => value ? new Date(value).toLocaleString('en-GB', { timeZone: 'Europe/London' }) : 'None recorded';
-const groups = { all: 'All findings', dns: 'Authentication & infrastructure', blocklists: 'Blocklists', operations: 'Delivery & suppression' };
+const groups = { all: 'All findings', dns: 'Sending setup', blocklists: 'Blocklists', operations: 'Server and delivery health' };
 const safeGuidance = value => typeof value === 'string' && /^(https:\/\/(www\.rfc-editor\.org|support\.google\.com|check\.spamhaus\.org|docs\.spamhaus\.com)\/)/.test(value);
+const labels={pass:'Looks good',warning:'Needs review',failure:'Needs attention',unavailable:'Could not check',unknown:'Could not check',stale:'Check overdue','not configured':'Needs setup'};
+export const findingCopy=row=>{
+  const kind=(row.key || '').split(':')[0], e=row.evidence || {};
+  const definitions={
+    inventory:['Sending server addresses','Checks that EDCOM is using the sending servers you expect.','Ask the server administrator to compare the configured sending addresses with this list.'],
+    'signing-inventory':['Sending domain coverage','Checks that email signing is covered for each configured domain.','Ask the server administrator to review the extra or missing domains before changing the monitored list.'],
+    feedback:['Delivery and complaint updates','Delivery and complaint updates must reach EDCOM so contact records stay accurate.','Ask the server administrator to review the held updates. Check what happened before retrying anything.'],
+    admissions:['Delivery results','Checks whether EDCOM has a clear result for messages handed to the sending server.','Ask the server administrator to check the uncertain results before sending those messages again.'],
+    suppression:['Unsubscribe and complaint protection','Checks that blocked contacts stay out of marketing sends and automations.','Ask the server administrator to investigate the affected contacts and automations. Do not clear their unsubscribe or complaint status.'],
+    'sender-queue':['Sending queue and delivery updates','Checks for waiting campaigns and delivery updates on the sending server. This does not measure every individual message.','Ask the server administrator to check the sending queue and its connection to EDCOM.'],
+    'provider-feedback':['Complaint reports are not connected','Email providers can tell EDCOM when someone marks a message as spam. These connections still need setting up.','Ask the server administrator which provider complaint-report services are available for your sending domains.'],
+    'received-authentication':['Latest received test email','Shows whether one test email passed the receiving provider’s identity checks. Other providers may give different results.','Ask the server administrator to review the received test result and repeat an authorised test after any fixes.'],
+    'host-health':['Server health','Checks available disk space, memory and the services needed to keep email running.','Ask the server administrator to review the server measurements and affected services.'],
+    'managed-dmarc-receiver':['Report receiving service','Checks that EDCOM can receive reports and keep them safely until they are processed.','Ask the server administrator to check the receiving service and any reports waiting or held for review. Held messages expire after seven days; messages waiting to be processed are retained.'],
+    'operations-health':['Monitoring service','Checks that the monitoring process completed. Each finding below still needs its own result.','Ask the server administrator to check the monitoring process.'],
+    'monitor-health':['Monitoring service','Checks that the monitoring process completed within its allowed time.','Ask the server administrator to check the monitoring process.'],
+    ptr:['Sending server identity','Checks that the server address and its public name agree. Email providers use this to help recognise your server.','Ask the server hosting provider to check the server’s forward and reverse DNS records.'],
+    dmarc:['Domain email protection (DMARC)','Checks the published instructions for mail that uses your domain but fails its identity checks.','Ask whoever manages DNS to review this record against your legitimate sending services before changing the policy.'],
+    spf:['Allowed sending services (SPF)','Checks whether this server is allowed to send email for your domain.','Ask whoever manages DNS to check the authorised sending services. Keep every approved sending service included.'],
+    'spf-baseline':['Saved sending permissions','Compares the published sending permissions with the approved record.','Ask whoever manages DNS to compare the published record with the approved sending permissions.'],
+    dkim:['Email signing key (DKIM)','Checks the public key providers use to verify your email signature. A received test email is needed to check the complete signature.','Ask whoever manages DNS and the sending server to check the signing key.'],
+    'smtp-tls':['Incoming mail encryption','Checks whether the sending server’s incoming SMTP listener offers encryption. This does not check encryption for every outgoing email.','Ask the server administrator to review encryption on this incoming mail listener.'],
+    https:['Tracking link security','Checks that email tracking links have a valid HTTPS security certificate.','Ask the server administrator to check or renew the tracking link certificate.'],
+    'tracking-tls':['Tracking link security','Checks that email tracking links have a valid HTTPS security certificate.','Ask the server administrator to check or renew the tracking link certificate.'],
+    spamhaus:['Blocklist checks need setup','Checks are not active until access to the blocklist provider is configured.','This provider connection is deferred. The server administrator can set it up when suitable access is available.']
+  };
+  const item=definitions[kind];
+  const copy=item?{title:item[0],why:item[1],action:row.status==='pass'?'':item[2]}:
+    {title:row.title,why:'This check reports on one part of email delivery. Open the details for its exact scope.',action:row.recommendation};
+  if(kind==='dkim' && row.status==='warning' && e.key_bits && e.key_bits<2048)
+    copy.action='Upgrade the security key used to sign your emails. The server administrator and DNS owner need to coordinate this change.';
+  if((kind==='spf' || kind==='spf-baseline') && (e.all_authoritative_correct || e.evaluation_result==='pass') && row.status!=='pass')
+    copy.action='The published permissions are correct, but some DNS caches still have an older copy. Allow those caches to expire before editing the record again.';
+  if(kind==='managed-dmarc-receiver' && e.spool && e.spool.quarantine && e.spool.quarantine.messages)
+    copy.title=e.spool.quarantine.messages+' incoming report messages are held for review';
+  if(kind==='spamhaus' && row.status!=='not configured') {
+    copy.title='Blocklist check';
+    copy.why='Checks whether the configured provider reports this server address or domain on a blocklist.';
+    copy.action=row.status==='pass'?'':'Ask the server administrator to review the provider result and its official guidance. A failed lookup does not prove that the address is listed.';
+  }
+  copy.status=labels[row.status] || 'Could not check';
+  return copy;
+};
+
 export default class Deliverability extends Component {
   state = { view: null, unavailable: false, busy: false, error: '', message: '', group: 'all', reasons: {}, detail: null };
   allowed = (props = this.props) => !!(props.user && props.user.admin === true && !props.loggedInImpersonate);
@@ -67,19 +111,21 @@ export default class Deliverability extends Component {
   }
   findings(rows, incidents = [], historical = false) {
     return <div className="deliverability-findings">{rows.length ? rows.map(row => {
+      const copy=findingCopy(row);
       const incident = incidents.find(x => x.key === row.key && !x.resolved_at);
       return <article key={row.key} className={'deliverability-finding status-' + row.status.replace(/ /g, '-')}>
-        <div className="deliverability-finding-heading"><h3>{row.title}</h3><span className="deliverability-status">{row.status}</span></div>
+        <div className="deliverability-finding-heading"><h3>{copy.title}</h3><span className="deliverability-status">{copy.status}</span></div>
         <p><strong>{row.asset}</strong> · {groups[row.category] || row.category} · Observed {londonDate(row.observed_at)}</p>
         {row.stale && <Alert bsStyle="warning">This observation is stale. Last observed result: {row.last_observed_status}. Request a fresh check.</Alert>}
-        {row.recommendation && <p><strong>Recommended action:</strong> {row.recommendation}</p>}
+        <p>{copy.why}</p>
+        {copy.action && <p><strong>What to do next:</strong> {copy.action}</p>}
         <p>Responsible: {row.responsible_party}</p>
         {safeGuidance(row.guidance_url) && <p><a href={row.guidance_url} target="_blank" rel="noopener noreferrer">Official guidance / provider review</a></p>}
-        <details><summary>Evidence</summary><pre>{JSON.stringify(row.evidence, null, 2)}</pre></details>
+        <details><summary>Technical details</summary><p>{row.title} · Result: {row.status}</p>{row.recommendation && <p>{row.recommendation}</p>}<pre>{JSON.stringify(row.evidence, null, 2)}</pre></details>
         {incident && <p>First observed {londonDate(incident.first_observed)} · Last observed {londonDate(incident.last_observed)} · Occurrences: {incident.episode_count}</p>}
         {!historical && incident && (incident.acknowledgement ? <p className="text-muted">Acknowledged by {incident.acknowledgement.actor} at {londonDate(incident.acknowledgement.at)}: {incident.acknowledgement.reason}. Still unresolved.</p> :
           <div className="deliverability-ack">
-            <FormControl aria-label={'Acknowledgement reason for ' + row.asset + ' ' + row.key} maxLength={500}
+            <FormControl id={'deliverability-note-'+encodeURIComponent(row.key)} name={'deliverability-note-'+encodeURIComponent(row.key)} aria-label={'Acknowledgement reason for ' + row.asset + ' ' + row.key} maxLength={500}
               value={this.state.reasons[row.key] || ''} placeholder="Short operational reason; do not enter credentials or recipient data"
               onChange={e => this.setState({ reasons: { ...this.state.reasons, [row.key]: e.target.value } })} />
             <Button disabled={this.state.busy || this.state.unavailable || !(this.state.reasons[row.key] || '').trim()}
@@ -94,25 +140,25 @@ export default class Deliverability extends Component {
     const rows = (view && view.observations) || [];
     return <div><MenuNavbar {...this.props} /><main className="container deliverability-page">
       <TitlePage title="Deliverability" />
-      <p>Read-only monitoring and recommendations for EDCOM and native Velocity. Times shown in Europe/London.</p>
+      <p>Check your sending setup, server health and delivery reports. These checks suggest what needs attention; they do not change your email settings. Times shown in Europe/London.</p>
       {this.state.unavailable && <Alert bsStyle="warning">Monitoring could not be refreshed. Displayed evidence may be stale; actions are disabled.</Alert>}
       {this.state.error && <Alert bsStyle="danger">{this.state.error}</Alert>}
       {this.state.message && <Alert bsStyle="info">{this.state.message}</Alert>}
       {!view ? <p>Loading monitoring…</p> : !view.configured ? <Alert bsStyle="warning">{view.message}</Alert> : <div>
-        <Alert bsStyle={view.attention_required ? 'warning' : 'success'}>{view.attention_required ? 'Attention or additional evidence required.' : 'Current configured checks have passed.'} No inbox-placement guarantee is implied.</Alert>
+        <Alert bsStyle={view.attention_required ? 'warning' : 'success'}>{view.attention_required ? 'Some checks need attention or have not been set up yet.' : 'Current configured checks have passed.'} Passing these checks cannot guarantee that every email reaches the inbox.</Alert>
         {!view.enabled && <Alert bsStyle="warning">Scheduled monitoring is disabled in server configuration.</Alert>}
         {state.scheduler_stale && <Alert bsStyle="danger">Monitoring heartbeat is missing or stale. Check the scheduler; a lack of findings does not mean healthy delivery.</Alert>}
         <dl className="deliverability-timing">
-          <dt>Last scheduler heartbeat</dt><dd>{londonDate(state.last_tick_at)}</dd>
-          <dt>Last attempted run</dt><dd>{londonDate(state.last_attempt_at)}</dd>
-          <dt>Last successfully completed collection</dt><dd>{londonDate(state.last_successful_run_at)}</dd>
-          <dt>Next work due</dt><dd>{londonDate(view.next_expected_at)}; picked up by the five-minute scheduler</dd>
+          <dt>Monitoring last checked in</dt><dd>{londonDate(state.last_tick_at)}</dd>
+          <dt>Last check started</dt><dd>{londonDate(state.last_attempt_at)}</dd>
+          <dt>Last check completed</dt><dd>{londonDate(state.last_successful_run_at)}</dd>
+          <dt>Next checks due</dt><dd>{londonDate(view.next_expected_at)}; picked up by the five-minute scheduler</dd>
         </dl>
-        <p>Collection completion is separate from asset health. Partial runs retain available observations; missing checks remain explicit.</p>
-        <p>Verified outbound IPs: <strong>{view.assets.ips.join(', ')}</strong>. Sender domains: {view.assets.senders.map(s => s.from_domain + ' via ' + s.mailfrom_domain).join('; ')}.</p>
+        <p>A completed check can still find a problem. If a check could not run, its result is shown as unavailable rather than healthy.</p>
+        <p>Sending server addresses: <strong>{view.assets.ips.join(', ')}</strong>. Sender domains: {view.assets.senders.map(s => s.from_domain + ' via ' + s.mailfrom_domain).join('; ')}.</p>
         <Button bsStyle="primary" disabled={this.state.busy || this.state.unavailable || !view.enabled || !!view.pending_run}
           onClick={() => this.action('run')}>{view.pending_run ? 'Checks ' + view.pending_run.status : 'Run checks now'}</Button>
-        <span className="deliverability-run-note"> Requests are deduplicated and limited to one new run per five minutes. Fresh checks resolve incidents.</span>
+        <span className="deliverability-run-note"> You can request one new set of checks every five minutes. Problems stay visible until a fresh check confirms they are resolved.</span>
         <Nav bsStyle="tabs" activeKey={this.state.group} onSelect={group => this.setState({ group })}>
           {Object.keys(groups).map(group => <NavItem key={group} eventKey={group}>{groups[group]}</NavItem>)}
         </Nav>

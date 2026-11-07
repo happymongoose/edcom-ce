@@ -106,3 +106,121 @@ class TestManagedDmarc(test_base.TestBase):
         g.collect(self.db)
         self.assertEqual(self.db.single('select count(*) from dmarc_reports where owner_cid=%s',self.owner),0)
         self.assertEqual(s.metrics(self.path)['quarantine']['messages'],1)
+
+    def prepare(self):
+        return g.save(self.db,self.owner,'fixture',{'domains':['example.test'],'enabled':True,'confirm_switch':False,'prepare_only':True})
+
+    def test_overlap_preserves_password_identity_and_separate_imap_cursor(self):
+        m.save(self.db,self.owner,'fixture',self.config())
+        self.verify()
+        row=m.current(self.db,self.owner)
+        raw=mail(xml())
+        m.ingest(self.db,self.owner,row[0],row[1],'imap-validity',81,raw)
+        before=m.current(self.db,self.owner)
+        view=self.prepare()
+        after=m.current(self.db,self.owner)
+        self.assertEqual(after[0],before[0])
+        self.assertEqual(after[3],before[3])
+        self.assertEqual(after[2]['state'],before[2]['state'])
+        self.assertEqual(view['mailbox'].get('mode') or 'imap','imap')
+        self.assertTrue(view['mailbox']['password_configured'])
+        self.assertEqual(view['domains'][0]['report_uri'],'mailto:'+before[2]['report_address'])
+        self.assertEqual(view['domains'][0]['managed_report_uri'],'mailto:'+self.alias())
+        g.collect(self.db)
+        s.accept(self.path,self.alias(),raw)
+        g.collect(self.db)
+        final=m.current(self.db,self.owner)
+        self.assertEqual(final[2]['state']['last_uid'],81)
+        self.assertEqual(final[2]['state']['uidvalidity'],'imap-validity')
+        self.assertEqual(final[2]['managed_state']['last_counts']['duplicate'],1)
+        self.assertTrue(final[2]['managed_state']['uidvalidity'].startswith('managed-'))
+        self.assertEqual(self.db.single('select count(*) from dmarc_reports where owner_cid=%s',self.owner),1)
+
+    def test_overlap_cancel_revokes_new_address_and_keeps_old_connection(self):
+        m.save(self.db,self.owner,'fixture',self.config())
+        self.verify();self.prepare();g.collect(self.db)
+        alias=self.alias();s.accept(self.path,alias,mail(xml()))
+        before=m.current(self.db,self.owner)
+        g.cancel_handover(self.db,self.owner,'fixture');g.collect(self.db)
+        after=m.current(self.db,self.owner)
+        self.assertEqual(after[0],before[0])
+        self.assertEqual(after[3],before[3])
+        self.assertEqual(after[2]['state'],before[2]['state'])
+        self.assertNotIn('handover',after[2])
+        self.assertFalse(s.known(self.path,alias))
+        self.assertEqual(s.metrics(self.path)['quarantine']['messages'],1)
+
+    def test_overlap_completion_requires_dns_and_matching_managed_report(self):
+        m.save(self.db,self.owner,'fixture',self.config())
+        self.verify();self.prepare();g.collect(self.db)
+        alias=self.alias()
+        with patch.object(m,'txt_values',return_value=['v=DMARC1; p=reject; rua=mailto:old@example.test']):
+            with self.assertRaises(falcon.HTTPConflict):g.complete_handover(self.db,self.owner,'fixture')
+        def dns(name):
+            return ['v=DMARC1; p=reject; rua=mailto:'+alias] if name=='_dmarc.example.test' else ['v=DMARC1']
+        with patch.object(m,'txt_values',side_effect=dns):
+            with self.assertRaises(falcon.HTTPConflict):g.complete_handover(self.db,self.owner,'fixture')
+            s.accept(self.path,alias,mail(xml()));g.collect(self.db)
+            view=g.complete_handover(self.db,self.owner,'fixture')
+        self.assertEqual(view['mailbox']['mode'],'managed')
+        self.assertFalse(view['mailbox']['password_configured'])
+        self.assertEqual(view['domains'][0]['report_uri'],'mailto:'+alias)
+        self.assertIsNone(m.current(self.db,self.owner)[3])
+
+    def test_overlap_rejects_changed_domains_and_disabled_connection(self):
+        m.save(self.db,self.owner,'fixture',self.config())
+        with self.assertRaises(falcon.HTTPConflict):
+            g.save(self.db,self.owner,'fixture',{'domains':['other.example.test'],'enabled':True,'confirm_switch':False,'prepare_only':True})
+        m.disconnect(self.db,self.owner,'fixture')
+        with self.assertRaises(falcon.HTTPConflict):self.prepare()
+
+    def test_scheduled_managed_parsing_waits_but_revocation_remains_prompt(self):
+        self.save();self.verify();g.collect(self.db,scheduled=True)
+        alias=self.alias()
+        s.accept(self.path,alias,mail(xml()))
+        g.collect(self.db,scheduled=True)
+        self.assertEqual(self.db.single('select count(*) from dmarc_reports where owner_cid=%s',self.owner),0)
+        self.assertEqual(s.metrics(self.path)['pending']['messages'],1)
+        m.request_collection(self.db,self.owner,'fixture');g.collect(self.db,scheduled=True)
+        self.assertEqual(self.db.single('select count(*) from dmarc_reports where owner_cid=%s',self.owner),1)
+        s.accept(self.path,alias,mail(xml()))
+        m.disconnect(self.db,self.owner,'fixture');g.collect(self.db,scheduled=True)
+        self.assertFalse(s.known(self.path,alias))
+        self.assertEqual(s.metrics(self.path)['quarantine']['messages'],1)
+
+    def test_handover_finish_race_and_cross_customer_actions_keep_password(self):
+        m.save(self.db,self.owner,'fixture',self.config())
+        self.verify();self.prepare();g.collect(self.db)
+        alias=self.alias();s.accept(self.path,alias,mail(xml()));g.collect(self.db)
+        before=m.current(self.db,self.owner)
+        changed=[False]
+        def dns(name):
+            if not changed[0]:
+                changed[0]=True
+                m.save(self.db,self.owner,'fixture',self.config(password='',label='Changed during verification'))
+            return ['v=DMARC1; p=reject; rua=mailto:'+alias] if name=='_dmarc.example.test' else ['v=DMARC1']
+        with patch.object(m,'txt_values',side_effect=dns):
+            with self.assertRaises(falcon.HTTPConflict):g.complete_handover(self.db,self.owner,'fixture')
+        self.assertEqual(m.current(self.db,self.owner)[3],before[3])
+        for action,doc in [('cancel-handover',{}),('complete-handover',{'confirm_stop_imap':True})]:
+            own_missing_header=self.simulate_post('/api/dmarc-reporting/actions/'+action,headers=self.headers(action=False),json=doc)
+            self.assertEqual(own_missing_header.status_code,403)
+            other=self.simulate_post('/api/dmarc-reporting/actions/'+action,headers=self.headers(self.admin_cookie),json=doc)
+            self.assertEqual(other.status_code,409)
+        self.assertEqual(m.current(self.db,self.owner)[3],before[3])
+
+    def test_managed_backlog_uses_bounded_faster_catchup(self):
+        self.save();self.verify();g.collect(self.db,scheduled=True)
+        alias=self.alias()
+        for n in range(51):s.accept(self.path,alias,mail(xml()))
+        m.request_collection(self.db,self.owner,'fixture');g.collect(self.db,scheduled=True)
+        row=m.current(self.db,self.owner)
+        self.assertEqual(row[2]['state']['pending_messages'],1)
+        self.assertEqual(row[2]['state']['status'],'catching_up')
+        delay=m.datetime.fromisoformat(row[2]['next_due_at'])-m.now()
+        self.assertGreater(delay,m.timedelta(minutes=4))
+        self.assertLessEqual(delay,m.timedelta(minutes=5))
+        g.collect(self.db,scheduled=True)
+        self.assertEqual(s.metrics(self.path)['pending']['messages'],1)
+        g.collect(self.db)
+        self.assertEqual(m.current(self.db,self.owner)[2]['state']['pending_messages'],0)

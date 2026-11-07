@@ -2,7 +2,7 @@ import React from 'react';
 import ReactDOM from 'react-dom';
 import TestUtils from 'react-dom/test-utils';
 import axios from 'axios';
-import Deliverability, { londonDate } from './Deliverability';
+import Deliverability, { londonDate, findingCopy } from './Deliverability';
 
 jest.mock('axios', () => ({ get: jest.fn(), post: jest.fn() }));
 jest.mock('../components/MenuNavbar', () => () => <div />);
@@ -36,7 +36,7 @@ describe('deliverability administrator journey', () => {
     expect(div.textContent).toContain('"profile_mismatches": 2');
     expect(div.textContent).toContain('"active_blocked_enrolments": 1');
     expect(div.textContent).toContain('partial');
-    expect(div.textContent).toContain('Collection completion is separate from asset health');
+    expect(div.textContent).toContain('A completed check can still find a problem');
     expect(div.textContent).toContain('Europe/London');
   });
   it('does not fetch reports for customers or impersonated administrators', async () => {
@@ -129,5 +129,20 @@ describe('deliverability administrator journey', () => {
   it('formats UK summer and winter dates explicitly in Europe/London', () => {
     expect(londonDate('2026-07-01T12:00:00Z')).toContain('13:00');
     expect(londonDate('2026-11-06T12:00:00Z')).toContain('12:00');
+  });
+});
+
+
+describe('plain-language monitoring results',()=>{
+  it('keeps missing checks and failures distinct from a pass',()=>{
+    const wanted={pass:'Looks good',warning:'Needs review',failure:'Needs attention',unavailable:'Could not check',unknown:'Could not check',stale:'Check overdue','not configured':'Needs setup'};
+    Object.keys(wanted).forEach(status=>expect(findingCopy(finding({status})).status).toBe(wanted[status]));
+  });
+  it('explains a weak signing key and a deferred provider without pretending either is healthy',()=>{
+    expect(findingCopy(finding({key:'dkim:domain',status:'warning',evidence:{key_bits:1024}})).action).toContain('Upgrade the security key');
+    const deferred=findingCopy(finding({key:'spamhaus:zen:1.2.3.4',status:'not configured'}));
+    expect(deferred.status).toBe('Needs setup');
+    expect(deferred.action).toContain('deferred');
+    expect(findingCopy(finding({key:'spamhaus:zen:1.2.3.4',status:'failure'})).action).not.toContain('deferred');
   });
 });
