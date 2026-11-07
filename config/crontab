@@ -19,3 +19,5 @@
 * * * * * /scripts/cron.py api.native_feedback recover_pending 34
 
 */5 * * * * /scripts/cron.py api.deliverability_monitor tick 38
+
+*/5 * * * * /scripts/cron.py api.dmarc_reporting tick 42

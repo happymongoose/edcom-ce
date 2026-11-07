@@ -73,7 +73,8 @@ class BroadcastUpdate extends Component {
     }
 
     if (this._saveCB) {
-      await this._saveCB();
+      try { await this._saveCB(); }
+      catch (error) { this.setState({isSaving:false}); return; }
     }
 
     var finished = this.props.data.finished_at;
@@ -216,7 +217,7 @@ class BroadcastUpdate extends Component {
                           this.props.data.type === 'raw' ?
                             <TemplateRawEditor data={this.props.data} update={this.props.update} fields={this.props.allfields} />
                           :
-                            <TemplateWYSIWYGEditor data={this.props.data} update={this.props.update} fields={this.props.allfields}
+                            <TemplateWYSIWYGEditor setSaveCB={cb => this._saveCB = cb} data={this.props.data} update={this.props.update} fields={this.props.allfields}
                               loggedInUID={this.props.loggedInUID} loggedInCookie={this.props.loggedInCookie}
                               loggedInImpersonate={this.props.loggedInImpersonate} />
                     }

@@ -1,0 +1,28 @@
+{
+  "summernote": {
+    "version": "0.9.1",
+    "tarball_integrity": "sha512-5Hfuey6+N0XIbk8ZpkGEVDmrkRVRHZWKBhw/072i9/TJLaWUKboB+KOyyd6AzDP2CQs1O6or4zRTU8HY30kt4w==",
+    "files": {
+      "summernote.min.js": "584d79169efb7ab0b91acaa00b34e83aaa2fedbcaf912a48b73da4a947c97a47",
+      "summernote.css": "de26528812c62b0cd48fd776a22905acbe7de8cf02e993da8542c5e45e310010",
+      "SUMMERNOTE-LICENSE": "946933b8728534096a3d272856c5c33c30ec2643a7400ac55c882775d16836eb",
+      "summernote.woff2": "9c7cb1a4e1341ce24398f7742ca9ea3014dac38829aaa0cc2d0c74a8195915de"
+    }
+  },
+  "jquery": {
+    "version": "3.7.1",
+    "tarball_integrity": "sha512-m4avr8yL8kmFN8psrbFFFmB/If14iN5o9nw/NgnnM+kybDJpRsAynV2BsfpTYrTRysYUdADVD7CkUUizgkpLfg==",
+    "files": {
+      "jquery.min.js": "fc9a93dd241f6b045cbff0481cf4e1901becd0e12fb45166a8f17f95823f0b1a",
+      "JQUERY-LICENSE": "d4db9ebe6f29f5168eac45ad713f055623ac5d0dcd5ba92da23d650ae012020d"
+    }
+  },
+  "dompurify": {
+    "version": "3.4.17",
+    "tarball_integrity": "sha512-B/pSlYVHQ58kqISD/yDjuJ1yfzI34m1gF4lAod2bwSRhiN4K5Cl3H8Af7hqB2PmTL911tdEudnnXn5FnhRoz0w==",
+    "files": {
+      "purify.min.js": "cd37898f9782adf54820c413191b5691803f0f137c799d6edcfd38523b4c2c31",
+      "DOMPURIFY-LICENSE": "cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30"
+    }
+  }
+}

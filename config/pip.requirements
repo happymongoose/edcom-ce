@@ -42,3 +42,4 @@ vine==5.0.0
 wcwidth==0.2.6
 dnspython==2.9.2
 pyspf==2.0.14
+defusedxml==0.7.1

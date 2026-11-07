@@ -347,7 +347,7 @@ class FunnelMessageEdit extends Component {
                       this.props.data.type === 'raw' ?
                         <TemplateRawEditor data={this.props.data} update={this.update} fields={this.props.allfields} />
                       :
-                        <TemplateWYSIWYGEditor data={this.props.data} update={this.update} fields={this.props.allfields}
+                        <TemplateWYSIWYGEditor setSaveCB={cb => this._saveCB = cb} data={this.props.data} update={this.update} fields={this.props.allfields}
                           loggedInUID={this.props.loggedInUID} loggedInCookie={this.props.loggedInCookie}
                           loggedInImpersonate={this.props.loggedInImpersonate} />
                   }

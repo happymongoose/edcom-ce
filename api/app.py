@@ -61,6 +61,7 @@ from . import automations
 from .delivery_admission import Admission, FinishAdmission
 from .backup_health import BackupHealth
 from .deliverability_monitor import Overview as DeliverabilityOverview, RunDetail as DeliverabilityRunDetail, Action as DeliverabilityAction
+from .dmarc_reporting import Overview as DmarcOverview, Action as DmarcAction, ReportDetail as DmarcReportDetail
 from .backup_admin import BackupOverview, BackupAction, BackupOAuthCallback
 
 import logging
@@ -116,7 +117,7 @@ class JSONTranslator(object):
         ):
             return
 
-        private_backup_request = req.path.startswith('/api/admin/backups/') or req.path.startswith('/api/admin/deliverability/')
+        private_backup_request = req.path.startswith('/api/admin/backups/') or req.path.startswith('/api/admin/deliverability/') or req.path.startswith('/api/dmarc-reporting')
         private_feedback_request = req.path.startswith(('/api/events/','/api/delivery-admissions/'))
         if private_feedback_request:
             body = req.bounded_stream.read(2 * 1024 * 1024 + 1)
@@ -3936,6 +3937,9 @@ app.add_route("/api/invite", Invite())
 app.add_route("/api/resendcode", ResendCode())
 app.add_route("/api/login", Login())
 app.add_route("/api/admin/backup-health", BackupHealth())
+app.add_route("/api/dmarc-reporting", DmarcOverview())
+app.add_route("/api/dmarc-reporting/actions/{action}", DmarcAction())
+app.add_route("/api/dmarc-reporting/reports/{report_key}", DmarcReportDetail())
 app.add_route("/api/admin/deliverability", DeliverabilityOverview())
 app.add_route("/api/admin/deliverability/runs/{run_id}", DeliverabilityRunDetail())
 app.add_route("/api/admin/deliverability/actions/{action}", DeliverabilityAction())

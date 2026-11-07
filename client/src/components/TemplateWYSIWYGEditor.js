@@ -1,177 +1,139 @@
-import React, { Component } from "react";
+import React, {Component} from 'react';
+import {htmlSession, frameRuntime} from './summernoteFrame';
+import assets from './summernoteAssets.json';
 
-const tinymce = window.tinymce;
+const channel='edcom-summernote-v1';
+const defaultHtml='<html><body><h1 style="text-align: center;">This is the WYSIWYG editor.</h1><p style="text-align: center;">Click here and start typing to edit your template!</p></body></html>';
+const escapeAttr=value=>String(value).replace(/&/g,'&amp;').replace(/"/g,'&quot;').replace(/</g,'&lt;');
 
-const deftext = '<html>\n<body>\n<h1 style="text-align: center;">This is the WYSIWYG editor.</h1><p style="text-align: center;">Click here and start typing to edit your template!</p>\n</body>\n</html>';
+export function editorDocument(origin, nonce) {
+  const asset=name=>escapeAttr(origin+'/static/editor/'+assets[name]);
+  const policy="default-src 'none'; script-src 'nonce-"+nonce+"'; style-src "+origin+" 'unsafe-inline'; img-src http: https: data: blob:; font-src data:; connect-src 'none'; frame-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'";
+  return '<!doctype html><html><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="'+escapeAttr(policy)+'">'+
+    '<link rel="stylesheet" href="'+asset('css')+'"><style>body{margin:0;font:14px Arial,sans-serif}.controls{padding:8px;background:#f5f5f5;display:flex;gap:8px}.controls select{max-width:48%;padding:5px}#status{color:#a00;padding:4px}.note-editor{border-radius:0}.note-editable{overflow-wrap:anywhere}</style></head><body>'+
+    '<div class="controls"><select aria-label="Personalize" id="personalize"></select><select aria-label="Insert unsubscribe link" id="unsubscribe"><option value="">Unsubscribe link…</option><option value="{{!!unsublink}}">Unsubscribe URL</option><option value="{{!!unsublink|url}}">Unsubscribe and Redirect</option><option value="{{!!notrack|url}}">Third Party Unsubscribe</option></select></div>'+
+    '<div id="editor"></div><div id="status" role="status"></div>'+
+    ['jquery','purify','summernote'].map(name=>'<script nonce="'+nonce+'" src="'+asset(name)+'"></script>').join('')+
+    '<script nonce="'+nonce+'">('+frameRuntime.toString()+')('+htmlSession.toString()+');</script></body></html>';
+}
 
 export default class TemplateWYSIWYGEditor extends Component {
   constructor(props) {
     super(props);
-
-    this.state = {};
-
-    this._created = false;
+    const bytes=new Uint8Array(16);window.crypto.getRandomValues(bytes);
+    const nonce=Array.prototype.map.call(bytes,b=>('0'+b.toString(16)).slice(-2)).join('');
+    this.document=editorDocument(window.location.origin,nonce);
+    this.pendingUpdates=[];this.lastPropHtml=null;this.revision=0;this.ready=false;this.initialized=false;this.lastHtml=null;this.uploads=[];this.flushRequests={};this.flushCounter=0;
+    this.state={error:null};
   }
-
-  componentWillReceiveProps(props) {
-    this.create(props);
-  }
-
-  componentDidMount() {
-    this.create(this.props);
-  }
-
+  componentDidMount() {window.addEventListener('message',this.receive);if(this.props.setSaveCB)this.props.setSaveCB(this.flush);}
   componentWillUnmount() {
-    tinymce.remove('#wysiwyg');
+    window.removeEventListener('message',this.receive);
+    if(this.props.setSaveCB)this.props.setSaveCB(null);
+    this.cancelFlushes();
+    this.uploads.forEach(xhr=>xhr.abort());
   }
-
-  create(props) {
-    if (this._created || !(props.transactional || props.fields) || !props.data) {
-      return;
+  componentWillReceiveProps(props) {
+    if(['loggedInUID','loggedInCookie','loggedInImpersonate'].some(key=>props[key]!==this.props[key])) {
+      this.cancelFlushes();this.uploads.forEach(xhr=>xhr.abort());this.uploads=[];this.lastConfig=null;this.initialized=false;this.pendingUpdates=[];
     }
-    let personalizeItems = 'variable';
-    if (!this.props.transactional) {
-      const items = [];
-      for (let i = 0; i < this.props.fields.length; i++) {
-        items.push(i.toString());
-      }
-      personalizeItems = items.join(' ');
-    }
-    tinymce.init({
-      selector: '#wysiwyg',
-      readonly: this.props.readOnly,
-      resize: false,
-      promotion: false,
-      relative_urls: true,
-      remove_script_host: false,
-      convert_urls: true,
-      plugins: 'autoresize image code table lists link',
-      width: '100%',
-      height: 500,
-      min_height: 500,
-      // Email content needs formatting and images, never executable content.
-      // This applies inside TinyMCE's content document, independently of its parser.
-      content_security_policy: "default-src 'none'; script-src 'none'; object-src 'none'; frame-src 'none'; connect-src 'none'; base-uri 'none'; form-action 'none'; img-src http: https: data: blob:; style-src http: https: 'unsafe-inline'; font-src http: https: data:",
-      invalid_elements: 'script',
-      menubar: 'file edit insert personalize format lists table tools',
-      menu: {
-        personalize: { title: 'Personalize', items: personalizeItems }
-      },
-      toolbar: 'undo redo | styleselect | bold italic underline | image link unlink | alignleft aligncenter alignright alignjustify | numlist bullist | outdent indent',
-      font_family_formats: "Arial Black=arial black; Courier=courier; Courier New=courier new; Garamond=garamond; Georgia=georgia; Helvetica=helvetica; Impact=impact; Open Sans=open sans; Palatino=palatino; Times=times; Trebuchet MS=trebuchet ms; Verdana=verdana",
-      automatic_uploads: true,
-      file_picker_types: 'image',
-      link_title: false,
-      link_list: [
-        {
-          title: 'Unsubscribe URL',
-          value: '{{!!unsublink}}',
-        },
-        {
-          title: 'Unsubscribe and Redirect',
-          value: '{{!!unsublink|url}}',
-        },
-        {
-          title: 'Third Party Unsubscribe',
-          value: '{{!!notrack|url}}',
-        }
-      ],
-      link_target_list: false,
-      urlconverter_callback: (url, node, on_save, name) => {
-        return url;
-      },
-      images_upload_handler: (blobInfo, progress) => new Promise((resolve, reject) => {
-        const xhr = new XMLHttpRequest();
-        xhr.open('POST', '/api/imageupload');
-
-        xhr.setRequestHeader('X-Auth-UID', this.props.loggedInUID);
-        xhr.setRequestHeader('X-Auth-Cookie', this.props.loggedInCookie);
-        if (this.props.loggedInImpersonate !== undefined) {
-          xhr.setRequestHeader('X-Auth-Impersonate', this.props.loggedInImpersonate);
-        }
-
-        xhr.upload.onprogress = (e) => {
-          progress(e.loaded / e.total * 100);
-        };
-
-        xhr.onload = () => {
-          if (xhr.status === 403) {
-            reject({ message: 'HTTP Error: ' + xhr.status, remove: true });
-            return;
-          }
-
-          if (xhr.status < 200 || xhr.status >= 300) {
-            reject('HTTP Error: ' + xhr.status);
-            return;
-          }
-
-          const json = JSON.parse(xhr.responseText);
-
-          if (!json || typeof json.link !== 'string') {
-            reject('Invalid JSON: ' + xhr.responseText);
-            return;
-          }
-
-          resolve(json.link);
-        };
-
-        xhr.onerror = () => {
-          reject('Image upload failed due to a XHR Transport error. Code: ' + xhr.status);
-        };
-
-        const formData = new FormData();
-        formData.append('file', blobInfo.blob(), blobInfo.filename());
-
-        xhr.send(formData);
-      }),
-      setup: (editor) => {
-        if (this.props.transactional) {
-          editor.ui.registry.addMenuItem('variable', {
-            text: '{{variable}}',
-            onAction: () => editor.insertContent(' {{variable}}')
-          });
-        } else {
-          for (let i = 0; i < this.props.fields.length; i++) {
-            const field = this.props.fields[i];
-            editor.ui.registry.addMenuItem(i.toString(), {
-              text: field,
-              onAction: () => {
-                if (field === 'Email') {
-                  editor.insertContent(' {{Email}}');
-                } else {
-                  editor.insertContent(` {{${field},default=}}`);
-                }
-              }
-            });
-          }
-        }
-      },    
-      init_instance_callback: (function (editor) {
-        if (props.data.initialize) {
-          editor.setContent(deftext);
-          this.props.update({initialize: {$set: false}, rawText: {$set: deftext}});
-        } else {
-          editor.setContent(props.data.rawText || '');
-        }
-        editor.on('Change', (function () {
-          this.props.update({rawText: {$set: editor.getContent()}});
-        }).bind(this));
-      }).bind(this)
+    this.initialize(props);
+  }
+  cancelFlushes=()=>{
+    Object.keys(this.flushRequests).forEach(id=>{const request=this.flushRequests[id];clearTimeout(request.timer);request.reject(new Error('The editor changed before saving.'));});
+    this.flushRequests={};
+  };
+  flush=()=>{
+    if(this.props.readOnly)return Promise.resolve();
+    if(!this.ready || !this.initialized){this.setState({error:'Wait for the editor to finish loading before saving.'});return Promise.reject(new Error('Editor not ready'));}
+    if(this.uploads.length){this.setState({error:'Wait for image uploads to finish before saving.'});return Promise.reject(new Error('Image upload pending'));}
+    const id=String(++this.flushCounter),revision=this.revision;
+    return new Promise((resolve,reject)=>{
+      const timer=setTimeout(()=>{delete this.flushRequests[id];this.setState({error:'The editor did not respond. Your draft has not been saved; please retry.'});reject(new Error('Editor snapshot timeout'));},5000);
+      this.flushRequests[id]={resolve,reject,timer,revision};
+      this.post('flush',{id});
     });
-
-    this._created = true;
-  }
-
+  };
+  post=(type,value)=>{if(this.frame && this.frame.contentWindow)this.frame.contentWindow.postMessage({channel,type,value},'*');};
+  initialize=props=>{
+    if(!this.ready || !props.data || !(props.transactional || props.fields)) return;
+    let html=props.data.initialize?defaultHtml:(props.data.rawText || '');
+    const config=JSON.stringify({readOnly:!!props.readOnly,fields:props.fields || [],transactional:!!props.transactional});
+    const documentId=props.data.id || null;
+    const sameDocument=this.initialized && documentId===this.documentId;
+    if(sameDocument && config===this.lastConfig) {
+      // A parent may render its dirty flag before acknowledging the edited HTML.
+      // Such renders and intermediate acknowledgements must never reset the caret.
+      if(html===this.lastPropHtml)return;
+      this.lastPropHtml=html;
+      const acknowledgement=this.pendingUpdates.indexOf(html);
+      if(acknowledgement>=0) {this.pendingUpdates.splice(0,acknowledgement+1);return;}
+      if(html===this.lastHtml)return;
+    } else if(sameDocument && html===this.lastPropHtml) {
+      html=this.lastHtml;
+    }
+    this.cancelFlushes();
+    this.lastPropHtml=html;this.lastHtml=html;this.lastConfig=config;this.documentId=documentId;
+    this.pendingUpdates=[];this.initialized=true;this.revision+=1;
+    this.post('initialize',{revision:this.revision,html,readOnly:!!props.readOnly,fields:props.fields || [],transactional:!!props.transactional});
+    if(props.data.initialize && !props.readOnly)props.update({initialize:{$set:false},rawText:{$set:html}});
+  };
+  receive=event=>{
+    if(!this.frame || event.source!==this.frame.contentWindow || event.origin!=='null')return;
+    const data=event.data;
+    if(!data || data.channel!==channel)return;
+    if(data.type==='ready') {this.ready=true;this.initialize(this.props);}
+    if(data.type!=='ready' && data.revision!==this.revision)return;
+    if(data.type==='flushed' && data.value && typeof data.value.id==='string') {
+      const request=this.flushRequests[data.value.id];
+      if(!request || request.revision!==this.revision)return;
+      clearTimeout(request.timer);delete this.flushRequests[data.value.id];
+      if(data.value.error || typeof data.value.html!=='string' || data.value.html.length>5*1024*1024) {
+        this.setState({error:data.value.error || 'The editor could not prepare this draft.'});
+        request.reject(new Error('Editor snapshot failed'));return;
+      }
+      this.lastHtml=data.value.html;this.pendingUpdates.push(data.value.html);if(this.pendingUpdates.length>16)this.pendingUpdates.shift();
+      this.props.update({rawText:{$set:data.value.html}},()=>{this.setState({error:null});request.resolve();});
+    }
+    if(data.type==='change' && !this.props.readOnly && this.initialized && typeof data.value==='string' && data.value.length<=5*1024*1024) {
+      this.lastHtml=data.value;
+      this.pendingUpdates.push(data.value);if(this.pendingUpdates.length>16)this.pendingUpdates.shift();
+      this.props.update({rawText:{$set:data.value}});
+    }
+    if(data.type==='upload' && !this.props.readOnly && this.initialized)this.upload(data.value);
+  };
+  upload=value=>{
+    if(!value || typeof value.id!=='string' || value.id.length>32 || !(value.bytes instanceof ArrayBuffer) || value.bytes.byteLength>10*1024*1024 || !value.bytes.byteLength)return;
+    const revision=this.revision;
+    const reply=result=>{if(revision===this.revision)this.post('uploadResult',Object.assign({id:value.id},result));};
+    if(this.uploads.length>=4){reply({error:'Please wait for current image uploads, then retry.'});return;}
+    const xhr=new XMLHttpRequest();this.uploads.push(xhr);
+    xhr.onloadend=()=>{this.uploads=this.uploads.filter(item=>item!==xhr);};
+    xhr.open('POST','/api/imageupload');xhr.timeout=30000;
+    xhr.setRequestHeader('X-Auth-UID',this.props.loggedInUID);
+    xhr.setRequestHeader('X-Auth-Cookie',this.props.loggedInCookie);
+    if(this.props.loggedInImpersonate)xhr.setRequestHeader('X-Auth-Impersonate',this.props.loggedInImpersonate);
+    xhr.onload=()=>{
+      try {
+        const result=JSON.parse(xhr.responseText);
+        if(xhr.status<200 || xhr.status>=300 || typeof result.link!=='string')throw new Error('upload');
+        const url=new URL(result.link,window.location.origin);
+        if(!/^https?:$/.test(url.protocol))throw new Error('url');
+        reply({url:url.href});
+      } catch(error) {reply({error:'Image upload failed. Please retry.'});}
+    };
+    xhr.onerror=xhr.ontimeout=()=>reply({error:'Image upload failed. Please retry.'});
+    const name=typeof value.name==='string'?value.name.split(/[\\/]/).pop().replace(/[\r\n\x00-\x1f]/g,'').slice(-128):'image';
+    const blob=new Blob([value.bytes],{type:'application/octet-stream'});
+    const form=new FormData();form.append('file',blob,name || 'image');xhr.send(form);
+  };
   render() {
-    const {nospace} = this.props;
-
-    return (
-      <div>
-        {!nospace &&
-        <div className="space40"></div>
-        }
-        <div id="wysiwyg"></div>
-      </div>
-    );
+    return <div>
+      {!this.props.nospace && <div className="space40" />}
+      {this.state.error && <div className="alert alert-danger" role="alert">{this.state.error}</div>}
+      <iframe title="Email visual editor" ref={frame=>{this.frame=frame;}} sandbox="allow-scripts"
+        referrerPolicy="no-referrer" srcDoc={this.document} width="100%" height="620"
+        style={{border:'1px solid #ddd',borderRadius:4}} />
+    </div>;
   }
 }

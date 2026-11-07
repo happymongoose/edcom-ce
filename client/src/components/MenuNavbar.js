@@ -295,6 +295,7 @@ export default class MenuNavbar extends Component {
                           <i className="fa fa-heartbeat dropdown-icon" aria-hidden="true" />
                           Deliverability
                         </RouteNavItem>}
+                        <RouteNavItem href="/dmarc-reporting"><i className="fa fa-envelope dropdown-icon" aria-hidden="true" /> DMARC Reports</RouteNavItem>
                         <RouteNavItem href="/backups">
                           <i className="fa fa-database dropdown-icon" aria-hidden="true" />
                           Backups &amp; Restore
@@ -448,6 +449,7 @@ export default class MenuNavbar extends Component {
                           <FrontendDropdownMenuAPISMTPIcon className="dropdown-icon"/>
                           API &amp; SMTP
                         </RouteNavItem>
+                        <RouteNavItem href="/dmarc-reporting"><i className="fa fa-envelope dropdown-icon" aria-hidden="true" /> DMARC Reports</RouteNavItem>
                         <RouteNavItem href="/customdomains">
                           <FrontendDropdownMenuAPISMTPIcon className="dropdown-icon"/>
                           Custom Domains

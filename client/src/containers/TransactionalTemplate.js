@@ -227,7 +227,7 @@ class TransactionalTemplate extends Component {
                     this.props.data.type === 'raw' ?
                       <TemplateRawEditor data={this.props.data} update={this.update} transactional={true} />
                     :
-                      <TemplateWYSIWYGEditor data={this.props.data} update={this.update} loggedInUID={this.props.loggedInUID}
+                      <TemplateWYSIWYGEditor setSaveCB={cb => this._saveCB = cb} data={this.props.data} update={this.update} loggedInUID={this.props.loggedInUID}
                         loggedInCookie={this.props.loggedInCookie} loggedInImpersonate={this.props.loggedInImpersonate} transactional={true} />
               }
             </FormGroup>

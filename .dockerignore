@@ -18,3 +18,8 @@ config/private.key
 config/certificate_chain.crt
 config/linkcerts
 machine-id
+# Private mailbox handover must never enter image build contexts
+config/dmarc-mailboxes.local.json
+config/dmarc-mailbox.key
+
+docs/dmarc-mailbox-setup-private.md

@@ -1,0 +1,85 @@
+import gzip,io,zipfile
+from email.message import EmailMessage
+import pytest
+from api import dmarc_parser as p
+
+AT=1794000000
+def xml(namespace='',rows=None):
+    rows=rows or [('192.0.2.1',3,'pass','fail'),('2001:db8::1',2,'fail','fail')]
+    body=''.join('<record><row><source_ip>%s</source_ip><count>%s</count><policy_evaluated><disposition>none</disposition><dkim>%s</dkim><spf>%s</spf></policy_evaluated></row><identifiers><header_from>example.test</header_from></identifiers></record>'%row for row in rows)
+    return ('<feedback'+(' xmlns="'+namespace+'"' if namespace else '')+'><report_metadata><org_name>Owned fixture</org_name><report_id>fixture-1</report_id><date_range><begin>1793800000</begin><end>1793886400</end></date_range></report_metadata><policy_published><domain>example.test</domain><p>reject</p></policy_published>'+body+'</feedback>').encode()
+def zipped(payload,name='report.xml',compression=zipfile.ZIP_DEFLATED):
+    out=io.BytesIO()
+    with zipfile.ZipFile(out,'w',compression=compression) as z:z.writestr(name,payload)
+    return out.getvalue()
+def mail(payload,name='report.xml'):
+    m=EmailMessage();m['From']='fixture@example.test';m['To']='dmarc@example.test';m['Subject']='Owned test report';m.set_content('Synthetic acceptance only')
+    m.add_attachment(payload,maintype='application',subtype='octet-stream',filename=name)
+    return m.as_bytes()
+
+@pytest.mark.parametrize('ns',['','urn:ietf:params:xml:ns:dmarc-2.0','urn:ietf:params:xml:ns:dmarc-1.0','http://dmarc.org/dmarc-xml/0.1'])
+def test_namespace_counts_and_alignment(ns):
+    report=p.parse_xml(xml(ns),AT)
+    assert report['domain']=='example.test'
+    assert (report['total'],report['aligned'])==(5,3)
+    assert {r['source_ip']:r['count'] for r in report['rows']}=={'192.0.2.1':3,'2001:db8::1':2}
+@pytest.mark.parametrize('pack,name',[(lambda b:b,'report.xml'),(gzip.compress,'report.xml.gz'),(zipped,'report.zip')])
+def test_real_mime_attachment_paths(pack,name):
+    reports=p.message_reports(mail(pack(xml()),name),AT)
+    assert len(reports)==1 and reports[0]['total']==5
+def test_same_report_whitespace_order_and_compression_have_same_identity():
+    a=p.parse_xml(xml(),AT)
+    b=p.parse_xml(xml(rows=[('2001:db8::1',2,'fail','fail'),('192.0.2.1',3,'pass','fail')]).replace(b'><',b'>\n<'),AT)
+    assert a['content_hash']==b['content_hash']
+    assert a['report_key']==b['report_key']
+    c=p.parse_xml(xml().replace(b'<count>3</count>',b'<count>4</count>'),AT)
+    assert c['report_key']==a['report_key']
+    assert c['content_hash']!=a['content_hash']
+@pytest.mark.parametrize('bad',[
+ b'<!DOCTYPE feedback [<!ENTITY external SYSTEM "file:///owned-sentinel">]><feedback>&external;</feedback>',
+ b'<!DOCTYPE feedback [<!ENTITY a "boom"><!ENTITY b "&a;&a;">]><feedback>&b;</feedback>',
+ b'<html><body>Not a report</body></html>',
+ b'<feedback xmlns="urn:unrecognised"/>',
+ b'<feedback>',
+])
+def test_hostile_xml_and_wrong_formats_rejected(bad):
+    with pytest.raises(p.InvalidReport):p.parse_xml(bad,AT)
+@pytest.mark.parametrize('old,new',[
+ (b'<count>3</count>',b'<count>-3</count>'),
+ (b'<count>3</count>',b'<count>0</count>'),
+ (b'<count>3</count>',b'<count>10000000000001</count>'),
+ (b'<count>3</count>',b'<count>3</count><count>99</count>'),
+ (b'192.0.2.1',b'not-an-address'),
+ (b'<dkim>pass</dkim>',b'<dkim>unknown</dkim>'),
+ (b'<p>reject</p>',b'<p>execute</p>'),
+ (b'<header_from>example.test</header_from>',b'<header_from>foreign.test</header_from>'),
+ (b'<end>1793886400</end>',b'<end>1793799999</end>'),
+ (b'<end>1793886400</end>',b'<end>1800000000</end>'),
+ (b'<domain>example.test</domain>',b'<domain>127.0.0.1</domain>'),
+])
+def test_ambiguous_or_invalid_records_are_not_partial_success(old,new):
+    with pytest.raises(p.InvalidReport):p.parse_xml(xml().replace(old,new),AT)
+def test_decompression_limits_and_archive_members(monkeypatch):
+    monkeypatch.setattr(p,'MAX_XML',100)
+    for raw in [gzip.compress(b'x'*1000),zipped(b'x'*1000)]:
+        with pytest.raises(p.InvalidReport):p.unpack(raw)
+@pytest.mark.parametrize('name',['../outside.xml','/absolute.xml','sub/../../escape.xml'])
+def test_archive_paths_rejected_without_extraction(name):
+    with pytest.raises(p.InvalidReport):p.unpack(zipped(xml(),name))
+def test_lzma_archive_and_excess_entries_rejected():
+    with pytest.raises(p.InvalidReport):p.unpack(zipped(xml(),compression=zipfile.ZIP_LZMA))
+    out=io.BytesIO()
+    with zipfile.ZipFile(out,'w') as z:
+        for i in range(11):z.writestr(str(i)+'.xml',xml())
+    with pytest.raises(p.InvalidReport):p.unpack(out.getvalue())
+def test_deep_xml_is_bounded_before_a_tree_is_built():
+    raw=b'<feedback>'+b'<x>'*100+b'</x>'*100+b'</feedback>'
+    with pytest.raises(p.InvalidReport):p.parse_xml(raw,AT)
+def test_junk_mail_is_rejected_without_actions():
+    m=EmailMessage();m.set_content('Unrelated message')
+    with pytest.raises(p.InvalidReport):p.message_reports(m.as_bytes(),AT)
+def test_domain_canonicalization_and_bad_hosts():
+    assert p.domain('Example.TEST.')=='example.test'
+    assert p.domain('café.example')=='xn--caf-dma.example'
+    for bad in ['localhost','example.test/',' example.test','x..test','x@domain.test']:
+        with pytest.raises(p.InvalidReport):p.domain(bad)

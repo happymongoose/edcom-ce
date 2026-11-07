@@ -281,7 +281,7 @@ class AutomationEmail extends Component {
     }
 
     return (
-      <TemplateWYSIWYGEditor
+      <TemplateWYSIWYGEditor setSaveCB={cb => this._saveCB = cb}
         data={data}
         update={this.update}
         fields={this.props.allfields}

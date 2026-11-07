@@ -1,6 +1,7 @@
 import React from "react";
 import { Route, Switch } from "react-router-dom";
 import AppliedRoute from "./components/AppliedRoute";
+import DmarcReporting from './containers/DmarcReporting';
 import Home from "./containers/Home";
 import EmailDelivery from "./containers/EmailDelivery";
 import Login from "./containers/Login";
@@ -177,6 +178,7 @@ export default ({ childProps }) => {
     <AppliedRoute path="/ipdelivery" exact component={IPDelivery} props={childProps} />
     <AppliedRoute path="/adminlog" exact component={AdminLog} props={childProps} />
     <AppliedRoute path="/backups" exact component={Backups} props={childProps} />
+    <AppliedRoute path="/dmarc-reporting" exact component={DmarcReporting} props={childProps} />
     <AppliedRoute path="/deliverability" exact component={Deliverability} props={childProps} />
     <AppliedRoute path="/custbcs" exact component={CustBCs} props={childProps} />
     <AppliedRoute path="/custbcsbybc" exact component={CustBCsByBC} props={childProps} />
