@@ -44,7 +44,8 @@ with s.database(p) as db:
  db.execute('insert into messages(recipient,raw,created) values(?,?,?)',(address,b'Uncommitted crash fixture'*30000,1))
  os._exit(19)
 """,'--user','0:0','--cap-drop','ALL','--group-add','1001',expected=19)
-  invoke(API,COMMON+"""import os
+  receiver_common=COMMON.replace("sys.path.insert(0,\'/repo\');from api import dmarc_spool as s","sys.path.insert(0,\'/receiver\');import dmarc_spool as s")
+  invoke(RECEIVER,receiver_common+"""import os
 assert os.getuid()==1001
 assert not s.pending(p),'Cross-UID hot journal recovery did not roll back'
 s.accept(p,address,b'Owned receiver after cron fixture')
@@ -52,7 +53,7 @@ assert len(s.pending(p))==1
 """,'--user','1001:1001','--cap-drop','ALL')
   receipt={'native_linux_volume':True,'no_public_network':True,'hardened_root_denied_without_group':True,
       'hardened_root_group_1001_read_write_verified':True,'receiver_uid_1001_still_read_write':True,
-      'world_permissions_not_widened':True,'restrictive_umask_creation_verified':True,'cross_uid_hot_journal_recovery':True}
+      'world_permissions_not_widened':True,'restrictive_umask_creation_verified':True,'cross_uid_hot_journal_recovery':True,'receiver_baked_module_used_for_recovery':True}
   (OUT/'receipt.json').write_text(json.dumps(receipt,indent=2));print(json.dumps(receipt))
  finally:run(['docker','volume','rm',NAME])
 if __name__=='__main__':main()
