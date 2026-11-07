@@ -59,15 +59,29 @@ with client:
     client.ehlo('fixture.example.test')
     assert 'starttls' in client.esmtp_features
     assert 'auth' not in client.esmtp_features
+    assert 'dsn' not in client.esmtp_features and 'smtputf8' not in client.esmtp_features
     client.starttls(context=context);client.ehlo('fixture.example.test')
+    assert 'dsn' not in client.esmtp_features and 'smtputf8' not in client.esmtp_features
+    # A DSN-aware sending MTA chooses RCPT parameters from the advertised
+    # extensions. Previously Postfix advertised DSN and forwarded ORCPT to
+    # aiosmtpd, which rejected legitimate mail before DATA.
+    client.mail('reporter@example.invalid')
+    code,_=client.rcpt(a,options=['ORCPT=rfc822;'+a])
+    assert code>=500,('Unadvertised DSN must not be silently accepted',code)
+    client.rset()
+    code,_=client.mail('reporter@example.invalid',options=['RET=HDRS','ENVID=owned-fixture'])
+    assert code>=500,('Unadvertised MAIL DSN parameters',code)
+    client.rset()
     for recipient in ['unknown@reports.example.test','outside@example.invalid']:
         client.mail('reporter@example.invalid')
         code,_=client.rcpt(recipient)
         assert code>=500,(recipient,code)
         client.rset()
     raw=('From: receiver@example.invalid\r\nTo: '+b+'\r\nDelivered-To: '+b+'\r\nSubject: synthetic acceptance\r\n\r\nOwned fixture')
-    assert client.sendmail('reporter@example.invalid',[a],raw)=={}
-print(json.dumps({'tls_verified':True,'authentication_disabled':True,'unknown_and_relay_rejected':True,'smtp_accepted':1}))
+    options=['ORCPT=rfc822;'+a] if client.has_extn('dsn') else []
+    assert not options
+    assert client.sendmail('reporter@example.invalid',[a],raw,rcpt_options=options)=={}
+print(json.dumps({'tls_verified':True,'authentication_disabled':True,'unknown_and_relay_rejected':True,'smtp_accepted':1,'unsupported_dsn_and_smtputf8_not_advertised':True,'dsn_aware_sender_fallback_delivered':True}))
 """
 
 VERIFY=r"""

@@ -16,6 +16,9 @@ settings={
  'smtpd_recipient_restrictions':'reject_non_fqdn_recipient, reject_unlisted_recipient',
  'smtpd_reject_unlisted_recipient':'yes','smtpd_sasl_auth_enable':'no',
  'smtpd_proxy_filter':'127.0.0.1:10025','smtpd_proxy_timeout':'30s',
+ # The private SMTP sink does not implement DSN or SMTPUTF8. Do not
+ # advertise extensions whose MAIL/RCPT parameters it cannot accept.
+ 'smtpd_discard_ehlo_keywords':'dsn','smtputf8_enable':'no',
  'smtpd_proxy_options':'','smtpd_recipient_limit':'1','relay_transport':'blocked:4.3.0 Queued delivery is disabled','default_transport':'error:Outbound delivery disabled',
  'local_transport':'error:Local delivery disabled','virtual_transport':'error:Virtual delivery disabled',
  'message_size_limit':str(12*1024*1024),'mailbox_size_limit':'0',

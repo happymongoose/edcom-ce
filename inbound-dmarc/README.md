@@ -113,3 +113,12 @@ Host agents run with ProtectSystem=strict and ProtectHome=true. Disk space is
 sampled without writing. Read-only status comes from /proc/1/mountinfo so the
 service sandbox is not misreported as a read-only host disk. Unavailable or
 malformed host mount evidence fails the observation instead of inventing status.
+
+
+## Scheduler identity acceptance
+
+BusyBox cron calls initgroups for each root job. Docker group_add alone does not preserve the private spool group in those children. In the migrated production runtime, mount a reviewed copy of the image's group database read-only at /etc/group in the cron container only. Preserve every original entry and add root to GID1001; reject a conflicting GID or group name. Keep the root filesystem read-only and retain the existing SETUID/SETGID capabilities, with all others dropped. Do not grant DAC override, make the spool world-accessible or alter host group membership.
+
+Verify an actual cron-spawned child under those exact restrictions can perform a SQLite write and rollback against a native Linux volume. After deployment, verify the normal scheduled collector exports the alias and updates its persisted heartbeat before advertising readiness or sending acceptance mail. A successful docker exec test alone is insufficient. Preserve the group file, receiver configuration, private key and spool together in encrypted recovery backups.
+
+The public Postfix listener disables DSN advertisement and SMTPUTF8 because its private aiosmtpd sink does not implement those extensions. This follows Postfix's before-queue filter compatibility requirement: https://www.postfix.org/SMTPD_PROXY_README.html . Test EHLO both before and after STARTTLS, DSN-aware sender fallback, and rejection of unadvertised MAIL/RCPT parameters. This receive-only service does not promise delivery-status notification generation.
