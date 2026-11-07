@@ -51,8 +51,16 @@ def overview(db,owner,at=None):
     state=summary_state(db.single('select data from deliverability_monitor_state where owner_cid=%s',owner),at)
     latest=list(db.execute("""select distinct on(check_key) data,observed_at from deliverability_monitor_observations
         where owner_cid=%s order by check_key,observed_at desc limit 250""",owner))
+    # The old singleton queue-age check was replaced by authenticated
+    # per-sender observations. Keep its history, but do not display it beside
+    # newer replacement results. A newer root inventory gap remains visible.
+    replacements=[observed for data,observed in latest
+                  if str(data.get('key','')).startswith('sender-queue:')]
+    replaced_at=max(replacements) if replacements else None
     observations=[]
     for data,observed in latest:
+        if data.get('key')=='sender-queue' and replaced_at is not None and observed<=replaced_at:
+            continue
         data=dict(data);data['observed_at']=stamp(observed)
         cadence=checks.CADENCE.get(data['category'],900)
         data['stale']=at-observed>timedelta(seconds=cadence+900)
@@ -121,10 +129,28 @@ def acknowledge(db,owner,key,actor,reason):
                    owner,'incident_acknowledged',actor,{'key':key,'reason':reason.strip()})
     return {'acknowledged':True,'continuing_failure_remains_visible':True}
 
+def retire_legacy_queue_finding(db,owner,rid,replacement,at):
+    legacy_at=db.single('select max(observed_at) from deliverability_monitor_observations where owner_cid=%s and check_key=%s',
+                        owner,'sender-queue')
+    if legacy_at is None or legacy_at>at:return
+    old=db.single('select data from deliverability_monitor_incidents where owner_cid=%s and check_key=%s for update',
+                  owner,'sender-queue')
+    if not old or old.get('resolved_at'):return
+    # Retirement is not a health pass. Preserve the old status and observations,
+    # and audit exactly which replacement made this key obsolete.
+    old=dict(old,resolved_at=stamp(at),resolution_reason='superseded_by_per_sender_telemetry',
+             superseded_by=replacement)
+    db.execute('update deliverability_monitor_incidents set data=%s where owner_cid=%s and check_key=%s',
+               old,owner,'sender-queue')
+    db.execute('insert into deliverability_monitor_audit(owner_cid,action,data) values(%s,%s,%s)',
+               owner,'incident_superseded',{'key':'sender-queue','replacement_key':replacement,'run_id':rid})
+
 def record_observation(db,owner,rid,row,at):
     key=row['key']
     db.execute("""insert into deliverability_monitor_observations(run_id,owner_cid,check_key,observed_at,data)
         values(%s,%s,%s,%s,%s)""",rid,owner,key,at,row)
+    if key.startswith('sender-queue:') and row['category']=='operations':
+        retire_legacy_queue_finding(db,owner,rid,key,at)
     prior=db.single('select data from deliverability_monitor_incidents where owner_cid=%s and check_key=%s for update',owner,key)
     if row['status']=='pass':
         if prior and not prior.get('resolved_at'):

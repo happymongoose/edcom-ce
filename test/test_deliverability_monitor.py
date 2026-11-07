@@ -215,3 +215,31 @@ class TestDeliverabilityMonitor(test_base.TestBase):
         self._assert_operational_fixture('owned@fixture.invalid')
     def test_operational_audit_matches_historical_case_variant_profile(self):
         self._assert_operational_fixture('OWNED@fixture.invalid')
+
+    def test_per_sender_check_retires_legacy_queue_entry_without_hiding_unavailable_health(self):
+        self.run_tick([self.finding('not configured','sender-queue')])
+        self.db.execute('insert into deliverability_monitor_incidents(owner_cid,check_key,data) values(%s,%s,%s)',
+            'other-owner-fixture','sender-queue',{'last_status':'not configured','resolved_at':None})
+        at=self.at+timedelta(minutes=20)
+        self.run_tick([self.finding('unavailable','sender-queue:fixture-sink')],at)
+        result=m.overview(self.db,self.owner,at)
+        keys={row['key']:row for row in result['observations']}
+        self.assertNotIn('sender-queue',keys)
+        self.assertEqual(keys['sender-queue:fixture-sink']['status'],'unavailable')
+        self.assertTrue(result['attention_required'])
+        old=self.db.single('select data from deliverability_monitor_incidents where owner_cid=%s and check_key=%s',self.owner,'sender-queue')
+        self.assertTrue(old['resolved_at'])
+        self.assertEqual(old['last_status'],'not configured')
+        self.assertEqual(old['resolution_reason'],'superseded_by_per_sender_telemetry')
+        self.assertEqual(self.db.single("select data->>'status' from deliverability_monitor_observations where owner_cid=%s and check_key=%s",self.owner,'sender-queue'),'not configured')
+        self.assertIsNone(self.db.single("select data->>'resolved_at' from deliverability_monitor_incidents where owner_cid=%s and check_key=%s",'other-owner-fixture','sender-queue'))
+        self.run_tick([self.finding('unavailable','sender-queue:fixture-sink')],at+timedelta(minutes=20))
+        self.assertEqual(self.db.single("select count(*) from deliverability_monitor_audit where owner_cid=%s and action='incident_superseded'",self.owner),1)
+
+    def test_newer_inventory_gap_is_not_hidden_by_old_per_sender_observation(self):
+        self.run_tick([self.finding('pass','sender-queue:fixture-sink')])
+        at=self.at+timedelta(minutes=20)
+        self.run_tick([self.finding('unknown','sender-queue')],at)
+        result=m.overview(self.db,self.owner,at)
+        self.assertEqual(next(row for row in result['observations'] if row['key']=='sender-queue')['status'],'unknown')
+        self.assertTrue(result['attention_required'])
