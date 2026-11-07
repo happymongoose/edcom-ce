@@ -80,8 +80,9 @@ with client:
     raw=('From: receiver@example.invalid\r\nTo: '+b+'\r\nDelivered-To: '+b+'\r\nSubject: synthetic acceptance\r\n\r\nOwned fixture')
     options=['ORCPT=rfc822;'+a] if client.has_extn('dsn') else []
     assert not options
-    assert client.sendmail('reporter@example.invalid',[a],raw,rcpt_options=options)=={}
-print(json.dumps({'tls_verified':True,'authentication_disabled':True,'unknown_and_relay_rejected':True,'smtp_accepted':1,'unsupported_dsn_and_smtputf8_not_advertised':True,'dsn_aware_sender_fallback_delivered':True}))
+    for index in range(SEND_COUNT):
+        assert client.sendmail('reporter@example.invalid',[a],raw,rcpt_options=options)=={}
+print(json.dumps({'tls_verified':True,'authentication_disabled':True,'unknown_and_relay_rejected':True,'smtp_accepted':SEND_COUNT,'unsupported_dsn_and_smtputf8_not_advertised':True,'dsn_aware_sender_fallback_delivered':True}))
 """
 
 VERIFY=r"""
@@ -161,6 +162,10 @@ with smtplib.SMTP('reports.example.test',25,timeout=10) as client:
 print(json.dumps({'oversize_rejected':True,'multiple_recipients_rejected':True}))
 """
 
+def smtp_code(count):
+    assert count in (1,60)
+    return 'SEND_COUNT='+str(count)+'\n'+SMTP
+
 def main():
     OUT.mkdir(parents=True,mode=0o700)
     command(['docker','network','create','--internal',RUN])
@@ -172,16 +177,16 @@ def main():
             '-v',str(OUT/'state')+':/state','-v',str(OUT/'certs')+':/certs:ro',
             '-e','SSL_CERT_FILE=/certs/fullchain.pem','-v','/var/spool/postfix',IMAGE])
         started=True
-        first=json.loads(client(SMTP))
+        first=json.loads(client(smtp_code(1)))
         before=json.loads(client(VERIFY.replace('EXPECTED','1')))
         command(['docker','exec',RUN,'/venv/bin/python3','/receiver/health.py'])
         # Stop abruptly after SMTP acknowledgement; Postfix queue and SQLite
         # state are preserved. Either completed or queued delivery must survive.
-        second=json.loads(client(SMTP))
+        second=json.loads(client(smtp_code(1)))
         command(['docker','kill',RUN])
         command(['docker','start',RUN])
         after=json.loads(client(VERIFY.replace('EXPECTED','2')))
-        burst=SMTP.replace("assert client.sendmail('reporter@example.invalid',[a],raw)=={}", "for index in range(60):assert client.sendmail('reporter@example.invalid',[a],raw)=={}")
+        burst=smtp_code(60)
         with ThreadPoolExecutor(max_workers=2) as pool:
             collecting=pool.submit(client,BURST_COLLECT)
             sent=pool.submit(client,burst)
