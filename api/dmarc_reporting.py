@@ -16,6 +16,8 @@ from .shared.db import open_db
 
 LOCK=720880583
 MAX_BATCH=50
+MAX_STORED_REPORTS=2000
+MAX_STORED_BYTES=64*1024*1024
 
 def now():return datetime.now(timezone.utc)
 def stamp(value=None):return (value or now()).isoformat()
@@ -106,7 +108,7 @@ def overview(db,owner):
         "select report_key,data - 'rows',created_at from dmarc_reports where owner_cid=%s order by created_at desc limit 100",owner)]
     # Reports contain receiver claims, not evidence of Inbox placement or per-recipient delivery.
     return {'installed':True,'configured':True,'mailbox':public,'domains':domain_view(db,owner,data['report_address']),
-            'reports':reports,'unresolved_conflicts':db.single("select count(*) from dmarc_mail_receipts where owner_cid=%s and data->>'status'='conflict'",owner),'message':'Read-only aggregate reports. Unrelated messages remain in the mailbox. Reports do not establish Inbox placement.'}
+            'reports':reports,'quota_messages':db.single("select count(*) from dmarc_mail_receipts where owner_cid=%s and data->>'status'='quota_exceeded'",owner),'unresolved_conflicts':db.single("select count(*) from dmarc_mail_receipts where owner_cid=%s and data->>'status'='conflict'",owner),'message':'Read-only aggregate reports. Unrelated messages remain in the mailbox. Reports do not establish Inbox placement.'}
 
 def txt_values(name):
     resolver=dns.resolver.Resolver();resolver.lifetime=5;resolver.timeout=2
@@ -165,17 +167,24 @@ def ingest(db,owner,identity,revision,uidvalidity,uid,raw):
         row=current(db,owner,True)
         if not row or row[0]!=identity or row[1]!=revision or not row[2].get('enabled'):return None
         allowed={x[0] for x in db.execute('select domain from dmarc_domains where owner_cid=%s and enabled and verified_at is not null',owner)}
-        counts={'imported':0,'duplicate':0,'conflict':0,'outside_scope':0}
+        counts={'imported':0,'duplicate':0,'conflict':0,'outside_scope':0,'quota_exceeded':0};usage=None
         for report in reports:
             if report['domain'] not in allowed:counts['outside_scope']+=1;continue
             old=db.row('select content_hash from dmarc_reports where owner_cid=%s and report_key=%s',owner,report['report_key'])
             if old:
                 counts['duplicate' if old[0]==report['content_hash'] else 'conflict']+=1
                 continue
+            if usage is None:
+                count,used=db.row("select count(*),coalesce(sum(octet_length(data::text)),0) from dmarc_reports where owner_cid=%s",owner)
+                usage=[count,used]
+            size=len(json.dumps(report,ensure_ascii=False).encode('utf-8'))+1024
+            if usage[0]>=MAX_STORED_REPORTS or usage[1]+size>MAX_STORED_BYTES:
+                counts['quota_exceeded']+=1;continue
+            usage[0]+=1;usage[1]+=size
             db.execute('insert into dmarc_reports(owner_cid,report_key,domain,content_hash,data) values(%s,%s,%s,%s,%s)',
                        owner,report['report_key'],report['domain'],report['content_hash'],report)
             counts['imported']+=1
-        receipt={'status':'unrecognised' if error else 'conflict' if counts['conflict'] else 'processed',
+        receipt={'status':'unrecognised' if error else 'quota_exceeded' if counts['quota_exceeded'] else 'conflict' if counts['conflict'] else 'processed',
                  'error_code':error,'counts':counts}
         db.execute("""insert into dmarc_mail_receipts(owner_cid,mailbox_id,uidvalidity,uid,data) values(%s,%s,%s,%s,%s)
             on conflict(owner_cid,mailbox_id,uidvalidity,uid) do update set data=excluded.data""",owner,identity,uidvalidity,uid,receipt)
@@ -199,7 +208,7 @@ def _collect(db,owner):
         state=dict(config.get('state',{}),status='domain_verification_required',last_checked_at=stamp())
         db.execute('update dmarc_mailboxes set data=data || %s where owner_cid=%s and revision=%s',{'state':state,'next_due_at':stamp(now()+timedelta(minutes=15))},owner,revision)
         return state
-    state=dict(config.get('state',{}));counts={'imported':0,'duplicate':0,'conflict':0,'outside_scope':0,'unrecognised':0};backlog=False
+    state=dict(config.get('state',{}));counts={'imported':0,'duplicate':0,'conflict':0,'outside_scope':0,'unrecognised':0,'quota_exceeded':0};backlog=False
     try:
         password=transport.unseal(owner,identity,secret)
         with transport.connect(config['imap_host'],config['username'],password) as client:
@@ -218,7 +227,7 @@ def _collect(db,owner):
                 if receipt['status']=='unrecognised':counts['unrecognised']+=1
                 state.update(uidvalidity=validity,last_uid=uid)
             backlog=len(uids)==MAX_BATCH
-        state.update(status='warning' if counts['conflict'] else 'connected',last_checked_at=stamp(),
+        state.update(status='warning' if counts['conflict'] or counts['quota_exceeded'] else 'connected',last_checked_at=stamp(),
                      last_success_at=stamp(),last_counts=counts,error_code=None)
     except transport.MailboxError as exc:
         state.update(status='error',last_checked_at=stamp(),error_code=str(exc))

@@ -85,4 +85,12 @@ describe('customer DMARC reporting',()=>{
     expect(div.textContent).toContain('The domain verification TXT record is not published yet');
     expect(div.textContent).toContain('Verification required');
   });
+  it('keeps storage exhaustion visible instead of presenting a clean empty inbox',async()=>{
+    const view=config();view.quota_messages=2;
+    axios.get.mockReturnValueOnce(Promise.resolve({data:view}));
+    mount();await flush();
+    expect(div.textContent).toContain('Report storage limit reached for 2 messages');
+    expect(div.textContent).toContain('Those messages remain in the mailbox');
+  });
+
 });

@@ -92,6 +92,7 @@ export default class DmarcReporting extends Component {
             <h3>Collection status: {state.status || 'Not checked yet'}</h3>
             <p>Last check: {date(state.last_checked_at)} · Last successful connection: {date(state.last_success_at)} · Times shown in Europe/London.</p>
             {state.error_code && <Alert bsStyle="warning">The mailbox check failed ({state.error_code}). Check the connection settings and retry.</Alert>}
+            {!!view.quota_messages && <Alert bsStyle="warning">Report storage limit reached for {view.quota_messages} messages. Those messages remain in the mailbox; ask the operator to review storage and reprocessing.</Alert>}
             {!!view.unresolved_conflicts && <Alert bsStyle="warning">{view.unresolved_conflicts} conflicting report messages need operator review. Existing reports were preserved.</Alert>}
             {state.last_counts && <p>Last check: {state.last_counts.imported} new reports, {state.last_counts.duplicate} duplicates,
               {' '}{state.last_counts.unrecognised} unrecognised messages retained in the mailbox.</p>}

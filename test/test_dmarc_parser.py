@@ -83,3 +83,15 @@ def test_domain_canonicalization_and_bad_hosts():
     assert p.domain('café.example')=='xn--caf-dma.example'
     for bad in ['localhost','example.test/',' example.test','x..test','x@domain.test']:
         with pytest.raises(p.InvalidReport):p.domain(bad)
+
+def test_total_xml_budget_covers_all_attachments_not_each_individually(monkeypatch):
+    payload=xml();monkeypatch.setattr(p,'MAX_XML',len(payload)+10)
+    m=EmailMessage();m.set_content('Owned cumulative-budget fixture')
+    for i in range(2):m.add_attachment(payload,maintype='application',subtype='xml',filename=str(i)+'.xml')
+    with pytest.raises(p.InvalidReport,match='message_xml_limit'):p.message_reports(m.as_bytes(),AT)
+
+def test_total_record_budget_covers_multiple_reports(monkeypatch):
+    monkeypatch.setattr(p,'MAX_RECORDS',3)
+    m=EmailMessage();m.set_content('Owned cumulative-row fixture')
+    for i in range(2):m.add_attachment(xml(),maintype='application',subtype='xml',filename=str(i)+'.xml')
+    with pytest.raises(p.InvalidReport,match='message_record_limit'):p.message_reports(m.as_bytes(),AT)

@@ -169,11 +169,15 @@ def message_reports(raw, at=None):
         if part.get_content_type() in ('text/xml','application/xml','application/gzip','application/zip','application/x-gzip') or name.endswith(('.xml','.xml.gz','.zip','.gz')):
             candidates.append(part)
     if not candidates or len(candidates)>10:raise InvalidReport('attachment_count')
-    reports=[]
+    reports=[];decoded_bytes=0;record_count=0
     for part in candidates:
         payload=part.get_payload(decode=True)
         if not isinstance(payload,bytes):raise InvalidReport('invalid_attachment')
         for xml in unpack(payload):
-            reports.append(parse_xml(xml,at))
+            decoded_bytes+=len(xml)
+            if decoded_bytes>MAX_XML:raise InvalidReport('message_xml_limit')
+            report=parse_xml(xml,at);record_count+=len(report['rows'])
+            if record_count>MAX_RECORDS:raise InvalidReport('message_record_limit')
+            reports.append(report)
             if len(reports)>10:raise InvalidReport('report_count')
     return reports

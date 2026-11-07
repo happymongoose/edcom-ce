@@ -206,3 +206,22 @@ class TestDmarcReporting(test_base.TestBase):
         self.assertEqual(result['last_uid'],0)
         self.assertEqual(result['last_counts']['imported'],0)
         self.assertFalse(m.overview(self.db,self.owner)['reports'])
+
+    def test_storage_count_quota_preserves_old_reports_and_retains_mail_receipt(self):
+        self.save();self.verified();self.ingest()
+        changed=mail(xml().replace(b'fixture-1',b'fixture-2'))
+        with patch.object(m,'MAX_STORED_REPORTS',1):
+            self.assertEqual(self.ingest(uid=2)['counts']['duplicate'],1)
+            blocked=self.ingest(changed,3)
+        self.assertEqual(blocked['status'],'quota_exceeded')
+        self.assertEqual(blocked['counts']['quota_exceeded'],1)
+        self.assertEqual(self.db.single('select count(*) from dmarc_reports where owner_cid=%s',self.owner),1)
+        self.assertEqual(m.overview(self.db,self.owner)['quota_messages'],1)
+        self.assertEqual(self.row()[2]['state']['last_uid'],3)
+
+    def test_storage_byte_quota_never_inserts_an_over_budget_report(self):
+        self.save();self.verified()
+        with patch.object(m,'MAX_STORED_BYTES',1):
+            blocked=self.ingest()
+        self.assertEqual(blocked['status'],'quota_exceeded')
+        self.assertEqual(self.db.single('select count(*) from dmarc_reports where owner_cid=%s',self.owner),0)
