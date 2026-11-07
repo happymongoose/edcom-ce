@@ -62,6 +62,28 @@ def containers_for(doc):
             raise ValueError('Invalid container selector')
     return values
 
+def host_read_only(filesystem,proc=Path('/proc')):
+    # ProtectSystem=strict changes the agent's mount namespace. PID 1's
+    # mountinfo describes the host, without granting the agent write access.
+    raw=(proc/'1/mountinfo').read_text()
+    if len(raw)>1024*1024:raise ValueError('Host mount information exceeds the limit')
+    target=Path(os.path.normpath(filesystem));matches=[]
+    def unescape(value):
+        return re.sub(r'\\(040|011|012|134)',lambda match:chr(int(match.group(1),8)),value)
+    for line in raw.splitlines():
+        left,separator,right=line.partition(' - ')
+        fields=left.split();superfields=right.split()
+        if not separator or len(fields)<6 or len(superfields)<3:
+            raise ValueError('Invalid host mount information')
+        mount=Path(unescape(fields[4]))
+        if not mount.is_absolute():raise ValueError('Invalid host mountpoint')
+        if target==mount or mount in target.parents:
+            options=set(fields[5].split(','));superoptions=set(superfields[2].split(','))
+            if not options&{'ro','rw'}:raise ValueError('Host mount state is unknown')
+            matches.append((len(mount.parts),'ro' in options or 'ro' in superoptions))
+    if not matches:raise ValueError('Host filesystem mount was not found')
+    return max(matches,key=lambda item:item[0])[1]
+
 def sample(doc,proc=Path('/proc'),machine=Path('/etc/machine-id')):
     machine_id=hashlib.sha256(machine.read_text().strip().encode()).hexdigest()
     if machine_id!=doc['machine_id']:raise ValueError('Machine identity changed')
@@ -93,7 +115,7 @@ def sample(doc,proc=Path('/proc'),machine=Path('/etc/machine-id')):
         'memory':{'total_bytes':memory['MemTotal'],'available_bytes':memory['MemAvailable']},
         'load':dict(zip(['one','five','fifteen'],load),cpus=os.cpu_count() or 1),
         'filesystem':{'total_bytes':fs.f_blocks*fs.f_frsize,'available_bytes':fs.f_bavail*fs.f_frsize,
-            'total_inodes':fs.f_files,'available_inodes':fs.f_favail,'read_only':bool(fs.f_flag&os.ST_RDONLY)},
+            'total_inodes':fs.f_files,'available_inodes':fs.f_favail,'read_only':host_read_only(doc['filesystem'],proc)},
         'containers':states,'ntp_synchronized':ntp}
     if len(canonical(report))>MAX_BYTES:raise ValueError('Report exceeds contract')
     return report

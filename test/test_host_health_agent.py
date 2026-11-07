@@ -32,6 +32,7 @@ def test_agent_rejects_unsafe_configuration(tmp_path,field,value):
 def test_actual_sampler_contract_and_secret_free_payload(tmp_path):
     from api.host_health import validate
     doc=cfg();proc=tmp_path/'proc';(proc/'sys/kernel/random').mkdir(parents=True)
+    (proc/'1').mkdir();(proc/'1/mountinfo').write_text('1 0 8:1 / / rw,relatime - ext4 /dev/root rw\n')
     (proc/'meminfo').write_text('MemTotal: 8000000 kB\nMemAvailable: 4000000 kB\n')
     (proc/'loadavg').write_text('1.0 2.0 3.0 1/200 234')
     (proc/'uptime').write_text('12345.6 90000')
@@ -47,6 +48,7 @@ def test_actual_sampler_contract_and_secret_free_payload(tmp_path):
     assert doc['key'] not in a.canonical(report).decode()
     assert report['memory']['available_bytes']==4096000000
     assert report['ntp_synchronized'] is True
+    assert report['filesystem']['read_only'] is False
     doc['machine_id']='c'*64
     with pytest.raises(ValueError):a.sample(doc,proc,machine)
 
@@ -58,3 +60,20 @@ def test_missing_container_reports_failure_without_secret_output(tmp_path):
 
 def test_http_redirects_are_never_followed():
     assert a.NoRedirect().redirect_request(None,None,302,'Found',{},'https://other.example/') is None
+
+@pytest.mark.parametrize('target,root_options,data_options,expected',[
+    ('/','rw','rw',False),('/','ro','rw',True),
+    ('/data/files','rw','ro',True),('/data/files','ro','rw',False),
+    ('/data-other','rw','ro',False),('/with space/files','rw','ro',True)])
+def test_host_mount_state_uses_deepest_host_mount_not_service_namespace(tmp_path,target,root_options,data_options,expected):
+    (tmp_path/'1').mkdir()
+    (tmp_path/'1/mountinfo').write_text(
+        '1 0 8:1 / / '+root_options+',relatime - ext4 /dev/root rw\n'
+        '2 1 8:2 / /data '+data_options+' - ext4 /dev/data rw\n'
+        '3 1 8:3 / /with\\040space '+data_options+' - ext4 /dev/space rw\n')
+    assert a.host_read_only(target,tmp_path) is expected
+
+def test_unavailable_host_mount_state_fails_instead_of_reporting_service_protection_as_disk_failure(tmp_path):
+    with pytest.raises(FileNotFoundError):a.host_read_only('/',tmp_path)
+    (tmp_path/'1').mkdir();(tmp_path/'1/mountinfo').write_text('malformed')
+    with pytest.raises(ValueError):a.host_read_only('/',tmp_path)

@@ -42,7 +42,12 @@ dotlocks. No production SSRF or TLS verification exception is introduced.
 2. Use a dedicated reporting hostname with A/MX records and external-report
    authorisation. Obtain a valid certificate and configure renewal/reload.
 3. Prepare the private state directory (UID/GID 1001, mode 2770), cron-only
-   mount, intended migration and private configuration. The config file is
+   mount, intended migration and private configuration. The Postfix queue-root
+   bind at /var/spool/postfix must retain the image default mode 0755 so its
+   unprivileged processes can traverse it; message subdirectories remain private.
+   Live deployment caught a 0700 bind-root error that anonymous-volume fixtures
+   did not reproduce.
+ The config file is
    /config/dmarc-managed.json, mode 0600:
    `{"format":1,"reporting_domain":"reports.example.org","ready":false}`.
 4. Run SMTP/TLS, recipient/relay, quota/read-only, concurrency, crash recovery,
@@ -93,3 +98,8 @@ pending mail, replay unrelated sending queues or restore Redis automatically.
 The browser and IMAP fixtures are synthetic-only and internally networked.
 Their DNS resolver override must never be shipped to production. Passing a
 fixture does not by itself establish live deployment or provider report arrival.
+
+Host agents run with ProtectSystem=strict and ProtectHome=true. Disk space is
+sampled without writing. Read-only status comes from /proc/1/mountinfo so the
+service sandbox is not misreported as a read-only host disk. Unavailable or
+malformed host mount evidence fails the observation instead of inventing status.
