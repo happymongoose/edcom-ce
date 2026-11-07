@@ -1433,7 +1433,7 @@ class Queue(object):
                 return
 
             for campid in doc["completecampaigns"]:
-                if len(campid) > 30:
+                if not isinstance(campid, str) or not campid or len(campid) > 30:
                     continue
                 # A sink draining the sample cannot finish the waiting parent.
                 if db.single("select data->'subject_test'->>'enabled'='true' from campaigns where id=%s", campid):
@@ -1446,22 +1446,28 @@ class Queue(object):
                 ):
                     continue
 
-                db.execute(
-                    "update campaigns set data = data || jsonb_build_object('sinkstatus', (data->>'sinkstatus')::jsonb || jsonb_build_object(%s, true)) where id = %s",
-                    sinkid,
+                camp = json_obj(db.row(
+                    "select id, cid, data - 'parts' - 'rawText' from campaigns where id = %s",
                     campid,
+                ))
+                status = camp.get("sinkstatus") if camp else None
+                # Legacy/malformed state is not evidence that this sink owns a send.
+                # Keep telemetry available without fabricating completion metadata.
+                if (not isinstance(status, dict) or sinkid not in status
+                        or not all(type(value) is bool for value in status.values())):
+                    continue
+                updated = db.single(
+                    """update campaigns set data = jsonb_set(data, '{sinkstatus}',
+                        (data->'sinkstatus') || jsonb_build_object(%s, true))
+                        where id=%s and data->'sinkstatus'=%s returning data->'sinkstatus'""",
+                    sinkid, campid, status,
                 )
-
-                camp = json_obj(
-                    db.row(
-                        "select id, cid, data - 'parts' - 'rawText' from campaigns where id = %s",
-                        campid,
-                    )
-                )
-
-                if camp is not None and False not in list(camp["sinkstatus"].values()):
-                    db.campaigns.patch(
-                        campid, {"finished_at": datetime.utcnow().isoformat() + "Z"}
+                if updated and all(value is True for value in updated.values()):
+                    # Repeated completion callbacks must preserve the first finish time.
+                    db.execute(
+                        """update campaigns set data = data || jsonb_build_object('finished_at', %s::text)
+                            where id=%s and data->>'finished_at' is null""",
+                        datetime.utcnow().isoformat() + "Z", campid,
                     )
 
 
