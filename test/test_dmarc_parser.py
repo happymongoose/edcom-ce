@@ -95,3 +95,22 @@ def test_total_record_budget_covers_multiple_reports(monkeypatch):
     m=EmailMessage();m.set_content('Owned cumulative-row fixture')
     for i in range(2):m.add_attachment(xml(),maintype='application',subtype='xml',filename=str(i)+'.xml')
     with pytest.raises(p.InvalidReport,match='message_record_limit'):p.message_reports(m.as_bytes(),AT)
+
+def test_mime_tree_is_bounded_during_construction_not_after_materialization(monkeypatch):
+    original=p.EmailMessage;created=[]
+    def counted(*args,**kwargs):
+        created.append(1);return original(*args,**kwargs)
+    monkeypatch.setattr(p,'EmailMessage',counted)
+    raw=b'MIME-Version: 1.0\r\nContent-Type: multipart/mixed; boundary=b\r\n\r\n'+b'--b\r\nContent-Type: text/plain\r\n\r\nx\r\n'*10000+b'--b--\r\n'
+    with pytest.raises(p.InvalidReport,match='mime_part_limit'):p.message_reports(raw,AT)
+    assert len(created)<=31
+
+@pytest.mark.parametrize('unrelated,accepted',[(28,True),(29,False)])
+def test_mime_part_boundary_keeps_a_valid_report_at_the_exact_limit(unrelated,accepted):
+    m=EmailMessage();m.make_mixed()
+    for i in range(unrelated):
+        part=EmailMessage();part.set_content('Unrelated section');m.attach(part)
+    m.add_attachment(xml(),maintype='application',subtype='xml',filename='report.xml')
+    if accepted:assert p.message_reports(m.as_bytes(),AT)[0]['total']==5
+    else:
+        with pytest.raises(p.InvalidReport,match='mime_part_limit'):p.message_reports(m.as_bytes(),AT)

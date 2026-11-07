@@ -8,6 +8,7 @@ import re
 import time
 import zipfile
 from email import policy
+from email.message import EmailMessage
 from email.parser import BytesParser
 
 from defusedxml import ElementTree
@@ -152,7 +153,15 @@ def unpack(payload):
 
 def message_reports(raw, at=None):
     if not isinstance(raw,bytes) or len(raw)>MAX_MESSAGE:raise InvalidReport('message_size')
-    try:message=BytesParser(policy=policy.default).parsebytes(raw)
+    created=0
+    def bounded_message(*args,**kwargs):
+        nonlocal created
+        created+=1
+        # FeedParser probes its factory once before constructing the MIME tree.
+        if created>31:raise InvalidReport('mime_part_limit')
+        return EmailMessage(*args,**kwargs)
+    try:message=BytesParser(_class=bounded_message,policy=policy.default).parsebytes(raw)
+    except InvalidReport:raise
     except Exception:raise InvalidReport('invalid_message') from None
     parts=[];pending=[message]
     while pending:
