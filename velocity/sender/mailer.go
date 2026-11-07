@@ -11,6 +11,7 @@ import (
 	"html"
 	"io"
 	"math/rand"
+	"mime"
 	"mime/quotedprintable"
 	"net"
 	"net/mail"
@@ -302,38 +303,6 @@ func filterMsg(msg, email, ip, mxhost string) string {
 	return strings.Replace(msg, email[:ind], "<username>", -1)
 }
 
-type LineRemover struct {
-	Buf io.Writer
-}
-
-var qpnl = *regexp.MustCompile(`=\r?\n`)
-
-func (l *LineRemover) Write(b []byte) (int, error) {
-	if !qpnl.Match(b) {
-		return l.Buf.Write(b)
-	}
-	written := 0
-	for len(b) > 0 {
-		loc := qpnl.FindIndex(b)
-		if loc == nil {
-			w, err := l.Buf.Write(b)
-			written += w
-			if err != nil {
-				return written, err
-			}
-			break
-		} else if loc[0] > 0 {
-			w, err := l.Buf.Write(b[:loc[0]])
-			written += w
-			if err != nil {
-				return written, err
-			}
-		}
-		b = b[loc[1]:]
-	}
-	return written, nil
-}
-
 type LineSplitter struct {
 	Buf   io.Writer
 	Count int
@@ -367,23 +336,20 @@ func (l *LineSplitter) Write(b []byte) (int, error) {
 }
 
 func encodeFrom(from []byte, encoding string) []byte {
-	if encoding != "b64" && encoding != "qp" && !hasNonASCII(from) {
-		return from
-	}
-
+	from = singleLineHeaderValue(from)
 	addr, err := mail.ParseAddress(string(from))
 	if err != nil {
 		return from
 	}
-
+	// Address.String handles phrase quoting and chooses B encoding when Q
+	// would be invalid for punctuation in a display name.
+	if encoding != "b64" || !hasNonASCII([]byte(addr.Name)) {
+		return []byte(addr.String())
+	}
 	var buf bytes.Buffer
-
 	writeEncodedWord(&buf, []byte(addr.Name), encoding)
-
-	buf.WriteString(" <")
-	buf.WriteString(addr.Address)
-	buf.WriteString(">")
-
+	buf.WriteByte(' ')
+	buf.WriteString((&mail.Address{Address: addr.Address}).String())
 	return buf.Bytes()
 }
 
@@ -398,23 +364,15 @@ func hasNonASCII(word []byte) bool {
 }
 
 func writeEncodedWord(buf *bytes.Buffer, word []byte, encoding string) {
-	b64 := encoding == "b64"
-	var w io.WriteCloser
-
-	buf.WriteString("=?UTF-8?")
-	if b64 {
-		buf.WriteString("B?")
-		w = base64.NewEncoder(base64.StdEncoding, buf)
-	} else {
-		buf.WriteString("Q?")
-		w = quotedprintable.NewWriter(&LineRemover{Buf: buf})
+	encoder := mime.QEncoding
+	if encoding == "b64" {
+		encoder = mime.BEncoding
 	}
-	w.Write(word)
-	w.Close()
-	buf.WriteString("?=")
+	buf.WriteString(encoder.Encode("UTF-8", string(word)))
 }
 
 func encodeWord(word []byte, encoding string) []byte {
+	word = singleLineHeaderValue(word)
 	if encoding != "b64" && encoding != "qp" && !hasNonASCII(word) {
 		return word
 	}
@@ -426,6 +384,16 @@ func encodeWord(word []byte, encoding string) []byte {
 }
 
 var nlchars = *regexp.MustCompile(`[\r\n]+`)
+
+func singleLineHeaderValue(value []byte) []byte {
+	value = nlchars.ReplaceAll(value, []byte(" "))
+	return bytes.Map(func(r rune) rune {
+		if (r < 32 && r != '\t') || r == 127 {
+			return ' '
+		}
+		return r
+	}, value)
+}
 
 func getDomain(address string) string {
 	addr, err := mail.ParseAddress(address)
@@ -694,7 +662,17 @@ func (s *SenderConn) send(ud UserData, settingsid, mapkey string, settings *MTAS
 		return 0, nil
 	}
 
-	cmd.headerCompiled.ExecuteFunc(buf, func(w io.Writer, tag string) (int, error) { return replace(false, w, tag) })
+	cmd.headerCompiled.ExecuteFunc(buf, func(w io.Writer, tag string) (int, error) {
+		var value bytes.Buffer
+		if _, err := replace(false, &value, tag); err != nil {
+			return 0, err
+		}
+		// Template literals delimit headers; substituted values never may.
+		// Reintroduce only safe MIME word folds after removing input controls.
+		clean := singleLineHeaderValue(value.Bytes())
+		clean = bytes.ReplaceAll(clean, []byte("?= =?"), []byte("?=\r\n =?"))
+		return w.Write(clean)
+	})
 
 	encoding := ""
 	encodingmatch := encodingre.FindSubmatch(buf.Bytes())
