@@ -237,3 +237,26 @@ class TestDmarcReporting(test_base.TestBase):
         data=self.row()[2];data['next_due_at']=m.stamp(m.now()-m.timedelta(hours=1))
         self.db.execute('update dmarc_mailboxes set data=%s where owner_cid=%s',data,self.owner)
         self.assertTrue(m.overview(self.db,self.owner)['collector_stale'])
+
+    def test_customer_deletion_removes_mailbox_secret_domains_reports_and_receipts(self):
+        owner='DmarcDeletion'+secrets.token_hex(8)
+        def cleanup():
+            for table in ['dmarc_reports','dmarc_mail_receipts','dmarc_domains','dmarc_mailboxes','dmarc_reporting_audit']:
+                self.db.execute('delete from '+table+' where owner_cid=%s',owner)
+            self.db.execute('delete from companies where id=%s',owner)
+        self.addCleanup(cleanup)
+        self.db.execute('insert into companies(id,cid,data) values(%s,%s,%s)',owner,self.other,{'name':'Owned disposable deletion fixture'})
+        self.save(owner);self.verified(owner);self.ingest(owner=owner)
+        self.db.execute('delete from companies where id=%s',owner)
+        self.assertIsNone(m.current(self.db,owner))
+        for table in ['dmarc_domains','dmarc_reports','dmarc_mail_receipts']:
+            self.assertEqual(self.db.single('select count(*) from '+table+' where owner_cid=%s',owner),0)
+        self.assertEqual(m.collect(self.db,owner)['status'],'disabled')
+
+    def test_replacing_mailbox_identity_keeps_old_uid_receipts_separate(self):
+        self.save();self.verified();old=self.row();self.ingest()
+        self.save(imap_host='replacement.example.test')
+        new=self.row();self.assertNotEqual(old[0],new[0])
+        self.assertEqual(transport.unseal(self.owner,new[0],new[3]),'owned-mailbox-secret')
+        self.assertEqual(self.ingest()['counts']['duplicate'],1)
+        self.assertEqual(self.db.single('select count(*) from dmarc_mail_receipts where owner_cid=%s',self.owner),2)

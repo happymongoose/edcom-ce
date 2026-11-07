@@ -24,3 +24,8 @@ def run(db):
         id bigserial primary key, owner_cid text not null, occurred_at timestamptz not null default now(),
         action text not null, actor text, data jsonb not null default '{}');
     """)
+
+    # Idempotent for development databases created during this unreleased feature.
+    for table in ('dmarc_mailboxes','dmarc_domains','dmarc_reports','dmarc_mail_receipts'):
+        name=table+'_owner_fk'
+        db.execute(f"do $$ begin if not exists(select 1 from pg_constraint where conname='{name}' and conrelid='{table}'::regclass) then alter table {table} add constraint {name} foreign key(owner_cid) references companies(id) on delete cascade; end if; end $$;")

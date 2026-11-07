@@ -66,8 +66,8 @@ def save(db,owner,actor,doc):
         # Serialize initial creation as well as updates; credentials never enter audit data.
         db.execute('select pg_advisory_xact_lock(hashtextextended(%s,0))','dmarc-config:'+owner)
         old=current(db,owner,True)
-        identity=old[0] if old else secrets.token_hex(16)
         changed=not old or any(config[k]!=old[2].get(k) for k in ('imap_host','username','report_address'))
+        identity=secrets.token_hex(16) if changed else old[0]
         if not password and (changed or not old[3]):raise falcon.HTTPBadRequest(title='Enter the mailbox password for this connection')
         try:secret=transport.seal(owner,identity,password) if password else old[3]
         except transport.MailboxError:raise falcon.HTTPServiceUnavailable(title='The operator must configure encrypted mailbox storage') from None
@@ -77,7 +77,7 @@ def save(db,owner,actor,doc):
         config['state'].update(status='queued' if config['enabled'] else 'paused',error_code=None)
         config['next_due_at']=stamp()
         db.execute("""insert into dmarc_mailboxes(owner_cid,id,data,secret) values(%s,%s,%s,%s)
-            on conflict(owner_cid) do update set revision=dmarc_mailboxes.revision+1,
+            on conflict(owner_cid) do update set id=excluded.id,revision=dmarc_mailboxes.revision+1,
             data=excluded.data,secret=excluded.secret,updated_at=now()""",owner,identity,config,secret)
         db.execute('update dmarc_domains set enabled=false where owner_cid=%s and not(domain=any(%s))',owner,domains)
         for name in domains:
