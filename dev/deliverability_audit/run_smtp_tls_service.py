@@ -1,6 +1,15 @@
 #!/usr/bin/env python3
 """Exact Velocity binary STARTTLS/hot-renewal acceptance on an isolated network."""
 import hashlib
+import base64
+import io
+import msgpack
+import email.policy
+from email.parser import BytesParser
+from html.parser import HTMLParser
+import urllib.parse
+import urllib.request
+import urllib.error
 import json
 import os
 from pathlib import Path
@@ -46,8 +55,18 @@ def main():
             certificates.append(cert.read_text())
             fingerprints.append(hashlib.sha256(ssl.PEM_cert_to_DER_cert(cert.read_text())).hexdigest())
         replace(contents[0])
-        server = fixture.ThreadingHTTPServer(("127.0.0.1", 18000), fixture.API)
-        threading.Thread(target=server.serve_forever, daemon=True).start()
+        class LinkAPI(fixture.API):
+            def do_GET(self):
+                assert self.path == "/api/links/fixture-variable-link"
+                self.send_response(200)
+                self.end_headers()
+                self.wfile.write(b"https://destination.fixture.invalid/resource?email={{Email}}&name={{First Name}}&kept=1#details")
+        Path("/etc/resolv.conf").write_text("nameserver 127.0.0.1\noptions timeout:1 attempts:1\n")
+        server = fixture.ThreadingHTTPServer(("127.0.0.1", 18000), LinkAPI)
+        auxiliary = [fixture.SMTPServer(("127.0.0.3", 25), fixture.SMTP),
+                     fixture.DNSserver(("127.0.0.1", 53), fixture.DNS)]
+        for service in [server] + auxiliary:
+            threading.Thread(target=service.serve_forever, daemon=True).start()
         with Path("/logs/exact-smtp-tls.log").open("wb") as trace:
             process = subprocess.Popen([str(binary)], stdout=trace, stderr=trace)
             try:
@@ -111,12 +130,58 @@ def main():
                     pass
                 else:
                     raise AssertionError("Uncovered hostname accepted")
+                recipient = "control+tag@recipient.fixture.invalid"
+                name = "A & B + café?#/%=x"
+                audience = io.BytesIO()
+                msgpack.pack(["Email", "First Name"], audience)
+                msgpack.pack({0: recipient, 1: name}, audience)
+                command = {"accesskey": fixture.KEY, "id": "fixture-send", "sendid": "fixture-variable-send",
+                           "settingsid": "fixture", "deliveryclass": "transactional",
+                           "domaincounts": {"recipient.fixture.invalid": 1},
+                           "listdata": base64.b64encode(audience.getvalue()).decode(),
+                           "from": "sender@sender.fixture.invalid", "returnpath": "bounce@sender.fixture.invalid",
+                           "subject": "Wire parameter round trip", "bodydomain": "127.0.0.2",
+                           "template": '<a href="{{!!webroot}}/l?t=click&r={{!!trackingid}}&c={{!!campid}}&u={{!!uid}}&l=fixture-variable-link&p={{Email}}&p={{First Name}}">Resource</a>'}
+                assert fixture.request("http://127.0.0.1:81/send-lists", command)[0] == 200
+                fixture.wait_for(lambda: len(fixture.messages) == 1 and len(fixture.outcomes) == 1, timeout=30)
+                delivered_to, raw = fixture.messages[0]
+                assert delivered_to == recipient
+                message = BytesParser(policy=email.policy.default).parsebytes(raw)
+                class Anchor(HTMLParser):
+                    def __init__(self):
+                        super().__init__()
+                        self.urls = []
+                    def handle_starttag(self, tag, attributes):
+                        if tag == "a":
+                            self.urls.extend(value for key, value in attributes if key == "href")
+                anchors = Anchor()
+                anchors.feed(message.get_payload(decode=True).decode())
+                assert len(anchors.urls) == 1
+                link = anchors.urls[0]
+                parsed = urllib.parse.urlsplit(link)
+                assert parsed.hostname == "127.0.0.2" and parsed.path == "/l"
+                assert urllib.parse.parse_qs(parsed.query)["p"] == [recipient, name], "Wire tracking parameter changed"
+                class NoRedirect(urllib.request.HTTPRedirectHandler):
+                    def redirect_request(self, *args):
+                        return None
+                opener = urllib.request.build_opener(urllib.request.ProxyHandler({}), NoRedirect())
+                try:
+                    opener.open(link, timeout=5)
+                except urllib.error.HTTPError as response:
+                    assert response.code == 301
+                    destination = urllib.parse.urlsplit(response.headers["Location"])
+                else:
+                    raise AssertionError("Tracking handler did not return a redirect")
+                assert destination.hostname == "destination.fixture.invalid"
+                assert urllib.parse.parse_qs(destination.query) == {"email": [recipient], "name": [name], "kept": ["1"]}
+                assert destination.fragment == "details"
                 assert process.poll() is None
                 result = {"status": "passed", "exact_binary_sha256": hashlib.sha256(binary.read_bytes()).hexdigest(),
                           "public_egress": False, "smtp_tls12": True, "smtp_tls13": True,
                           "renewal_without_restart": True, "invalid_replacement_fails_closed": True,
                           "valid_replacement_recovers": True, "foreign_hostname_rejected": True,
-                          "smtp_auth_not_added": True, "messages_sent": 0}
+                          "smtp_auth_not_added": True, "messages_sent": 1, "actual_send_lists_wire_parameters": True,
+                          "actual_received_link_redirect_round_trip": True}
                 Path("/results/exact-smtp-tls.json").write_text(json.dumps(result, indent=2))
                 print(json.dumps(result), flush=True)
             finally:
@@ -127,6 +192,9 @@ def main():
                     process.kill()
                     process.wait(timeout=5)
                 server.shutdown()
+                for service in auxiliary:
+                    service.shutdown()
+                    service.server_close()
 
 
 if __name__ == "__main__":

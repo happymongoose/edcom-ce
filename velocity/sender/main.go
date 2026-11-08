@@ -247,7 +247,7 @@ func compileCmd(cmd *APICmd) {
 	} else {
 		cmd.headerCompiled = fasttemplate.New(normaliseHeaderTemplate(cmd.Headers), "{{", "}}")
 	}
-	cmd.templateCompiled = fasttemplate.New(nlre.ReplaceAllLiteralString(cmd.Template, "\r\n"), "{{", "}}")
+	cmd.templateCompiled = fasttemplate.New(encodeTrackingParameters(nlre.ReplaceAllLiteralString(cmd.Template, "\r\n")), "{{", "}}")
 	cmd.subjectCompiled = fasttemplate.New(cmd.Subject, "{{", "}}")
 	cmd.fromCompiled = fasttemplate.New(cmd.From, "{{", "}}")
 	cmd.replyToCompiled = fasttemplate.New(cmd.ReplyTo, "{{", "}}")
@@ -1200,7 +1200,7 @@ func (e *eventHandler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		for _, val := range p {
 			loc := paramre.FindStringIndex(link)
 			if loc != nil {
-				link = link[:loc[0]] + val + link[loc[1]:]
+				link = substituteLinkParameter(link, loc, val)
 			}
 		}
 

@@ -688,7 +688,7 @@ func (s *SenderConn) send(ud UserData, settingsid, mapkey string, settings *MTAS
 	} else {
 		bodywriter = buf
 	}
-	cmd.templateCompiled.ExecuteFunc(bodywriter, func(w io.Writer, tag string) (int, error) { return replace(true, w, tag) })
+	cmd.templateCompiled.ExecuteFunc(bodywriter, func(w io.Writer, tag string) (int, error) { return writeTrackingTemplateValue(true, w, tag, replace) })
 	closer, ok := bodywriter.(io.Closer)
 	if ok {
 		closer.Close()
