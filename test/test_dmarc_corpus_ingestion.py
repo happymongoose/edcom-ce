@@ -63,3 +63,31 @@ class TestDmarcCorpusIngestion(test_base.TestBase):
             after=list(self.db.execute('select report_key,data from dmarc_reports where owner_cid=%s',self.owner))
             self.assertEqual(before,json.dumps(sorted(after),sort_keys=True))
             self.assertEqual(self.db.single('select count(*) from dmarc_reports where owner_cid=%s',self.other),0)
+
+class TestExtendedCorpusIngestion(TestDmarcCorpusIngestion):
+    def test_300_extended_sources_duplicate_replay_and_scope(self):
+        from test_dmarc_extended_corpus import ROOT,EXPECTED as extended
+        expected_count=0
+        with patch('api.dmarc_parser.time.time',return_value=reference.AT):
+            for uid,entry in enumerate(extended,1):
+                # Use the normal customer settings/verification fixture for each domain.
+                # Never bypass the configured domain limit by provisioning 295 at once.
+                name=entry.get('report',{}).get('domain','example.test')
+                self.save(domains=[name]);self.verified(name=name)
+                identity,revision,_,_=m.current(self.db,self.owner)
+                message=next(iter(reference.case_messages((ROOT/entry['file']).read_bytes())))[1]
+                receipt=m.ingest(self.db,self.owner,identity,revision,'extended-corpus',uid,message)
+                if 'reject' in entry:
+                    self.assertEqual(receipt['status'],'unrecognised')
+                    continue
+                self.assertEqual(receipt['counts']['imported'],1);expected_count+=1
+                again=m.ingest(self.db,self.owner,identity,revision,'extended-reset',uid,message)
+                self.assertEqual(again['counts']['duplicate'],1)
+            stored=list(self.db.execute('select report_key,data from dmarc_reports where owner_cid=%s',self.owner))
+            self.assertEqual(expected_count,296)
+            self.assertEqual(len(stored),296)
+            facts={(x['report']['domain'],x['report']['reporter'],x['report']['report_id'],x['report']['begin'],x['report']['end']):x['report'] for x in extended if 'report' in x}
+            for key,data in stored:
+                assert_report(data,facts[tuple(data[k] for k in ('domain','reporter','report_id','begin','end'))])
+                self.assertEqual(self.simulate_get('/api/dmarc-reporting/reports/'+key,headers=self.headers()).status_code,200)
+                self.assertEqual(self.simulate_get('/api/dmarc-reporting/reports/'+key,headers=self.headers(self.admin_cookie)).status_code,404)

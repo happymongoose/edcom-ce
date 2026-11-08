@@ -33,10 +33,11 @@ from api.app import application
     containers['database']=run(['docker','run','-d','--name',PREFIX+'-database','--network',PREFIX,'--network-alias','database',
         '-v',str(ROOT/'schema')+':/docker-entrypoint-initdb.d:ro','--entrypoint','docker-entrypoint.sh','edcom/database-dev','postgres'])
     containers['cache']=run(['docker','run','-d','--name',PREFIX+'-cache','--network',PREFIX,'--network-alias','cache','redis:7.2-alpine'])
-    for _ in range(50):
-        result=subprocess.run(['docker','exec',containers['database'],'pg_isready','-U','edcom'],capture_output=True)
+    for _ in range(450):
+        result=subprocess.run(['docker','exec',containers['database'],'pg_isready','-h','127.0.0.1','-U','edcom'],capture_output=True)
         if result.returncode==0:break
         time.sleep(.2)
+    else:raise RuntimeError('Fixture PostgreSQL TCP startup deadline exceeded')
     args=['docker','create','--name',PREFIX+'-api','--network',PREFIX,'--network-alias','api','--memory','2g',
         '-e','postgres_conn=postgres://edcom:edcom@database:5432/edcom','-e','redis_host=cache','-e','queue_host=cache',
         '-e','PYTHONPATH=/fixture:/devtools','-e','SYNC_TASKS=1',
@@ -47,6 +48,12 @@ from api.app import application
         '--entrypoint','sh',API,'-c',
         'set -e; mkdir -p /buckets/data /buckets/images /buckets/blocks /buckets/transfer; python /scripts/run_db_migrations.py; cd /test; python setup.py; exec gunicorn --bind 0.0.0.0:8000 --workers 1 --timeout 60 fixture_app:application']
     containers['api']=run(args);run(['docker','start',containers['api']])
+    for _ in range(300):
+        ready=subprocess.run(['docker','exec',containers['api'],'python','-c',
+            "import urllib.request;assert urllib.request.urlopen('http://127.0.0.1:8000/api/healthy',timeout=1).status==200"],capture_output=True)
+        if ready.returncode==0:break
+        time.sleep(.2)
+    else:raise RuntimeError('Fixture API startup deadline exceeded')
     containers['frontend']=run(['docker','create','--name',PREFIX+'-frontend','--network',PREFIX,
         '-p','127.0.0.1::80','-v',str(ROOT/'.build/managed-dmarc-browser-build')+':/web:ro',
         '-v',str(OUT/'nginx.conf')+':/etc/nginx/fixture.conf:ro','--entrypoint','nginx','nginx:stable-alpine',

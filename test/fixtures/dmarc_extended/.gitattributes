@@ -1,0 +1,2 @@
+# Preserve exact upstream report bytes, including original whitespace and line endings.
+*.xml -text -whitespace

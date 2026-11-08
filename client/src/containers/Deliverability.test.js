@@ -2,7 +2,7 @@ import React from 'react';
 import ReactDOM from 'react-dom';
 import TestUtils from 'react-dom/test-utils';
 import axios from 'axios';
-import Deliverability, { londonDate, findingCopy } from './Deliverability';
+import Deliverability, { londonDate, findingCopy, ManualBlocklistChecks, DeliveryTrends } from './Deliverability';
 
 jest.mock('axios', () => ({ get: jest.fn(), post: jest.fn() }));
 jest.mock('../components/MenuNavbar', () => () => <div />);
@@ -155,4 +155,42 @@ describe('plain-language monitoring results',()=>{
     expect(findingCopy(finding({key,evidence:{spool:{quarantine:{messages:2}}}})).title).toBe('2 incoming report messages are held for review');
   });
 
+});
+
+describe('manual checks and recorded delivery evidence', () => {
+  let div;
+  beforeEach(()=>{div=document.createElement('div');document.body.appendChild(div);});
+  afterEach(()=>{ReactDOM.unmountComponentAtNode(div);div.remove();});
+  it('offers only fixed official manual lookup destinations without querying them',()=>{
+    ReactDOM.render(<ManualBlocklistChecks assets={{ips:['192.0.2.4'],owned_domains:['sender.example'],tracking:['links.sender.example'],senders:[{from_domain:'sender.example',mailfrom_domain:'bounce.sender.example',helo:'mta.sender.example'}]}}/>,div);
+    const links=Array.from(div.querySelectorAll('a'));
+    expect(links).toHaveLength(5);
+    expect(links.map(x=>x.getAttribute('href'))).toEqual([
+      'https://check.spamhaus.org/query/ip/192.0.2.4',
+      'https://check.spamhaus.org/query/domain/sender.example',
+      'https://check.spamhaus.org/query/domain/links.sender.example',
+      'https://check.spamhaus.org/query/domain/bounce.sender.example',
+      'https://check.spamhaus.org/query/domain/mta.sender.example']);
+    links.forEach(x=>expect(x.getAttribute('rel')).toBe('noopener noreferrer'));
+    expect(div.textContent).toContain('does not update');
+  });
+  it('shows exact independent counter values and escapes untrusted labels',()=>{
+    const value={checked_at:'2026-11-08T11:00:00Z',current_start:'2026-11-07T11:00:00Z',end:'2026-11-08T11:00:00Z',complete:false,
+      rows:[{channel:'transactional',destination:'<img src=x onerror=alert(1)>',destination_kind:'recipient domain',sending_ip:null,
+        current:{accepted:37,temporary:4,permanent:2,deferred:6},previous:{accepted:29,temporary:1,permanent:0,deferred:2}}],
+      blocklist_references:[{provider:'Spamhaus',channel:'transactional',current:2,previous:1}]};
+    ReactDOM.render(<DeliveryTrends value={value}/>,div);
+    expect(div.querySelectorAll('img')).toHaveLength(0);
+    const cells=Array.from(div.querySelectorAll('tbody tr')[0].querySelectorAll('td')).map(x=>x.textContent);
+    expect(cells.slice(2)).toEqual(['Not recorded','37','4','2','6','29','0']);
+    expect(div.textContent).toContain('incomplete');
+    expect(div.textContent).toContain('does not confirm');
+  });
+  it('keeps missing evidence explicit',()=>{
+    ReactDOM.render(<DeliveryTrends value={{checked_at:'2026-11-08T11:00:00Z',complete:true,rows:[],blocklist_references:[]}}/>,div);
+    expect(div.textContent).toContain('No recorded feedback');
+    expect(div.textContent).toContain('does not establish');
+    ReactDOM.render(<DeliveryTrends value={{}}/>,div);
+    expect(div.textContent).toContain('not available');
+  });
 });

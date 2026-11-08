@@ -7,7 +7,7 @@ import './Deliverability.css';
 
 export const londonDate = value => value ? new Date(value).toLocaleString('en-GB', { timeZone: 'Europe/London' }) : 'None recorded';
 const groups = { all: 'All findings', dns: 'Sending setup', blocklists: 'Blocklists', operations: 'Server and delivery health' };
-const safeGuidance = value => typeof value === 'string' && /^(https:\/\/(www\.rfc-editor\.org|support\.google\.com|check\.spamhaus\.org|docs\.spamhaus\.com)\/)/.test(value);
+const safeGuidance = value => typeof value === 'string' && /^(https:\/\/(www\.rfc-editor\.org|support\.google\.com|check\.spamhaus\.org|docs\.spamhaus\.com|www\.spamcop\.net)\/)/.test(value);
 const labels={pass:'Looks good',warning:'Needs review',failure:'Needs attention',unavailable:'Could not check',unknown:'Could not check',stale:'Check overdue','not configured':'Needs setup'};
 export const findingCopy=row=>{
   const kind=(row.key || '').split(':')[0], e=row.evidence || {};
@@ -32,6 +32,8 @@ export const findingCopy=row=>{
     'smtp-tls':['Incoming mail encryption','Checks whether the sending server’s incoming SMTP listener offers encryption. This does not check encryption for every outgoing email.','Ask the server administrator to review encryption on this incoming mail listener.'],
     https:['Tracking link security','Checks that email tracking links have a valid HTTPS security certificate.','Ask the server administrator to check or renew the tracking link certificate.'],
     'tracking-tls':['Tracking link security','Checks that email tracking links have a valid HTTPS security certificate.','Ask the server administrator to check or renew the tracking link certificate.'],
+    'delivery-trends':['Recorded delivery trends','Compares the last complete 24 hours of recorded feedback with the previous 24 hours.','Review the affected traffic and delivery errors. Missing feedback does not establish success.'],
+    spamcop:['SpamCop blocklist check','Checks the configured sending address against SpamCop. This does not check Spamhaus or Inbox placement.','Review the official provider result. Failed control checks leave the listing status unknown.'],
     spamhaus:['Blocklist checks need setup','Checks are not active until access to the blocklist provider is configured.','This provider connection is deferred. The server administrator can set it up when suitable access is available.']
   };
   const item=definitions[kind==='host'?'host-health':kind];
@@ -48,9 +50,39 @@ export const findingCopy=row=>{
     copy.why='Checks whether the configured provider reports this server address or domain on a blocklist.';
     copy.action=row.status==='pass'?'':'Ask the server administrator to review the provider result and its official guidance. A failed lookup does not prove that the address is listed.';
   }
-  copy.status=labels[row.status] || 'Could not check';
+  copy.status=labels[row.status] || (row.status==='not applicable'?'Not applicable':'Could not check');
+  if(kind==='delivery-trends' && row.status==='pass')copy.status='Data available';
   return copy;
 };
+
+export const ManualBlocklistChecks = ({ assets }) => {
+  const items=[...(assets.ips || []).map(value=>({value,type:'ip'})),
+    ...Array.from(new Set([...(assets.owned_domains || []),...(assets.tracking || []),
+      ...(assets.senders || []).reduce((all,s)=>all.concat([s.from_domain,s.mailfrom_domain,s.helo]),[])]))
+      .filter(Boolean).map(value=>({value,type:'domain'}))];
+  return <section aria-label="Manual Spamhaus checks"><h3>Manual Spamhaus checks</h3>
+    <p>Open Spamhaus’s own checker for an address or domain. Opening a checker does not update EDCOM’s result. Automatic Spamhaus checks need suitable provider access.</p>
+    <ul>{items.map(item=><li key={item.type+item.value}><a href={'https://check.spamhaus.org/query/'+item.type+'/'+encodeURIComponent(item.value)}
+      target="_blank" rel="noopener noreferrer">Check {item.value} at Spamhaus</a></li>)}</ul>
+  </section>;
+};
+
+export const DeliveryTrends = ({ value }) => !value.checked_at ? <p>Delivery trends are not available. Other monitoring checks remain independent.</p> : <section aria-label="Recorded delivery trends">
+  <p>Latest complete window: {londonDate(value.current_start)} to {londonDate(value.end)}. Compared with the preceding 24 hours.</p>
+  <p>These are recorded feedback events. One email can have several temporary failures or deferrals. These counts do not measure Inbox placement or prove the result of messages with missing feedback.</p>
+  {!value.complete && <Alert bsStyle="warning">Some data could not be included within the monitoring limits. These figures are incomplete.</Alert>}
+  {(value.rows || []).length ? <div className="table-responsive"><Table striped condensed>
+    <thead><tr><th>Traffic</th><th>Recipient domain / group</th><th>Sending IP</th><th>Successful events</th><th>Temporary failures</th><th>Permanent failures</th><th>Deferrals</th><th>Previous successful</th><th>Previous permanent failures</th></tr></thead>
+    <tbody>{value.rows.map((row,i)=><tr key={i}><td>{row.channel}</td><td>{row.destination}<br /><small>{row.destination_kind}</small></td>
+      <td>{row.sending_ip || 'Not recorded'}</td><td>{row.current.accepted}</td><td>{row.current.temporary}</td><td>{row.current.permanent}</td><td>{row.current.deferred}</td>
+      <td>{row.previous.accepted}</td><td>{row.previous.permanent}</td></tr>)}</tbody>
+  </Table></div> : <p>No recorded feedback in these windows. This does not establish successful delivery.</p>}
+  <h4>Delivery errors mentioning blocklists</h4>
+  <p>An official blocklist address appeared in a recorded delivery error. Use the provider’s checker to establish the current listing; the mention alone does not confirm one.</p>
+  {(value.blocklist_references || []).length ? <Table striped condensed><thead><tr><th>Provider</th><th>Traffic</th><th>Recent events</th><th>Previous events</th></tr></thead>
+    <tbody>{value.blocklist_references.map((row,i)=><tr key={i}><td>{row.provider}</td><td>{row.channel}</td><td>{row.current}</td><td>{row.previous}</td></tr>)}</tbody></Table>
+    : <p>No matching references recorded. This does not establish that every blocklist is clear.</p>}
+</section>;
 
 export default class Deliverability extends Component {
   state = { view: null, unavailable: false, busy: false, error: '', message: '', group: 'all', reasons: {}, detail: null };
@@ -118,6 +150,7 @@ export default class Deliverability extends Component {
         <p><strong>{row.asset}</strong> · {groups[row.category] || row.category} · Observed {londonDate(row.observed_at)}</p>
         {row.stale && <Alert bsStyle="warning">This observation is stale. Last observed result: {row.last_observed_status}. Request a fresh check.</Alert>}
         <p>{copy.why}</p>
+        {row.key==='delivery-trends' && <DeliveryTrends value={row.evidence || {}} />}
         {copy.action && <p><strong>What to do next:</strong> {copy.action}</p>}
         <p>Responsible: {row.responsible_party}</p>
         {safeGuidance(row.guidance_url) && <p><a href={row.guidance_url} target="_blank" rel="noopener noreferrer">Official guidance / provider review</a></p>}
@@ -162,6 +195,7 @@ export default class Deliverability extends Component {
         <Nav bsStyle="tabs" activeKey={this.state.group} onSelect={group => this.setState({ group })}>
           {Object.keys(groups).map(group => <NavItem key={group} eventKey={group}>{groups[group]}</NavItem>)}
         </Nav>
+        {(this.state.group==='all' || this.state.group==='blocklists') && <ManualBlocklistChecks assets={view.assets} />}
         {this.findings(rows.filter(x => this.state.group === 'all' || x.category === this.state.group), view.incidents)}
         <h2>Check history</h2>
         <div className="table-responsive"><Table striped condensed><thead><tr><th>Requested</th><th>Started</th><th>Finished</th><th>Source</th><th>Status</th><th>Checks</th><th>Detail</th></tr></thead>

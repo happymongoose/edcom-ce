@@ -115,9 +115,35 @@ def case_messages(xml):
                 outer=EmailMessage();outer.set_content('Second forwarding wrapper');outer.add_attachment(msg);msg=outer
         yield index,msg.as_bytes(policy=policy.SMTP if index%2 else policy.default)
 
+
+
+def freeze_extended_expectations(root=None):
+    """Rebuild frozen facts with the independent oracle, never production parsing."""
+    root=root or ROOT.parent/'dmarc_extended'
+    manifest=json.loads((root/'manifest.json').read_text())
+    reviews={'059.xml': {'sha256': '047448f0f44a258099a1ccfec6e474ab0f7c05f73e3e745ad0500c075ca94fb8', 'reject': 'invalid_result', 'review': 'policy_evaluated/spf contains none; the aggregate DMARC alignment result permits pass/fail only.'}, '119.xml': {'sha256': '091538fa5ae98820b8c1ed59826c3871b61c9373f7bbdc58fe56443a715356c8', 'reject': 'invalid_result', 'review': 'policy_evaluated/spf contains none; raw SPF authentication results and DMARC alignment results have different enumerations.'}, '140.xml': {'sha256': '0afb7a6e5e887772dbdffa2b5e77ad28d9b4a9e3462a1c925516b617051f4d90', 'reject': 'invalid_result', 'review': 'policy_evaluated/spf contains none; reject the ambiguous report rather than inventing alignment.'}, '298.xml': {'sha256': 'dc2ff2d4d0668e24dde7fdbd9c2647c9c9974aa1ea6b6e687534f3450436c52d', 'reject': 'unsupported_report', 'review': 'The namespace is http//dmarc.org/dmarc-xml/0.1 (missing colon), not an accepted DMARC namespace.'}}
+    result=[]
+    for entry in manifest['entries']:
+        name=entry['file']
+        assert Path(name).name==name and name.endswith('.xml')
+        raw=(root/name).read_bytes()
+        assert hashlib.sha256(raw).hexdigest()==entry['sha256']
+        row={'file':name,'sha256':entry['sha256']}
+        if name in reviews:
+            assert reviews[name]['sha256']==entry['sha256'], 'Re-review changed nonconforming fixture'
+            row.update(reject=reviews[name]['reject'],review=reviews[name]['review'])
+        else:row['report']=oracle(raw)
+        result.append(row)
+    (root/'expected.json').write_text(json.dumps(result,indent=2)+'\n')
+    return result
+
 if __name__=='__main__':
     import argparse
-    parser=argparse.ArgumentParser();parser.add_argument('--freeze-reviewed-expectations',action='store_true');args=parser.parse_args()
+    parser=argparse.ArgumentParser();parser.add_argument('--freeze-reviewed-expectations',action='store_true');parser.add_argument('--freeze-extended-reviewed-expectations',action='store_true');args=parser.parse_args()
+    if args.freeze_extended_reviewed_expectations:
+        entries=freeze_extended_expectations()
+        print(json.dumps({'extended_samples':len(entries),'valid':sum('report' in x for x in entries),'rejected':sum('reject' in x for x in entries)}))
+        raise SystemExit(0)
     if not args.freeze_reviewed_expectations:parser.error('Explicit expectation refresh required; review the resulting diff independently.')
     entries=freeze_expectations()
     print(json.dumps({'public_samples':len(entries),'expected_reports':sum(len(e.get('reports',[])) for e in entries),

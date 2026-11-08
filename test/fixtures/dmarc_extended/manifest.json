@@ -1,0 +1,3017 @@
+{
+  "format": 1,
+  "source_repository": "https://github.com/danielsen/DmarcRua",
+  "commit": "fd60bebf228b25d1e03aba30fad0d3b826deeee9",
+  "license": "MIT",
+  "archive_sha256": "93f7b9b58e65c7a5467a00124f609d67f254b2c9b7a525be438d8d39934047b3",
+  "upstream_valid_candidates": 3174,
+  "upstream_invalid_candidates": 44,
+  "selected_strata": 91,
+  "selection": "One representative per top-20-reporter/namespace/policy/IP-version/row-count stratum, then deterministic SHA256 order up to 300 distinct files. Known-invalid directory excluded from positive corpus. No production parser used.",
+  "entries": [
+    {
+      "file": "001.xml",
+      "source_repository": "https://github.com/danielsen/DmarcRua",
+      "source_commit": "fd60bebf228b25d1e03aba30fad0d3b826deeee9",
+      "source_path": "dev/testing/resources/dmarc/aggregate/8b73d06ac8134cf8961d745fa2c25074.xml",
+      "url": "https://github.com/danielsen/DmarcRua/blob/fd60bebf228b25d1e03aba30fad0d3b826deeee9/dev/testing/resources/dmarc/aggregate/8b73d06ac8134cf8961d745fa2c25074.xml",
+      "sha256": "00330023d7828ac2438b67126990bd19e17e2ae29309a3c4fd61c1e6d61f5dcf",
+      "bytes": 5035,
+      "classification": "public-upstream-report-fixture-unverified-origin"
+    },
+    {
+      "file": "002.xml",
+      "source_repository": "https://github.com/danielsen/DmarcRua",
+      "source_commit": "fd60bebf228b25d1e03aba30fad0d3b826deeee9",
+      "source_path": "dev/testing/resources/dmarc/aggregate/7037d5cb34954536b2788f1a48e401f7.xml",
+      "url": "https://github.com/danielsen/DmarcRua/blob/fd60bebf228b25d1e03aba30fad0d3b826deeee9/dev/testing/resources/dmarc/aggregate/7037d5cb34954536b2788f1a48e401f7.xml",
+      "sha256": "00341d67b197e1cb436a8b1575cccea744e8a92f40294bdf2a919622097dcd06",
+      "bytes": 1420,
+      "classification": "public-upstream-report-fixture-unverified-origin"
+    },
+    {
+      "file": "003.xml",
+      "source_repository": "https://github.com/danielsen/DmarcRua",
+      "source_commit": "fd60bebf228b25d1e03aba30fad0d3b826deeee9",
+      "source_path": "dev/testing/resources/dmarc/aggregate/fd66c50b4e2840a4a9dfbc1cdadd03ad.xml",
+      "url": "https://github.com/danielsen/DmarcRua/blob/fd60bebf228b25d1e03aba30fad0d3b826deeee9/dev/testing/resources/dmarc/aggregate/fd66c50b4e2840a4a9dfbc1cdadd03ad.xml",
+      "sha256": "0038d810bddd7c644f6adc625445d03e10622dc5be54fdbc4ae7030ddbdfe606",
+      "bytes": 1486,
+      "classification": "public-upstream-report-fixture-unverified-origin"
+    },
+    {
+      "file": "004.xml",
+      "source_repository": "https://github.com/danielsen/DmarcRua",
+      "source_commit": "fd60bebf228b25d1e03aba30fad0d3b826deeee9",
+      "source_path": "dev/testing/resources/dmarc/aggregate/bfc07e8073db49cbbff8841578fd8afc.xml",
+      "url": "https://github.com/danielsen/DmarcRua/blob/fd60bebf228b25d1e03aba30fad0d3b826deeee9/dev/testing/resources/dmarc/aggregate/bfc07e8073db49cbbff8841578fd8afc.xml",
+      "sha256": "006f61a486f12eadc1cbbb66044d366e3f87f44f3d8a1aa1e6792bb184718b5b",
+      "bytes": 14720,
+      "classification": "public-upstream-report-fixture-unverified-origin"
+    },
+    {
+      "file": "005.xml",
+      "source_repository": "https://github.com/danielsen/DmarcRua",
+      "source_commit": "fd60bebf228b25d1e03aba30fad0d3b826deeee9",
+      "source_path": "dev/testing/resources/dmarc/aggregate/440e4d7240ce4476b46bf5197fb35539.xml",
+      "url": "https://github.com/danielsen/DmarcRua/blob/fd60bebf228b25d1e03aba30fad0d3b826deeee9/dev/testing/resources/dmarc/aggregate/440e4d7240ce4476b46bf5197fb35539.xml",
+      "sha256": "00815e7beba75c2b1da5fee38175bf4d4179d293b69a781f48ba1aa2321a9fe8",
+      "bytes": 1564,
+      "classification": "public-upstream-report-fixture-unverified-origin"
+    },
+    {
+      "file": "006.xml",
+      "source_repository": "https://github.com/danielsen/DmarcRua",
+      "source_commit": "fd60bebf228b25d1e03aba30fad0d3b826deeee9",
+      "source_path": "dev/testing/resources/dmarc/aggregate/d1fef7d6f2284793bfa26aeb26414793.xml",
+      "url": "https://github.com/danielsen/DmarcRua/blob/fd60bebf228b25d1e03aba30fad0d3b826deeee9/dev/testing/resources/dmarc/aggregate/d1fef7d6f2284793bfa26aeb26414793.xml",
+      "sha256": "0082a98e04feeabd98fc19487e4c3e45c2a0e3ca271e06b4b3c464f7351b455b",
+      "bytes": 16244,
+      "classification": "public-upstream-report-fixture-unverified-origin"
+    },
+    {
+      "file": "007.xml",
+      "source_repository": "https://github.com/danielsen/DmarcRua",
+      "source_commit": "fd60bebf228b25d1e03aba30fad0d3b826deeee9",
+      "source_path": "dev/testing/resources/dmarc/aggregate/83638b78882e4e24bc17d3bd886346b0.xml",
+      "url": "https://github.com/danielsen/DmarcRua/blob/fd60bebf228b25d1e03aba30fad0d3b826deeee9/dev/testing/resources/dmarc/aggregate/83638b78882e4e24bc17d3bd886346b0.xml",
+      "sha256": "0098f15d8398cf5e8a13f738479885b9216e32cd25682916d934737ee0bb5d6d",
+      "bytes": 2527,
+      "classification": "public-upstream-report-fixture-unverified-origin"
+    },
+    {
+      "file": "008.xml",
+      "source_repository": "https://github.com/danielsen/DmarcRua",
+      "source_commit": "fd60bebf228b25d1e03aba30fad0d3b826deeee9",
+      "source_path": "dev/testing/resources/dmarc/aggregate/4266c9b5e1c54a82b9c2fe67b1a02621.xml",
+      "url": "https://github.com/danielsen/DmarcRua/blob/fd60bebf228b25d1e03aba30fad0d3b826deeee9/dev/testing/resources/dmarc/aggregate/4266c9b5e1c54a82b9c2fe67b1a02621.xml",
+      "sha256": "00a212ea8fab91597d006940c0c68168a5441886081025222e3feaca6f8972df",
+      "bytes": 2481,
+      "classification": "public-upstream-report-fixture-unverified-origin"
+    },
+    {
+      "file": "009.xml",
+      "source_repository": "https://github.com/danielsen/DmarcRua",
+      "source_commit": "fd60bebf228b25d1e03aba30fad0d3b826deeee9",
+      "source_path": "dev/testing/resources/dmarc/aggregate/b5d850f494e34e148ba7b17aef66e5b3.xml",
+      "url": "https://github.com/danielsen/DmarcRua/blob/fd60bebf228b25d1e03aba30fad0d3b826deeee9/dev/testing/resources/dmarc/aggregate/b5d850f494e34e148ba7b17aef66e5b3.xml",
+      "sha256": "00b746144e25e106a68ce14ef14f18384d03a86238835e7cd399fe3c31bebddd",
+      "bytes": 1278,
+      "classification": "public-upstream-report-fixture-unverified-origin"
+    },
+    {
+      "file": "010.xml",
+      "source_repository": "https://github.com/danielsen/DmarcRua",
+      "source_commit": "fd60bebf228b25d1e03aba30fad0d3b826deeee9",
+      "source_path": "dev/testing/resources/dmarc/aggregate/2bc925e508904f9ba9116f01eaab4f5e.xml",
+      "url": "https://github.com/danielsen/DmarcRua/blob/fd60bebf228b25d1e03aba30fad0d3b826deeee9/dev/testing/resources/dmarc/aggregate/2bc925e508904f9ba9116f01eaab4f5e.xml",
+      "sha256": "00c2aace83625f3a88d97b93412374108afd01716c5d1555df162074d5443eff",
+      "bytes": 1390,
+      "classification": "public-upstream-report-fixture-unverified-origin"
+    },
+    {
+      "file": "011.xml",
+      "source_repository": "https://github.com/danielsen/DmarcRua",
+      "source_commit": "fd60bebf228b25d1e03aba30fad0d3b826deeee9",
+      "source_path": "dev/testing/resources/dmarc/aggregate/fc05cc08aa5b403d8696a06925ad62fc.xml",
+      "url": "https://github.com/danielsen/DmarcRua/blob/fd60bebf228b25d1e03aba30fad0d3b826deeee9/dev/testing/resources/dmarc/aggregate/fc05cc08aa5b403d8696a06925ad62fc.xml",
+      "sha256": "00cfaf6eccd02703e91acdd71b57899cfbce69de1814967fc1c24456a99c8f18",
+      "bytes": 29000,
+      "classification": "public-upstream-report-fixture-unverified-origin"
+    },
+    {
+      "file": "012.xml",
+      "source_repository": "https://github.com/danielsen/DmarcRua",
+      "source_commit": "fd60bebf228b25d1e03aba30fad0d3b826deeee9",
+      "source_path": "dev/testing/resources/dmarc/aggregate/c76f238ebb954f60a04e3260fb2e11a8.xml",
+      "url": "https://github.com/danielsen/DmarcRua/blob/fd60bebf228b25d1e03aba30fad0d3b826deeee9/dev/testing/resources/dmarc/aggregate/c76f238ebb954f60a04e3260fb2e11a8.xml",
+      "sha256": "00e0c6dcef03b4944e5a2be883ddb6c4a4bbc344d8878a0809043b62c1a1bf50",
+      "bytes": 1278,
+      "classification": "public-upstream-report-fixture-unverified-origin"
+    },
+    {
+      "file": "013.xml",
+      "source_repository": "https://github.com/danielsen/DmarcRua",
+      "source_commit": "fd60bebf228b25d1e03aba30fad0d3b826deeee9",
+      "source_path": "dev/testing/resources/dmarc/aggregate/b1743f5397bd45f19b888a5e5fd5bfa7.xml",
+      "url": "https://github.com/danielsen/DmarcRua/blob/fd60bebf228b25d1e03aba30fad0d3b826deeee9/dev/testing/resources/dmarc/aggregate/b1743f5397bd45f19b888a5e5fd5bfa7.xml",
+      "sha256": "011318a8ce060132de6f866816a0d1c288b4cb04af6ac4cf301c50989fb8dde7",
+      "bytes": 1378,
+      "classification": "public-upstream-report-fixture-unverified-origin"
+    },
+    {
+      "file": "014.xml",
+      "source_repository": "https://github.com/danielsen/DmarcRua",
+      "source_commit": "fd60bebf228b25d1e03aba30fad0d3b826deeee9",
+      "source_path": "dev/testing/resources/dmarc/aggregate/eb15be9ed8264c8d84acc3763ef1fff2.xml",
+      "url": "https://github.com/danielsen/DmarcRua/blob/fd60bebf228b25d1e03aba30fad0d3b826deeee9/dev/testing/resources/dmarc/aggregate/eb15be9ed8264c8d84acc3763ef1fff2.xml",
+      "sha256": "01149585b69e360f11433ebfb084eee1436450da388a95219c0d06f9df5f545e",
+      "bytes": 1422,
+      "classification": "public-upstream-report-fixture-unverified-origin"
+    },
+    {
+      "file": "015.xml",
+      "source_repository": "https://github.com/danielsen/DmarcRua",
+      "source_commit": "fd60bebf228b25d1e03aba30fad0d3b826deeee9",
+      "source_path": "dev/testing/resources/dmarc/aggregate/8f3c2153d4414c58b5ed4cdbefcabb54.xml",
+      "url": "https://github.com/danielsen/DmarcRua/blob/fd60bebf228b25d1e03aba30fad0d3b826deeee9/dev/testing/resources/dmarc/aggregate/8f3c2153d4414c58b5ed4cdbefcabb54.xml",
+      "sha256": "0122dfc55c741eb34bcabbf99df2414ddccaf9940ecbcc7362d290bf0f4cafe5",
+      "bytes": 1564,
+      "classification": "public-upstream-report-fixture-unverified-origin"
+    },
+    {
+      "file": "016.xml",
+      "source_repository": "https://github.com/danielsen/DmarcRua",
+      "source_commit": "fd60bebf228b25d1e03aba30fad0d3b826deeee9",
+      "source_path": "dev/testing/resources/dmarc/aggregate/0bf7babcb3d04723a5a35c740d4015d1.xml",
+      "url": "https://github.com/danielsen/DmarcRua/blob/fd60bebf228b25d1e03aba30fad0d3b826deeee9/dev/testing/resources/dmarc/aggregate/0bf7babcb3d04723a5a35c740d4015d1.xml",
+      "sha256": "013f45118342924a7d5574382ce0202c96fb6be9298c2728cac09a6c49742eb6",
+      "bytes": 3965,
+      "classification": "public-upstream-report-fixture-unverified-origin"
+    },
+    {
+      "file": "017.xml",
+      "source_repository": "https://github.com/danielsen/DmarcRua",
+      "source_commit": "fd60bebf228b25d1e03aba30fad0d3b826deeee9",
+      "source_path": "dev/testing/resources/dmarc/aggregate/4655b837566c400b8c2367c1cdea3648.xml",
+      "url": "https://github.com/danielsen/DmarcRua/blob/fd60bebf228b25d1e03aba30fad0d3b826deeee9/dev/testing/resources/dmarc/aggregate/4655b837566c400b8c2367c1cdea3648.xml",
+      "sha256": "0174afca0f29f5b49bad893b3de163ac10884f72afe5a39461f1e316ff5f8f3d",
+      "bytes": 58273,
+      "classification": "public-upstream-report-fixture-unverified-origin"
+    },
+    {
+      "file": "018.xml",
+      "source_repository": "https://github.com/danielsen/DmarcRua",
+      "source_commit": "fd60bebf228b25d1e03aba30fad0d3b826deeee9",
+      "source_path": "dev/testing/resources/dmarc/aggregate/b4bfaa532b434ee58903e68e1896d5f3.xml",
+      "url": "https://github.com/danielsen/DmarcRua/blob/fd60bebf228b25d1e03aba30fad0d3b826deeee9/dev/testing/resources/dmarc/aggregate/b4bfaa532b434ee58903e68e1896d5f3.xml",
+      "sha256": "0197906999d348e7b0b0359ceb17fc1324de5fd3ad3714e344fdd4d558d51375",
+      "bytes": 1184,
+      "classification": "public-upstream-report-fixture-unverified-origin"
+    },
+    {
+      "file": "019.xml",
+      "source_repository": "https://github.com/danielsen/DmarcRua",
+      "source_commit": "fd60bebf228b25d1e03aba30fad0d3b826deeee9",
+      "source_path": "dev/testing/resources/dmarc/aggregate/c0ace2c407a24333a05654c0c4c621f3.xml",
+      "url": "https://github.com/danielsen/DmarcRua/blob/fd60bebf228b25d1e03aba30fad0d3b826deeee9/dev/testing/resources/dmarc/aggregate/c0ace2c407a24333a05654c0c4c621f3.xml",
+      "sha256": "01a325b051146cf0d0ec2b8de0b9b79e6a1e5414ebb00ea8fd4311b541285298",
+      "bytes": 2802,
+      "classification": "public-upstream-report-fixture-unverified-origin"
+    },
+    {
+      "file": "020.xml",
+      "source_repository": "https://github.com/danielsen/DmarcRua",
+      "source_commit": "fd60bebf228b25d1e03aba30fad0d3b826deeee9",
+      "source_path": "dev/testing/resources/dmarc/aggregate/e977871ef86d4c0da14647fa1cb41550.xml",
+      "url": "https://github.com/danielsen/DmarcRua/blob/fd60bebf228b25d1e03aba30fad0d3b826deeee9/dev/testing/resources/dmarc/aggregate/e977871ef86d4c0da14647fa1cb41550.xml",
+      "sha256": "01a7686e398ce49b06a9245193f92231547c1fe1a1d1d5983c08f17e4fd4fc66",
+      "bytes": 1373,
+      "classification": "public-upstream-report-fixture-unverified-origin"
+    },
+    {
+      "file": "021.xml",
+      "source_repository": "https://github.com/danielsen/DmarcRua",
+      "source_commit": "fd60bebf228b25d1e03aba30fad0d3b826deeee9",
+      "source_path": "dev/testing/resources/dmarc/aggregate/ded0707dbe414601afed1cfdbb4eb205.xml",
+      "url": "https://github.com/danielsen/DmarcRua/blob/fd60bebf228b25d1e03aba30fad0d3b826deeee9/dev/testing/resources/dmarc/aggregate/ded0707dbe414601afed1cfdbb4eb205.xml",
+      "sha256": "01b36715e708d79308a64470d378fadecfc56c38072a3474ca9422668f7ca8fc",
+      "bytes": 2138,
+      "classification": "public-upstream-report-fixture-unverified-origin"
+    },
+    {
+      "file": "022.xml",
+      "source_repository": "https://github.com/danielsen/DmarcRua",
+      "source_commit": "fd60bebf228b25d1e03aba30fad0d3b826deeee9",
+      "source_path": "dev/testing/resources/dmarc/aggregate/905285e9ae3f4683bc76464b454946f5.xml",
+      "url": "https://github.com/danielsen/DmarcRua/blob/fd60bebf228b25d1e03aba30fad0d3b826deeee9/dev/testing/resources/dmarc/aggregate/905285e9ae3f4683bc76464b454946f5.xml",
+      "sha256": "01d6535001b0324d1b6961b641e193790d6036f78ff5324640cf0bea1decc0bf",
+      "bytes": 3284,
+      "classification": "public-upstream-report-fixture-unverified-origin"
+    },
+    {
+      "file": "023.xml",
+      "source_repository": "https://github.com/danielsen/DmarcRua",
+      "source_commit": "fd60bebf228b25d1e03aba30fad0d3b826deeee9",
+      "source_path": "dev/testing/resources/dmarc/aggregate/ff426a90c91a46358a8cdc3b05caa489.xml",
+      "url": "https://github.com/danielsen/DmarcRua/blob/fd60bebf228b25d1e03aba30fad0d3b826deeee9/dev/testing/resources/dmarc/aggregate/ff426a90c91a46358a8cdc3b05caa489.xml",
+      "sha256": "01e4dfb39c189ff59b27215c39aa41b1bf97f1becf53a644231c470735a410df",
+      "bytes": 1335,
+      "classification": "public-upstream-report-fixture-unverified-origin"
+    },
+    {
+      "file": "024.xml",
+      "source_repository": "https://github.com/danielsen/DmarcRua",
+      "source_commit": "fd60bebf228b25d1e03aba30fad0d3b826deeee9",
+      "source_path": "dev/testing/resources/dmarc/aggregate/d3531f08a3d74c4b9149e33291fa885a.xml",
+      "url": "https://github.com/danielsen/DmarcRua/blob/fd60bebf228b25d1e03aba30fad0d3b826deeee9/dev/testing/resources/dmarc/aggregate/d3531f08a3d74c4b9149e33291fa885a.xml",
+      "sha256": "021b83bc7706521613021162a14833f77b1d65386986f85ae956528af8e1711c",
+      "bytes": 7910,
+      "classification": "public-upstream-report-fixture-unverified-origin"
+    },
+    {
+      "file": "025.xml",
+      "source_repository": "https://github.com/danielsen/DmarcRua",
+      "source_commit": "fd60bebf228b25d1e03aba30fad0d3b826deeee9",
+      "source_path": "dev/testing/resources/dmarc/aggregate/54297069cb29490bbcbf28b99c0ce7f7.xml",
+      "url": "https://github.com/danielsen/DmarcRua/blob/fd60bebf228b25d1e03aba30fad0d3b826deeee9/dev/testing/resources/dmarc/aggregate/54297069cb29490bbcbf28b99c0ce7f7.xml",
+      "sha256": "021ef774aa893667b21b902f020a3a6c6769dc54010ff59d53ce3bd36daf8d49",
+      "bytes": 2082,
+      "classification": "public-upstream-report-fixture-unverified-origin"
+    },
+    {
+      "file": "026.xml",
+      "source_repository": "https://github.com/danielsen/DmarcRua",
+      "source_commit": "fd60bebf228b25d1e03aba30fad0d3b826deeee9",
+      "source_path": "dev/testing/resources/dmarc/aggregate/a8cc0c19be7249fc90160016bb7d4aa9.xml",
+      "url": "https://github.com/danielsen/DmarcRua/blob/fd60bebf228b25d1e03aba30fad0d3b826deeee9/dev/testing/resources/dmarc/aggregate/a8cc0c19be7249fc90160016bb7d4aa9.xml",
+      "sha256": "022a0d2a5e27de8029fe2fe0f4ac0b86689adb9215137ecd2af78daec8989e41",
+      "bytes": 1336,
+      "classification": "public-upstream-report-fixture-unverified-origin"
+    },
+    {
+      "file": "027.xml",
+      "source_repository": "https://github.com/danielsen/DmarcRua",
+      "source_commit": "fd60bebf228b25d1e03aba30fad0d3b826deeee9",
+      "source_path": "dev/testing/resources/dmarc/aggregate/3a0c5a95dbbb4af594c6b0efa42068c3.xml",
+      "url": "https://github.com/danielsen/DmarcRua/blob/fd60bebf228b25d1e03aba30fad0d3b826deeee9/dev/testing/resources/dmarc/aggregate/3a0c5a95dbbb4af594c6b0efa42068c3.xml",
+      "sha256": "023d2e16ce374a0ad54d3d130c1507753bdb49427cae3114517e69179a8526a9",
+      "bytes": 3462,
+      "classification": "public-upstream-report-fixture-unverified-origin"
+    },
+    {
+      "file": "028.xml",
+      "source_repository": "https://github.com/danielsen/DmarcRua",
+      "source_commit": "fd60bebf228b25d1e03aba30fad0d3b826deeee9",
+      "source_path": "dev/testing/resources/dmarc/aggregate/a33b662da4ee4ebdb285d41fd92657e2.xml",
+      "url": "https://github.com/danielsen/DmarcRua/blob/fd60bebf228b25d1e03aba30fad0d3b826deeee9/dev/testing/resources/dmarc/aggregate/a33b662da4ee4ebdb285d41fd92657e2.xml",
+      "sha256": "02537da3e73ec7ac46e583348ccf7e7e2073b09c297122e55bcf1ff042b9ed47",
+      "bytes": 948,
+      "classification": "public-upstream-report-fixture-unverified-origin"
+    },
+    {
+      "file": "029.xml",
+      "source_repository": "https://github.com/danielsen/DmarcRua",
+      "source_commit": "fd60bebf228b25d1e03aba30fad0d3b826deeee9",
+      "source_path": "dev/testing/resources/dmarc/aggregate/17753b8fc70b45619830f58165e956ee.xml",
+      "url": "https://github.com/danielsen/DmarcRua/blob/fd60bebf228b25d1e03aba30fad0d3b826deeee9/dev/testing/resources/dmarc/aggregate/17753b8fc70b45619830f58165e956ee.xml",
+      "sha256": "025eff1716b903c0d49981cc35eec2ccf73480cd2edb2bb240ba2894db110451",
+      "bytes": 1335,
+      "classification": "public-upstream-report-fixture-unverified-origin"
+    },
+    {
+      "file": "030.xml",
+      "source_repository": "https://github.com/danielsen/DmarcRua",
+      "source_commit": "fd60bebf228b25d1e03aba30fad0d3b826deeee9",
+      "source_path": "dev/testing/resources/dmarc/aggregate/3c1e8c8b5a40449eb298124c3aafad58.xml",
+      "url": "https://github.com/danielsen/DmarcRua/blob/fd60bebf228b25d1e03aba30fad0d3b826deeee9/dev/testing/resources/dmarc/aggregate/3c1e8c8b5a40449eb298124c3aafad58.xml",
+      "sha256": "025f9ed1252db56f43b0803ad22c8e390e95df413e6f1b8d6c7ab99c030cba6c",
+      "bytes": 1405,
+      "classification": "public-upstream-report-fixture-unverified-origin"
+    },
+    {
+      "file": "031.xml",
+      "source_repository": "https://github.com/danielsen/DmarcRua",
+      "source_commit": "fd60bebf228b25d1e03aba30fad0d3b826deeee9",
+      "source_path": "dev/testing/resources/dmarc/aggregate/3c43bb02572c4cf589d76c1f2eda3253.xml",
+      "url": "https://github.com/danielsen/DmarcRua/blob/fd60bebf228b25d1e03aba30fad0d3b826deeee9/dev/testing/resources/dmarc/aggregate/3c43bb02572c4cf589d76c1f2eda3253.xml",
+      "sha256": "026ce9ca6adbe92beb66c502552a3139e7949d72568421c91158773beab73634",
+      "bytes": 1336,
+      "classification": "public-upstream-report-fixture-unverified-origin"
+    },
+    {
+      "file": "032.xml",
+      "source_repository": "https://github.com/danielsen/DmarcRua",
+      "source_commit": "fd60bebf228b25d1e03aba30fad0d3b826deeee9",
+      "source_path": "dev/testing/resources/dmarc/aggregate/4a3659cee40f48d19ff55ba8fec3da7b.xml",
+      "url": "https://github.com/danielsen/DmarcRua/blob/fd60bebf228b25d1e03aba30fad0d3b826deeee9/dev/testing/resources/dmarc/aggregate/4a3659cee40f48d19ff55ba8fec3da7b.xml",
+      "sha256": "028e0d1661f844b837b149cd38e13f4a335d264ffa865f1ffe54079a832595ad",
+      "bytes": 2045,
+      "classification": "public-upstream-report-fixture-unverified-origin"
+    },
+    {
+      "file": "033.xml",
+      "source_repository": "https://github.com/danielsen/DmarcRua",
+      "source_commit": "fd60bebf228b25d1e03aba30fad0d3b826deeee9",
+      "source_path": "dev/testing/resources/dmarc/aggregate/c22343147b184c62bf96477b2b81ade1.xml",
+      "url": "https://github.com/danielsen/DmarcRua/blob/fd60bebf228b25d1e03aba30fad0d3b826deeee9/dev/testing/resources/dmarc/aggregate/c22343147b184c62bf96477b2b81ade1.xml",
+      "sha256": "02a622cc7c74efabc25e278a259dca7f1a1a34298a63f4fe5897839b836dbe90",
+      "bytes": 1417,
+      "classification": "public-upstream-report-fixture-unverified-origin"
+    },
+    {
+      "file": "034.xml",
+      "source_repository": "https://github.com/danielsen/DmarcRua",
+      "source_commit": "fd60bebf228b25d1e03aba30fad0d3b826deeee9",
+      "source_path": "dev/testing/resources/dmarc/aggregate/9d2665cbbe7b4a01b2c86c6ec7e3fc23.xml",
+      "url": "https://github.com/danielsen/DmarcRua/blob/fd60bebf228b25d1e03aba30fad0d3b826deeee9/dev/testing/resources/dmarc/aggregate/9d2665cbbe7b4a01b2c86c6ec7e3fc23.xml",
+      "sha256": "02a8f5998804b40ea781f7bb725313e0e55f63ccad67a5335631eb3a13f3e588",
+      "bytes": 1336,
+      "classification": "public-upstream-report-fixture-unverified-origin"
+    },
+    {
+      "file": "035.xml",
+      "source_repository": "https://github.com/danielsen/DmarcRua",
+      "source_commit": "fd60bebf228b25d1e03aba30fad0d3b826deeee9",
+      "source_path": "dev/testing/resources/dmarc/aggregate/0bcebf2532964d57841d5eb70528627b.xml",
+      "url": "https://github.com/danielsen/DmarcRua/blob/fd60bebf228b25d1e03aba30fad0d3b826deeee9/dev/testing/resources/dmarc/aggregate/0bcebf2532964d57841d5eb70528627b.xml",
+      "sha256": "02c226d22391c16ad80da3eb8f0476f8c15cd74ebf7aa09a6092c77aeb861869",
+      "bytes": 1335,
+      "classification": "public-upstream-report-fixture-unverified-origin"
+    },
+    {
+      "file": "036.xml",
+      "source_repository": "https://github.com/danielsen/DmarcRua",
+      "source_commit": "fd60bebf228b25d1e03aba30fad0d3b826deeee9",
+      "source_path": "dev/testing/resources/dmarc/aggregate/e9ca8e764d944e79aff06a78cb3d26de.xml",
+      "url": "https://github.com/danielsen/DmarcRua/blob/fd60bebf228b25d1e03aba30fad0d3b826deeee9/dev/testing/resources/dmarc/aggregate/e9ca8e764d944e79aff06a78cb3d26de.xml",
+      "sha256": "02c92659f35a66e5e9ff2c569c495cb25cbd8b4293f08ddaf92d5683cc73f6e0",
+      "bytes": 1041,
+      "classification": "public-upstream-report-fixture-unverified-origin"
+    },
+    {
+      "file": "037.xml",
+      "source_repository": "https://github.com/danielsen/DmarcRua",
+      "source_commit": "fd60bebf228b25d1e03aba30fad0d3b826deeee9",
+      "source_path": "dev/testing/resources/dmarc/aggregate/e854e39b7f784bdbb5aa0a8ceba74fa3.xml",
+      "url": "https://github.com/danielsen/DmarcRua/blob/fd60bebf228b25d1e03aba30fad0d3b826deeee9/dev/testing/resources/dmarc/aggregate/e854e39b7f784bdbb5aa0a8ceba74fa3.xml",
+      "sha256": "0309d43a754feb696872921acd0f17fc66e7fdb151188a717b1a16fdfc42142d",
+      "bytes": 2481,
+      "classification": "public-upstream-report-fixture-unverified-origin"
+    },
+    {
+      "file": "038.xml",
+      "source_repository": "https://github.com/danielsen/DmarcRua",
+      "source_commit": "fd60bebf228b25d1e03aba30fad0d3b826deeee9",
+      "source_path": "dev/testing/resources/dmarc/aggregate/85a0f783283e44d9a945c1235147bbcb.xml",
+      "url": "https://github.com/danielsen/DmarcRua/blob/fd60bebf228b25d1e03aba30fad0d3b826deeee9/dev/testing/resources/dmarc/aggregate/85a0f783283e44d9a945c1235147bbcb.xml",
+      "sha256": "032a704d39f4550cbfec598d56f209cfdd1df6b8205fc539b16004cfa354d18f",
+      "bytes": 1397,
+      "classification": "public-upstream-report-fixture-unverified-origin"
+    },
+    {
+      "file": "039.xml",
+      "source_repository": "https://github.com/danielsen/DmarcRua",
+      "source_commit": "fd60bebf228b25d1e03aba30fad0d3b826deeee9",
+      "source_path": "dev/testing/resources/dmarc/aggregate/22ff2aa8e58744c7a4f110bc2f264e21.xml",
+      "url": "https://github.com/danielsen/DmarcRua/blob/fd60bebf228b25d1e03aba30fad0d3b826deeee9/dev/testing/resources/dmarc/aggregate/22ff2aa8e58744c7a4f110bc2f264e21.xml",
+      "sha256": "034560724777c60bb12f0053a444952ad620358f549b63ae29fcb1de236680c9",
+      "bytes": 1311,
+      "classification": "public-upstream-report-fixture-unverified-origin"
+    },
+    {
+      "file": "040.xml",
+      "source_repository": "https://github.com/danielsen/DmarcRua",
+      "source_commit": "fd60bebf228b25d1e03aba30fad0d3b826deeee9",
+      "source_path": "dev/testing/resources/dmarc/aggregate/ea67e91cd3df41b887e21079b6ab27b2.xml",
+      "url": "https://github.com/danielsen/DmarcRua/blob/fd60bebf228b25d1e03aba30fad0d3b826deeee9/dev/testing/resources/dmarc/aggregate/ea67e91cd3df41b887e21079b6ab27b2.xml",
+      "sha256": "035d7da1b4a0d9d2343e145381c60c070c2e030c71d6cf0cb846821aed53bebb",
+      "bytes": 1707,
+      "classification": "public-upstream-report-fixture-unverified-origin"
+    },
+    {
+      "file": "041.xml",
+      "source_repository": "https://github.com/danielsen/DmarcRua",
+      "source_commit": "fd60bebf228b25d1e03aba30fad0d3b826deeee9",
+      "source_path": "dev/testing/resources/dmarc/aggregate/2774ff887fdd428d8aec2392ee8b7381.xml",
+      "url": "https://github.com/danielsen/DmarcRua/blob/fd60bebf228b25d1e03aba30fad0d3b826deeee9/dev/testing/resources/dmarc/aggregate/2774ff887fdd428d8aec2392ee8b7381.xml",
+      "sha256": "03719bf4e4742ebeee1b50d2daa91cdf458595c414526368b264a295d5328f6d",
+      "bytes": 1184,
+      "classification": "public-upstream-report-fixture-unverified-origin"
+    },
+    {
+      "file": "042.xml",
+      "source_repository": "https://github.com/danielsen/DmarcRua",
+      "source_commit": "fd60bebf228b25d1e03aba30fad0d3b826deeee9",
+      "source_path": "dev/testing/resources/dmarc/aggregate/4ffa2dee345e464f98bbc70908b53150.xml",
+      "url": "https://github.com/danielsen/DmarcRua/blob/fd60bebf228b25d1e03aba30fad0d3b826deeee9/dev/testing/resources/dmarc/aggregate/4ffa2dee345e464f98bbc70908b53150.xml",
+      "sha256": "038156bdc8e470e925a6f24f09037c40ed76f8e3b713bf819d4d219ebc1c90bd",
+      "bytes": 8126,
+      "classification": "public-upstream-report-fixture-unverified-origin"
+    },
+    {
+      "file": "043.xml",
+      "source_repository": "https://github.com/danielsen/DmarcRua",
+      "source_commit": "fd60bebf228b25d1e03aba30fad0d3b826deeee9",
+      "source_path": "dev/testing/resources/dmarc/aggregate/57fe529a088a4826b17c73e7bd0efc35.xml",
+      "url": "https://github.com/danielsen/DmarcRua/blob/fd60bebf228b25d1e03aba30fad0d3b826deeee9/dev/testing/resources/dmarc/aggregate/57fe529a088a4826b17c73e7bd0efc35.xml",
+      "sha256": "0387a44b605d42919a0e9e7841a96d00f76b15650f7267ec15c02cb97751e694",
+      "bytes": 2170,
+      "classification": "public-upstream-report-fixture-unverified-origin"
+    },
+    {
+      "file": "044.xml",
+      "source_repository": "https://github.com/danielsen/DmarcRua",
+      "source_commit": "fd60bebf228b25d1e03aba30fad0d3b826deeee9",
+      "source_path": "dev/testing/resources/dmarc/aggregate/dc6d775fab274b9c822d1e7d68efab11.xml",
+      "url": "https://github.com/danielsen/DmarcRua/blob/fd60bebf228b25d1e03aba30fad0d3b826deeee9/dev/testing/resources/dmarc/aggregate/dc6d775fab274b9c822d1e7d68efab11.xml",
+      "sha256": "038cfe14a41af5f7f957c678fdd764fc597eaa7b42044344dfdb7e2a2b3b1e71",
+      "bytes": 7526,
+      "classification": "public-upstream-report-fixture-unverified-origin"
+    },
+    {
+      "file": "045.xml",
+      "source_repository": "https://github.com/danielsen/DmarcRua",
+      "source_commit": "fd60bebf228b25d1e03aba30fad0d3b826deeee9",
+      "source_path": "dev/testing/resources/dmarc/aggregate/e5c3f3070c294fa0a4c9ae413b6bd8b7.xml",
+      "url": "https://github.com/danielsen/DmarcRua/blob/fd60bebf228b25d1e03aba30fad0d3b826deeee9/dev/testing/resources/dmarc/aggregate/e5c3f3070c294fa0a4c9ae413b6bd8b7.xml",
+      "sha256": "03a440e95cdf96e9a3e3d5634efdb8ce448e4519fa404da597d35202efb26ad9",
+      "bytes": 12811,
+      "classification": "public-upstream-report-fixture-unverified-origin"
+    },
+    {
+      "file": "046.xml",
+      "source_repository": "https://github.com/danielsen/DmarcRua",
+      "source_commit": "fd60bebf228b25d1e03aba30fad0d3b826deeee9",
+      "source_path": "dev/testing/resources/dmarc/aggregate/2519399468bf49998e5a4e09ac9568e4.xml",
+      "url": "https://github.com/danielsen/DmarcRua/blob/fd60bebf228b25d1e03aba30fad0d3b826deeee9/dev/testing/resources/dmarc/aggregate/2519399468bf49998e5a4e09ac9568e4.xml",
+      "sha256": "03c33ca8872c26f2194fa9986678a1a7206376dba6286a332dec57a3e5c5e66c",
+      "bytes": 22974,
+      "classification": "public-upstream-report-fixture-unverified-origin"
+    },
+    {
+      "file": "047.xml",
+      "source_repository": "https://github.com/danielsen/DmarcRua",
+      "source_commit": "fd60bebf228b25d1e03aba30fad0d3b826deeee9",
+      "source_path": "dev/testing/resources/dmarc/aggregate/d47f2d3b9f2841b39d0b29a898205302.xml",
+      "url": "https://github.com/danielsen/DmarcRua/blob/fd60bebf228b25d1e03aba30fad0d3b826deeee9/dev/testing/resources/dmarc/aggregate/d47f2d3b9f2841b39d0b29a898205302.xml",
+      "sha256": "03c8065247a3d477ffc0a2502e2559b7c9c3efc41575a2cb1776c4b28787c6ca",
+      "bytes": 2181,
+      "classification": "public-upstream-report-fixture-unverified-origin"
+    },
+    {
+      "file": "048.xml",
+      "source_repository": "https://github.com/danielsen/DmarcRua",
+      "source_commit": "fd60bebf228b25d1e03aba30fad0d3b826deeee9",
+      "source_path": "dev/testing/resources/dmarc/aggregate/7aabfe7fa4d04fea801d75fab638d581.xml",
+      "url": "https://github.com/danielsen/DmarcRua/blob/fd60bebf228b25d1e03aba30fad0d3b826deeee9/dev/testing/resources/dmarc/aggregate/7aabfe7fa4d04fea801d75fab638d581.xml",
+      "sha256": "03c87dc4bd825bcf954db7d831cf27a079610e9ee1a633a3a0c1ffa8d772ec57",
+      "bytes": 14928,
+      "classification": "public-upstream-report-fixture-unverified-origin"
+    },
+    {
+      "file": "049.xml",
+      "source_repository": "https://github.com/danielsen/DmarcRua",
+      "source_commit": "fd60bebf228b25d1e03aba30fad0d3b826deeee9",
+      "source_path": "dev/testing/resources/dmarc/aggregate/37acfe3a2a574f0fa18df3c4cec39b34.xml",
+      "url": "https://github.com/danielsen/DmarcRua/blob/fd60bebf228b25d1e03aba30fad0d3b826deeee9/dev/testing/resources/dmarc/aggregate/37acfe3a2a574f0fa18df3c4cec39b34.xml",
+      "sha256": "03df042a0f97c47fd3ce144539cfd0fdc40fdee9565fa42d14fca3b4b2a2ab7f",
+      "bytes": 2170,
+      "classification": "public-upstream-report-fixture-unverified-origin"
+    },
+    {
+      "file": "050.xml",
+      "source_repository": "https://github.com/danielsen/DmarcRua",
+      "source_commit": "fd60bebf228b25d1e03aba30fad0d3b826deeee9",
+      "source_path": "dev/testing/resources/dmarc/aggregate/533ef7b1a478412681ac0d039e150c5b.xml",
+      "url": "https://github.com/danielsen/DmarcRua/blob/fd60bebf228b25d1e03aba30fad0d3b826deeee9/dev/testing/resources/dmarc/aggregate/533ef7b1a478412681ac0d039e150c5b.xml",
+      "sha256": "03df64082809a34a7fd55b734fb68d46ac84891352f846e3fb20f8b9344f67a3",
+      "bytes": 1614,
+      "classification": "public-upstream-report-fixture-unverified-origin"
+    },
+    {
+      "file": "051.xml",
+      "source_repository": "https://github.com/danielsen/DmarcRua",
+      "source_commit": "fd60bebf228b25d1e03aba30fad0d3b826deeee9",
+      "source_path": "dev/testing/resources/dmarc/aggregate/2be1f51132af4817808ddf0671ae2a20.xml",
+      "url": "https://github.com/danielsen/DmarcRua/blob/fd60bebf228b25d1e03aba30fad0d3b826deeee9/dev/testing/resources/dmarc/aggregate/2be1f51132af4817808ddf0671ae2a20.xml",
+      "sha256": "03ebd4eee0770834ad6f503a19ecf50ab97d892034cb22f816523c75de8eb23b",
+      "bytes": 1411,
+      "classification": "public-upstream-report-fixture-unverified-origin"
+    },
+    {
+      "file": "052.xml",
+      "source_repository": "https://github.com/danielsen/DmarcRua",
+      "source_commit": "fd60bebf228b25d1e03aba30fad0d3b826deeee9",
+      "source_path": "dev/testing/resources/dmarc/aggregate/0be27119166748dc97acbe79bcd2f2e0.xml",
+      "url": "https://github.com/danielsen/DmarcRua/blob/fd60bebf228b25d1e03aba30fad0d3b826deeee9/dev/testing/resources/dmarc/aggregate/0be27119166748dc97acbe79bcd2f2e0.xml",
+      "sha256": "03f11e318e1d5dd68464e18158d25ef26e6bdd2b503e3392c2a3bdfeb6b66086",
+      "bytes": 2082,
+      "classification": "public-upstream-report-fixture-unverified-origin"
+    },
+    {
+      "file": "053.xml",
+      "source_repository": "https://github.com/danielsen/DmarcRua",
+      "source_commit": "fd60bebf228b25d1e03aba30fad0d3b826deeee9",
+      "source_path": "dev/testing/resources/dmarc/aggregate/9d2e36eafcb042f8a5ab30b27a929e02.xml",
+      "url": "https://github.com/danielsen/DmarcRua/blob/fd60bebf228b25d1e03aba30fad0d3b826deeee9/dev/testing/resources/dmarc/aggregate/9d2e36eafcb042f8a5ab30b27a929e02.xml",
+      "sha256": "03f2caa2b385a8153c98c5bd658f3b0249fe5ab9eecf9c9dad908975b70c9e60",
+      "bytes": 1335,
+      "classification": "public-upstream-report-fixture-unverified-origin"
+    },
+    {
+      "file": "054.xml",
+      "source_repository": "https://github.com/danielsen/DmarcRua",
+      "source_commit": "fd60bebf228b25d1e03aba30fad0d3b826deeee9",
+      "source_path": "dev/testing/resources/dmarc/aggregate/3b22f5ee9d0c4792b73ef82517c191c0.xml",
+      "url": "https://github.com/danielsen/DmarcRua/blob/fd60bebf228b25d1e03aba30fad0d3b826deeee9/dev/testing/resources/dmarc/aggregate/3b22f5ee9d0c4792b73ef82517c191c0.xml",
+      "sha256": "04078eb3fc7f206b424b3121f13ebbb6f2314b8880374141758e790e17c47561",
+      "bytes": 2181,
+      "classification": "public-upstream-report-fixture-unverified-origin"
+    },
+    {
+      "file": "055.xml",
+      "source_repository": "https://github.com/danielsen/DmarcRua",
+      "source_commit": "fd60bebf228b25d1e03aba30fad0d3b826deeee9",
+      "source_path": "dev/testing/resources/dmarc/aggregate/db3a499ab361422fa23fe7f2483c1e61.xml",
+      "url": "https://github.com/danielsen/DmarcRua/blob/fd60bebf228b25d1e03aba30fad0d3b826deeee9/dev/testing/resources/dmarc/aggregate/db3a499ab361422fa23fe7f2483c1e61.xml",
+      "sha256": "04240d10595fd4337029762dce20870b5f0a48fd3d38fbf1995570d587ba492a",
+      "bytes": 1335,
+      "classification": "public-upstream-report-fixture-unverified-origin"
+    },
+    {
+      "file": "056.xml",
+      "source_repository": "https://github.com/danielsen/DmarcRua",
+      "source_commit": "fd60bebf228b25d1e03aba30fad0d3b826deeee9",
+      "source_path": "dev/testing/resources/dmarc/aggregate/a1e34d4f0114476b808be5be29be9243.xml",
+      "url": "https://github.com/danielsen/DmarcRua/blob/fd60bebf228b25d1e03aba30fad0d3b826deeee9/dev/testing/resources/dmarc/aggregate/a1e34d4f0114476b808be5be29be9243.xml",
+      "sha256": "043865aed6343318eb630058d56b7ae79a8eeeb1a2df5a3bd205b5de632d1498",
+      "bytes": 1336,
+      "classification": "public-upstream-report-fixture-unverified-origin"
+    },
+    {
+      "file": "057.xml",
+      "source_repository": "https://github.com/danielsen/DmarcRua",
+      "source_commit": "fd60bebf228b25d1e03aba30fad0d3b826deeee9",
+      "source_path": "dev/testing/resources/dmarc/aggregate/a95725ea2d754ed793de04757a29eb00.xml",
+      "url": "https://github.com/danielsen/DmarcRua/blob/fd60bebf228b25d1e03aba30fad0d3b826deeee9/dev/testing/resources/dmarc/aggregate/a95725ea2d754ed793de04757a29eb00.xml",
+      "sha256": "0445bdd45374edd77a6ee1f2016d08083e631202d52ee1d054c7f38b9332a6ff",
+      "bytes": 13480,
+      "classification": "public-upstream-report-fixture-unverified-origin"
+    },
+    {
+      "file": "058.xml",
+      "source_repository": "https://github.com/danielsen/DmarcRua",
+      "source_commit": "fd60bebf228b25d1e03aba30fad0d3b826deeee9",
+      "source_path": "dev/testing/resources/dmarc/aggregate/91e24a85b2ec41f2a701fdc63747e77c.xml",
+      "url": "https://github.com/danielsen/DmarcRua/blob/fd60bebf228b25d1e03aba30fad0d3b826deeee9/dev/testing/resources/dmarc/aggregate/91e24a85b2ec41f2a701fdc63747e77c.xml",
+      "sha256": "04685b0cefe90dc33cb408969778125b35882b162e5f6a08f26935aa46b91b75",
+      "bytes": 3053,
+      "classification": "public-upstream-report-fixture-unverified-origin"
+    },
+    {
+      "file": "059.xml",
+      "source_repository": "https://github.com/danielsen/DmarcRua",
+      "source_commit": "fd60bebf228b25d1e03aba30fad0d3b826deeee9",
+      "source_path": "dev/testing/resources/dmarc/aggregate/fac9559429af4a1688f0f00b84ec4910.xml",
+      "url": "https://github.com/danielsen/DmarcRua/blob/fd60bebf228b25d1e03aba30fad0d3b826deeee9/dev/testing/resources/dmarc/aggregate/fac9559429af4a1688f0f00b84ec4910.xml",
+      "sha256": "047448f0f44a258099a1ccfec6e474ab0f7c05f73e3e745ad0500c075ca94fb8",
+      "bytes": 3047,
+      "classification": "public-upstream-nonconforming-fixture",
+      "review": "policy_evaluated/spf contains none; the aggregate DMARC alignment result permits pass/fail only."
+    },
+    {
+      "file": "060.xml",
+      "source_repository": "https://github.com/danielsen/DmarcRua",
+      "source_commit": "fd60bebf228b25d1e03aba30fad0d3b826deeee9",
+      "source_path": "dev/testing/resources/dmarc/aggregate/f7ed61d6f3c440d58fab777beb42ebfd.xml",
+      "url": "https://github.com/danielsen/DmarcRua/blob/fd60bebf228b25d1e03aba30fad0d3b826deeee9/dev/testing/resources/dmarc/aggregate/f7ed61d6f3c440d58fab777beb42ebfd.xml",
+      "sha256": "0476d808267890e7541b80e18001dc5bb3bfd3ebdbb11650374a07294ec419dd",
+      "bytes": 2185,
+      "classification": "public-upstream-report-fixture-unverified-origin"
+    },
+    {
+      "file": "061.xml",
+      "source_repository": "https://github.com/danielsen/DmarcRua",
+      "source_commit": "fd60bebf228b25d1e03aba30fad0d3b826deeee9",
+      "source_path": "dev/testing/resources/dmarc/aggregate/28df141b1ad1440e9a3881eff2b7a7eb.xml",
+      "url": "https://github.com/danielsen/DmarcRua/blob/fd60bebf228b25d1e03aba30fad0d3b826deeee9/dev/testing/resources/dmarc/aggregate/28df141b1ad1440e9a3881eff2b7a7eb.xml",
+      "sha256": "04963942a7ed7e8eb057a870892303bf62bc969733e61c330598a36ba2092d97",
+      "bytes": 5699,
+      "classification": "public-upstream-report-fixture-unverified-origin"
+    },
+    {
+      "file": "062.xml",
+      "source_repository": "https://github.com/danielsen/DmarcRua",
+      "source_commit": "fd60bebf228b25d1e03aba30fad0d3b826deeee9",
+      "source_path": "dev/testing/resources/dmarc/aggregate/09502526e4fa41f0847699e5756362c7.xml",
+      "url": "https://github.com/danielsen/DmarcRua/blob/fd60bebf228b25d1e03aba30fad0d3b826deeee9/dev/testing/resources/dmarc/aggregate/09502526e4fa41f0847699e5756362c7.xml",
+      "sha256": "049a7db9e07b6cefbc156179153d701e9cd540c8f960d323757c541a2650d9ea",
+      "bytes": 1340,
+      "classification": "public-upstream-report-fixture-unverified-origin"
+    },
+    {
+      "file": "063.xml",
+      "source_repository": "https://github.com/danielsen/DmarcRua",
+      "source_commit": "fd60bebf228b25d1e03aba30fad0d3b826deeee9",
+      "source_path": "dev/testing/resources/dmarc/aggregate/7fdd7f1933f2409d97c3b5401d8df665.xml",
+      "url": "https://github.com/danielsen/DmarcRua/blob/fd60bebf228b25d1e03aba30fad0d3b826deeee9/dev/testing/resources/dmarc/aggregate/7fdd7f1933f2409d97c3b5401d8df665.xml",
+      "sha256": "04b2d79f5b666084daea30098208a359f5c06a1bac5f238dabb080bc112b982e",
+      "bytes": 197099,
+      "classification": "public-upstream-report-fixture-unverified-origin"
+    },
+    {
+      "file": "064.xml",
+      "source_repository": "https://github.com/danielsen/DmarcRua",
+      "source_commit": "fd60bebf228b25d1e03aba30fad0d3b826deeee9",
+      "source_path": "dev/testing/resources/dmarc/aggregate/0881077d718e4805a66c92312cd63ceb.xml",
+      "url": "https://github.com/danielsen/DmarcRua/blob/fd60bebf228b25d1e03aba30fad0d3b826deeee9/dev/testing/resources/dmarc/aggregate/0881077d718e4805a66c92312cd63ceb.xml",
+      "sha256": "04daf94f3f191a567ff204ea90262a5441236bc18ba6667c5f9e894150d4903d",
+      "bytes": 1336,
+      "classification": "public-upstream-report-fixture-unverified-origin"
+    },
+    {
+      "file": "065.xml",
+      "source_repository": "https://github.com/danielsen/DmarcRua",
+      "source_commit": "fd60bebf228b25d1e03aba30fad0d3b826deeee9",
+      "source_path": "dev/testing/resources/dmarc/aggregate/2eb51dbc6a4e4049a6a4e6bba786d6c2.xml",
+      "url": "https://github.com/danielsen/DmarcRua/blob/fd60bebf228b25d1e03aba30fad0d3b826deeee9/dev/testing/resources/dmarc/aggregate/2eb51dbc6a4e4049a6a4e6bba786d6c2.xml",
+      "sha256": "04f0198da85a62703b3e63e9a5adf64a1e10ccd9c12770778db170347126530e",
+      "bytes": 1336,
+      "classification": "public-upstream-report-fixture-unverified-origin"
+    },
+    {
+      "file": "066.xml",
+      "source_repository": "https://github.com/danielsen/DmarcRua",
+      "source_commit": "fd60bebf228b25d1e03aba30fad0d3b826deeee9",
+      "source_path": "dev/testing/resources/dmarc/aggregate/f48b73531a124f4498b64b81943b8afd.xml",
+      "url": "https://github.com/danielsen/DmarcRua/blob/fd60bebf228b25d1e03aba30fad0d3b826deeee9/dev/testing/resources/dmarc/aggregate/f48b73531a124f4498b64b81943b8afd.xml",
+      "sha256": "04f1504a1914d1941e8361340ef90e43b3de409a0a917718eff7b0db7b3a0ed2",
+      "bytes": 1335,
+      "classification": "public-upstream-report-fixture-unverified-origin"
+    },
+    {
+      "file": "067.xml",
+      "source_repository": "https://github.com/danielsen/DmarcRua",
+      "source_commit": "fd60bebf228b25d1e03aba30fad0d3b826deeee9",
+      "source_path": "dev/testing/resources/dmarc/aggregate/c7e1ff1db55341d5b38f46e8a2b95e6f.xml",
+      "url": "https://github.com/danielsen/DmarcRua/blob/fd60bebf228b25d1e03aba30fad0d3b826deeee9/dev/testing/resources/dmarc/aggregate/c7e1ff1db55341d5b38f46e8a2b95e6f.xml",
+      "sha256": "0531bd7a3ae338ad8e3aaea389106874119102890304cf8d6be2dcf12c7e7845",
+      "bytes": 1336,
+      "classification": "public-upstream-report-fixture-unverified-origin"
+    },
+    {
+      "file": "068.xml",
+      "source_repository": "https://github.com/danielsen/DmarcRua",
+      "source_commit": "fd60bebf228b25d1e03aba30fad0d3b826deeee9",
+      "source_path": "dev/testing/resources/dmarc/aggregate/ea1c68d377564b8fa27f035c3c6714e8.xml",
+      "url": "https://github.com/danielsen/DmarcRua/blob/fd60bebf228b25d1e03aba30fad0d3b826deeee9/dev/testing/resources/dmarc/aggregate/ea1c68d377564b8fa27f035c3c6714e8.xml",
+      "sha256": "053787ccb65235c8ae6cabc3a9fde28a636791e95f0aecdfc2c719989f598ebc",
+      "bytes": 2185,
+      "classification": "public-upstream-report-fixture-unverified-origin"
+    },
+    {
+      "file": "069.xml",
+      "source_repository": "https://github.com/danielsen/DmarcRua",
+      "source_commit": "fd60bebf228b25d1e03aba30fad0d3b826deeee9",
+      "source_path": "dev/testing/resources/dmarc/aggregate/c306cf9e21494dc39c1c3804fb4655f4.xml",
+      "url": "https://github.com/danielsen/DmarcRua/blob/fd60bebf228b25d1e03aba30fad0d3b826deeee9/dev/testing/resources/dmarc/aggregate/c306cf9e21494dc39c1c3804fb4655f4.xml",
+      "sha256": "0556186174630c9fe0696faf818597704758123ecebaf13e385f3fde098613d3",
+      "bytes": 1337,
+      "classification": "public-upstream-report-fixture-unverified-origin"
+    },
+    {
+      "file": "070.xml",
+      "source_repository": "https://github.com/danielsen/DmarcRua",
+      "source_commit": "fd60bebf228b25d1e03aba30fad0d3b826deeee9",
+      "source_path": "dev/testing/resources/dmarc/aggregate/c49341b6babb420f9aaf4da224e5a3a9.xml",
+      "url": "https://github.com/danielsen/DmarcRua/blob/fd60bebf228b25d1e03aba30fad0d3b826deeee9/dev/testing/resources/dmarc/aggregate/c49341b6babb420f9aaf4da224e5a3a9.xml",
+      "sha256": "05b14a7e33f2a70f1af1215b615817c9b1362c63030dfa126cf8b8e099ac1377",
+      "bytes": 1428,
+      "classification": "public-upstream-report-fixture-unverified-origin"
+    },
+    {
+      "file": "071.xml",
+      "source_repository": "https://github.com/danielsen/DmarcRua",
+      "source_commit": "fd60bebf228b25d1e03aba30fad0d3b826deeee9",
+      "source_path": "dev/testing/resources/dmarc/aggregate/8336831c76994828aba7f1ce9cfe31c6.xml",
+      "url": "https://github.com/danielsen/DmarcRua/blob/fd60bebf228b25d1e03aba30fad0d3b826deeee9/dev/testing/resources/dmarc/aggregate/8336831c76994828aba7f1ce9cfe31c6.xml",
+      "sha256": "05b16390ccd77d66d5d405cccc682f7f6fdeef8303d3fb403b40aed71083e123",
+      "bytes": 951,
+      "classification": "public-upstream-report-fixture-unverified-origin"
+    },
+    {
+      "file": "072.xml",
+      "source_repository": "https://github.com/danielsen/DmarcRua",
+      "source_commit": "fd60bebf228b25d1e03aba30fad0d3b826deeee9",
+      "source_path": "dev/testing/resources/dmarc/aggregate/fd335866763a4e11b3a190b8d4a4f5e8.xml",
+      "url": "https://github.com/danielsen/DmarcRua/blob/fd60bebf228b25d1e03aba30fad0d3b826deeee9/dev/testing/resources/dmarc/aggregate/fd335866763a4e11b3a190b8d4a4f5e8.xml",
+      "sha256": "05cbaf97f405cb912690e472117791493525b35467c560b949e3d9e968befd39",
+      "bytes": 2063,
+      "classification": "public-upstream-report-fixture-unverified-origin"
+    },
+    {
+      "file": "073.xml",
+      "source_repository": "https://github.com/danielsen/DmarcRua",
+      "source_commit": "fd60bebf228b25d1e03aba30fad0d3b826deeee9",
+      "source_path": "dev/testing/resources/dmarc/aggregate/a2a8873f7cb24c13855eb88c7d837340.xml",
+      "url": "https://github.com/danielsen/DmarcRua/blob/fd60bebf228b25d1e03aba30fad0d3b826deeee9/dev/testing/resources/dmarc/aggregate/a2a8873f7cb24c13855eb88c7d837340.xml",
+      "sha256": "05cf8859f7a015ffef50365d0d8ca89b4aab5a3b70e1acc8a268a7a8a486fca4",
+      "bytes": 5210,
+      "classification": "public-upstream-report-fixture-unverified-origin"
+    },
+    {
+      "file": "074.xml",
+      "source_repository": "https://github.com/danielsen/DmarcRua",
+      "source_commit": "fd60bebf228b25d1e03aba30fad0d3b826deeee9",
+      "source_path": "dev/testing/resources/dmarc/aggregate/853c0c287fa2452dbcebec24a926e4d1.xml",
+      "url": "https://github.com/danielsen/DmarcRua/blob/fd60bebf228b25d1e03aba30fad0d3b826deeee9/dev/testing/resources/dmarc/aggregate/853c0c287fa2452dbcebec24a926e4d1.xml",
+      "sha256": "05dd98b67c4aaa3b0f78ec5de1d965388ea885ee87355604cde1a0a057b8a38b",
+      "bytes": 1340,
+      "classification": "public-upstream-report-fixture-unverified-origin"
+    },
+    {
+      "file": "075.xml",
+      "source_repository": "https://github.com/danielsen/DmarcRua",
+      "source_commit": "fd60bebf228b25d1e03aba30fad0d3b826deeee9",
+      "source_path": "dev/testing/resources/dmarc/aggregate/52747972ccfe4bbeab7a4801da35f3c5.xml",
+      "url": "https://github.com/danielsen/DmarcRua/blob/fd60bebf228b25d1e03aba30fad0d3b826deeee9/dev/testing/resources/dmarc/aggregate/52747972ccfe4bbeab7a4801da35f3c5.xml",
+      "sha256": "05e0d0ef2333f3ca0c02a553d48597b7cc71119d248a2d1945219b8e1b5c1040",
+      "bytes": 3975,
+      "classification": "public-upstream-report-fixture-unverified-origin"
+    },
+    {
+      "file": "076.xml",
+      "source_repository": "https://github.com/danielsen/DmarcRua",
+      "source_commit": "fd60bebf228b25d1e03aba30fad0d3b826deeee9",
+      "source_path": "dev/testing/resources/dmarc/aggregate/fa5d4cf57ed64115a13642f13eefde68.xml",
+      "url": "https://github.com/danielsen/DmarcRua/blob/fd60bebf228b25d1e03aba30fad0d3b826deeee9/dev/testing/resources/dmarc/aggregate/fa5d4cf57ed64115a13642f13eefde68.xml",
+      "sha256": "05f4414fdac75b383f216619f8ef465efb14a6f19c03b75cbe5c53caffe02978",
+      "bytes": 1420,
+      "classification": "public-upstream-report-fixture-unverified-origin"
+    },
+    {
+      "file": "077.xml",
+      "source_repository": "https://github.com/danielsen/DmarcRua",
+      "source_commit": "fd60bebf228b25d1e03aba30fad0d3b826deeee9",
+      "source_path": "dev/testing/resources/dmarc/aggregate/cb09ea1f38df48a48614c45b300d6828.xml",
+      "url": "https://github.com/danielsen/DmarcRua/blob/fd60bebf228b25d1e03aba30fad0d3b826deeee9/dev/testing/resources/dmarc/aggregate/cb09ea1f38df48a48614c45b300d6828.xml",
+      "sha256": "05f70a3134b342eaab1cbbe717d049c91228ec9b61917b0827a871441ac22b31",
+      "bytes": 1707,
+      "classification": "public-upstream-report-fixture-unverified-origin"
+    },
+    {
+      "file": "078.xml",
+      "source_repository": "https://github.com/danielsen/DmarcRua",
+      "source_commit": "fd60bebf228b25d1e03aba30fad0d3b826deeee9",
+      "source_path": "dev/testing/resources/dmarc/aggregate/423093626aab4780b3d9533c87197c3e.xml",
+      "url": "https://github.com/danielsen/DmarcRua/blob/fd60bebf228b25d1e03aba30fad0d3b826deeee9/dev/testing/resources/dmarc/aggregate/423093626aab4780b3d9533c87197c3e.xml",
+      "sha256": "06079fb86b2a15427897b46192e8df527cba7b77678b9cb9a2585556abd97b59",
+      "bytes": 1184,
+      "classification": "public-upstream-report-fixture-unverified-origin"
+    },
+    {
+      "file": "079.xml",
+      "source_repository": "https://github.com/danielsen/DmarcRua",
+      "source_commit": "fd60bebf228b25d1e03aba30fad0d3b826deeee9",
+      "source_path": "dev/testing/resources/dmarc/aggregate/365833db13c44f35ba63fa173151ab26.xml",
+      "url": "https://github.com/danielsen/DmarcRua/blob/fd60bebf228b25d1e03aba30fad0d3b826deeee9/dev/testing/resources/dmarc/aggregate/365833db13c44f35ba63fa173151ab26.xml",
+      "sha256": "06224566bba9ea34c85fdc419e9f72cd003a24ad621573a79d86a14c96350eba",
+      "bytes": 1739,
+      "classification": "public-upstream-report-fixture-unverified-origin"
+    },
+    {
+      "file": "080.xml",
+      "source_repository": "https://github.com/danielsen/DmarcRua",
+      "source_commit": "fd60bebf228b25d1e03aba30fad0d3b826deeee9",
+      "source_path": "dev/testing/resources/dmarc/aggregate/8b26d30a2ea840aca55ffe5e729dbe18.xml",
+      "url": "https://github.com/danielsen/DmarcRua/blob/fd60bebf228b25d1e03aba30fad0d3b826deeee9/dev/testing/resources/dmarc/aggregate/8b26d30a2ea840aca55ffe5e729dbe18.xml",
+      "sha256": "0639f413d7488a8584b012cc640027735f2fc15d17766631889b3791d87f0f4a",
+      "bytes": 1185,
+      "classification": "public-upstream-report-fixture-unverified-origin"
+    },
+    {
+      "file": "081.xml",
+      "source_repository": "https://github.com/danielsen/DmarcRua",
+      "source_commit": "fd60bebf228b25d1e03aba30fad0d3b826deeee9",
+      "source_path": "dev/testing/resources/dmarc/aggregate/220b3b9088954770aab718740740c5de.xml",
+      "url": "https://github.com/danielsen/DmarcRua/blob/fd60bebf228b25d1e03aba30fad0d3b826deeee9/dev/testing/resources/dmarc/aggregate/220b3b9088954770aab718740740c5de.xml",
+      "sha256": "0656b6eb81bbdba4c7b07b66abf9ecab8ecf18d76577d08832666e002b5fc725",
+      "bytes": 1533,
+      "classification": "public-upstream-report-fixture-unverified-origin"
+    },
+    {
+      "file": "082.xml",
+      "source_repository": "https://github.com/danielsen/DmarcRua",
+      "source_commit": "fd60bebf228b25d1e03aba30fad0d3b826deeee9",
+      "source_path": "dev/testing/resources/dmarc/aggregate/8af99f82239b4e778141b9549c81c3a2.xml",
+      "url": "https://github.com/danielsen/DmarcRua/blob/fd60bebf228b25d1e03aba30fad0d3b826deeee9/dev/testing/resources/dmarc/aggregate/8af99f82239b4e778141b9549c81c3a2.xml",
+      "sha256": "066beff41cf5c66480cb39e72c3d3e311c685cede03061935e217a32b115e66a",
+      "bytes": 2170,
+      "classification": "public-upstream-report-fixture-unverified-origin"
+    },
+    {
+      "file": "083.xml",
+      "source_repository": "https://github.com/danielsen/DmarcRua",
+      "source_commit": "fd60bebf228b25d1e03aba30fad0d3b826deeee9",
+      "source_path": "dev/testing/resources/dmarc/aggregate/b911f1ccabb843b49a85e4dc92fea87b.xml",
+      "url": "https://github.com/danielsen/DmarcRua/blob/fd60bebf228b25d1e03aba30fad0d3b826deeee9/dev/testing/resources/dmarc/aggregate/b911f1ccabb843b49a85e4dc92fea87b.xml",
+      "sha256": "067db6d29b9a86159417a95bbc7845344c8bbdc76f923fd3ceb21545109d7fd3",
+      "bytes": 1335,
+      "classification": "public-upstream-report-fixture-unverified-origin"
+    },
+    {
+      "file": "084.xml",
+      "source_repository": "https://github.com/danielsen/DmarcRua",
+      "source_commit": "fd60bebf228b25d1e03aba30fad0d3b826deeee9",
+      "source_path": "dev/testing/resources/dmarc/aggregate/5c25b163273043d993e0198d1df596de.xml",
+      "url": "https://github.com/danielsen/DmarcRua/blob/fd60bebf228b25d1e03aba30fad0d3b826deeee9/dev/testing/resources/dmarc/aggregate/5c25b163273043d993e0198d1df596de.xml",
+      "sha256": "068a5ca8585090335e0cbbc2845560841595fa1e5cd6ea967913addcfe145ec0",
+      "bytes": 1184,
+      "classification": "public-upstream-report-fixture-unverified-origin"
+    },
+    {
+      "file": "085.xml",
+      "source_repository": "https://github.com/danielsen/DmarcRua",
+      "source_commit": "fd60bebf228b25d1e03aba30fad0d3b826deeee9",
+      "source_path": "dev/testing/resources/dmarc/aggregate/fb4e27d3f6cf432a9faa52f516ffd60a.xml",
+      "url": "https://github.com/danielsen/DmarcRua/blob/fd60bebf228b25d1e03aba30fad0d3b826deeee9/dev/testing/resources/dmarc/aggregate/fb4e27d3f6cf432a9faa52f516ffd60a.xml",
+      "sha256": "06f2c2343b99ab5d2e980cbbe1630502fd83e96f5d6dcc96c9c2f59a4d5f63b8",
+      "bytes": 22336,
+      "classification": "public-upstream-report-fixture-unverified-origin"
+    },
+    {
+      "file": "086.xml",
+      "source_repository": "https://github.com/danielsen/DmarcRua",
+      "source_commit": "fd60bebf228b25d1e03aba30fad0d3b826deeee9",
+      "source_path": "dev/testing/resources/dmarc/aggregate/68480c03fec245139902432b12641cfd.xml",
+      "url": "https://github.com/danielsen/DmarcRua/blob/fd60bebf228b25d1e03aba30fad0d3b826deeee9/dev/testing/resources/dmarc/aggregate/68480c03fec245139902432b12641cfd.xml",
+      "sha256": "0720c2c7b25970c5284ada3415a6f32fb73e32000a5be115ed80f2a19759b723",
+      "bytes": 2848,
+      "classification": "public-upstream-report-fixture-unverified-origin"
+    },
+    {
+      "file": "087.xml",
+      "source_repository": "https://github.com/danielsen/DmarcRua",
+      "source_commit": "fd60bebf228b25d1e03aba30fad0d3b826deeee9",
+      "source_path": "dev/testing/resources/dmarc/aggregate/6fb01524ecf04503887f09ea91db290b.xml",
+      "url": "https://github.com/danielsen/DmarcRua/blob/fd60bebf228b25d1e03aba30fad0d3b826deeee9/dev/testing/resources/dmarc/aggregate/6fb01524ecf04503887f09ea91db290b.xml",
+      "sha256": "0722e483066d36337e92ba9a9c9ab41bfeb0e8b536f7f36a45a57b4b66ceaacd",
+      "bytes": 1335,
+      "classification": "public-upstream-report-fixture-unverified-origin"
+    },
+    {
+      "file": "088.xml",
+      "source_repository": "https://github.com/danielsen/DmarcRua",
+      "source_commit": "fd60bebf228b25d1e03aba30fad0d3b826deeee9",
+      "source_path": "dev/testing/resources/dmarc/aggregate/d1e21c1357be484d817057ce153a38f3.xml",
+      "url": "https://github.com/danielsen/DmarcRua/blob/fd60bebf228b25d1e03aba30fad0d3b826deeee9/dev/testing/resources/dmarc/aggregate/d1e21c1357be484d817057ce153a38f3.xml",
+      "sha256": "072639da8a63e289e28aeda4fe6f04bc25df3d4f52b55dd487ffbd7b868a900a",
+      "bytes": 1184,
+      "classification": "public-upstream-report-fixture-unverified-origin"
+    },
+    {
+      "file": "089.xml",
+      "source_repository": "https://github.com/danielsen/DmarcRua",
+      "source_commit": "fd60bebf228b25d1e03aba30fad0d3b826deeee9",
+      "source_path": "dev/testing/resources/dmarc/aggregate/8c810155215f4c42b56cec1560cb3e5b.xml",
+      "url": "https://github.com/danielsen/DmarcRua/blob/fd60bebf228b25d1e03aba30fad0d3b826deeee9/dev/testing/resources/dmarc/aggregate/8c810155215f4c42b56cec1560cb3e5b.xml",
+      "sha256": "0726634b1ebddbac5d09c0cf74dfd3c78df4c02e5fab316080265b0a9f072922",
+      "bytes": 2179,
+      "classification": "public-upstream-report-fixture-unverified-origin"
+    },
+    {
+      "file": "090.xml",
+      "source_repository": "https://github.com/danielsen/DmarcRua",
+      "source_commit": "fd60bebf228b25d1e03aba30fad0d3b826deeee9",
+      "source_path": "dev/testing/resources/dmarc/aggregate/ed91719dc4b54b89bfa8a70b01dbb413.xml",
+      "url": "https://github.com/danielsen/DmarcRua/blob/fd60bebf228b25d1e03aba30fad0d3b826deeee9/dev/testing/resources/dmarc/aggregate/ed91719dc4b54b89bfa8a70b01dbb413.xml",
+      "sha256": "0728c5c19af2eb984f32fd56b99be4756438b3427071c03b4d7603e471a37f10",
+      "bytes": 1336,
+      "classification": "public-upstream-report-fixture-unverified-origin"
+    },
+    {
+      "file": "091.xml",
+      "source_repository": "https://github.com/danielsen/DmarcRua",
+      "source_commit": "fd60bebf228b25d1e03aba30fad0d3b826deeee9",
+      "source_path": "dev/testing/resources/dmarc/aggregate/6c36f107cb8245e29be461b2372ea8f8.xml",
+      "url": "https://github.com/danielsen/DmarcRua/blob/fd60bebf228b25d1e03aba30fad0d3b826deeee9/dev/testing/resources/dmarc/aggregate/6c36f107cb8245e29be461b2372ea8f8.xml",
+      "sha256": "07391e414171b43751203599814ea237915433b05e29aa12771384377c33ee4a",
+      "bytes": 2185,
+      "classification": "public-upstream-report-fixture-unverified-origin"
+    },
+    {
+      "file": "092.xml",
+      "source_repository": "https://github.com/danielsen/DmarcRua",
+      "source_commit": "fd60bebf228b25d1e03aba30fad0d3b826deeee9",
+      "source_path": "dev/testing/resources/dmarc/aggregate/c89b2e275bbf4f63943e660871b15eab.xml",
+      "url": "https://github.com/danielsen/DmarcRua/blob/fd60bebf228b25d1e03aba30fad0d3b826deeee9/dev/testing/resources/dmarc/aggregate/c89b2e275bbf4f63943e660871b15eab.xml",
+      "sha256": "0750d253b69681b32ee2fdadd1589a7db7ca26aa75d40a37bbe220c7867bb6fd",
+      "bytes": 1335,
+      "classification": "public-upstream-report-fixture-unverified-origin"
+    },
+    {
+      "file": "093.xml",
+      "source_repository": "https://github.com/danielsen/DmarcRua",
+      "source_commit": "fd60bebf228b25d1e03aba30fad0d3b826deeee9",
+      "source_path": "dev/testing/resources/dmarc/aggregate/4de4d3e9243646f687d9f31d39ca8c64.xml",
+      "url": "https://github.com/danielsen/DmarcRua/blob/fd60bebf228b25d1e03aba30fad0d3b826deeee9/dev/testing/resources/dmarc/aggregate/4de4d3e9243646f687d9f31d39ca8c64.xml",
+      "sha256": "07621fabfd93c9bc9ecf34e297b5011bf0374a4dfd3f65d01883027c7bc44450",
+      "bytes": 1631,
+      "classification": "public-upstream-report-fixture-unverified-origin"
+    },
+    {
+      "file": "094.xml",
+      "source_repository": "https://github.com/danielsen/DmarcRua",
+      "source_commit": "fd60bebf228b25d1e03aba30fad0d3b826deeee9",
+      "source_path": "dev/testing/resources/dmarc/aggregate/c75b5a661ba04c1ba0f35729d0254b7b.xml",
+      "url": "https://github.com/danielsen/DmarcRua/blob/fd60bebf228b25d1e03aba30fad0d3b826deeee9/dev/testing/resources/dmarc/aggregate/c75b5a661ba04c1ba0f35729d0254b7b.xml",
+      "sha256": "077f66376c7d0b3ebda33161528ff5aa4e970def915f2622a24d7452b4251107",
+      "bytes": 1336,
+      "classification": "public-upstream-report-fixture-unverified-origin"
+    },
+    {
+      "file": "095.xml",
+      "source_repository": "https://github.com/danielsen/DmarcRua",
+      "source_commit": "fd60bebf228b25d1e03aba30fad0d3b826deeee9",
+      "source_path": "dev/testing/resources/dmarc/aggregate/d9814b84ae914bc78f52220173e7fb2d.xml",
+      "url": "https://github.com/danielsen/DmarcRua/blob/fd60bebf228b25d1e03aba30fad0d3b826deeee9/dev/testing/resources/dmarc/aggregate/d9814b84ae914bc78f52220173e7fb2d.xml",
+      "sha256": "0793969117e9456fd3b0deea1090c1ecfea8e8bb41bcd82b1c93b4d5438de76e",
+      "bytes": 1707,
+      "classification": "public-upstream-report-fixture-unverified-origin"
+    },
+    {
+      "file": "096.xml",
+      "source_repository": "https://github.com/danielsen/DmarcRua",
+      "source_commit": "fd60bebf228b25d1e03aba30fad0d3b826deeee9",
+      "source_path": "dev/testing/resources/dmarc/aggregate/6958101cb61748ed8da14c7573ccaeb4.xml",
+      "url": "https://github.com/danielsen/DmarcRua/blob/fd60bebf228b25d1e03aba30fad0d3b826deeee9/dev/testing/resources/dmarc/aggregate/6958101cb61748ed8da14c7573ccaeb4.xml",
+      "sha256": "07c29f2227d73d7a0679251694647ab3c0af0367ee7cc2d4bfdebd9a4d267934",
+      "bytes": 2179,
+      "classification": "public-upstream-report-fixture-unverified-origin"
+    },
+    {
+      "file": "097.xml",
+      "source_repository": "https://github.com/danielsen/DmarcRua",
+      "source_commit": "fd60bebf228b25d1e03aba30fad0d3b826deeee9",
+      "source_path": "dev/testing/resources/dmarc/aggregate/9c050423bcf84a7aa5c500e6cd2dbcbd.xml",
+      "url": "https://github.com/danielsen/DmarcRua/blob/fd60bebf228b25d1e03aba30fad0d3b826deeee9/dev/testing/resources/dmarc/aggregate/9c050423bcf84a7aa5c500e6cd2dbcbd.xml",
+      "sha256": "07de32ee39fb60fa7486ad9a92b685627589ea791c84424d2c10359058599da8",
+      "bytes": 8578,
+      "classification": "public-upstream-report-fixture-unverified-origin"
+    },
+    {
+      "file": "098.xml",
+      "source_repository": "https://github.com/danielsen/DmarcRua",
+      "source_commit": "fd60bebf228b25d1e03aba30fad0d3b826deeee9",
+      "source_path": "dev/testing/resources/dmarc/aggregate/f9d3b5ea8bba4a3c83762f73a8338f6d.xml",
+      "url": "https://github.com/danielsen/DmarcRua/blob/fd60bebf228b25d1e03aba30fad0d3b826deeee9/dev/testing/resources/dmarc/aggregate/f9d3b5ea8bba4a3c83762f73a8338f6d.xml",
+      "sha256": "07e9c4f7674d9a4b2b1dfb6b4d75d9911f80e3c78ccabad532d5d95d8634dc49",
+      "bytes": 2179,
+      "classification": "public-upstream-report-fixture-unverified-origin"
+    },
+    {
+      "file": "099.xml",
+      "source_repository": "https://github.com/danielsen/DmarcRua",
+      "source_commit": "fd60bebf228b25d1e03aba30fad0d3b826deeee9",
+      "source_path": "dev/testing/resources/dmarc/aggregate/41b6b9b8f1a44a9098a240d5c00df970.xml",
+      "url": "https://github.com/danielsen/DmarcRua/blob/fd60bebf228b25d1e03aba30fad0d3b826deeee9/dev/testing/resources/dmarc/aggregate/41b6b9b8f1a44a9098a240d5c00df970.xml",
+      "sha256": "07f133eda1819ee615e0ee641daaf4e415e89b8e70c2d666101526536ac553a3",
+      "bytes": 1336,
+      "classification": "public-upstream-report-fixture-unverified-origin"
+    },
+    {
+      "file": "100.xml",
+      "source_repository": "https://github.com/danielsen/DmarcRua",
+      "source_commit": "fd60bebf228b25d1e03aba30fad0d3b826deeee9",
+      "source_path": "dev/testing/resources/dmarc/aggregate/d06d275a95de461eae27f0c6ad1c454d.xml",
+      "url": "https://github.com/danielsen/DmarcRua/blob/fd60bebf228b25d1e03aba30fad0d3b826deeee9/dev/testing/resources/dmarc/aggregate/d06d275a95de461eae27f0c6ad1c454d.xml",
+      "sha256": "07f30240f51886e9e44db802bad5747b120f4ec28c90d135f16081422f0f91a5",
+      "bytes": 1533,
+      "classification": "public-upstream-report-fixture-unverified-origin"
+    },
+    {
+      "file": "101.xml",
+      "source_repository": "https://github.com/danielsen/DmarcRua",
+      "source_commit": "fd60bebf228b25d1e03aba30fad0d3b826deeee9",
+      "source_path": "dev/testing/resources/dmarc/aggregate/b678446c7c824522b709baea79b85f34.xml",
+      "url": "https://github.com/danielsen/DmarcRua/blob/fd60bebf228b25d1e03aba30fad0d3b826deeee9/dev/testing/resources/dmarc/aggregate/b678446c7c824522b709baea79b85f34.xml",
+      "sha256": "07febcab4a4e135f86bba5c1770d232cc036d99f850583dc08621543a981c85e",
+      "bytes": 1415,
+      "classification": "public-upstream-report-fixture-unverified-origin"
+    },
+    {
+      "file": "102.xml",
+      "source_repository": "https://github.com/danielsen/DmarcRua",
+      "source_commit": "fd60bebf228b25d1e03aba30fad0d3b826deeee9",
+      "source_path": "dev/testing/resources/dmarc/aggregate/307d3bf496e84e54bf74ec5a46c8eb34.xml",
+      "url": "https://github.com/danielsen/DmarcRua/blob/fd60bebf228b25d1e03aba30fad0d3b826deeee9/dev/testing/resources/dmarc/aggregate/307d3bf496e84e54bf74ec5a46c8eb34.xml",
+      "sha256": "081722c4618561e9443ae2ff398889b052e2243c7d3afc46e80309277335cda2",
+      "bytes": 1336,
+      "classification": "public-upstream-report-fixture-unverified-origin"
+    },
+    {
+      "file": "103.xml",
+      "source_repository": "https://github.com/danielsen/DmarcRua",
+      "source_commit": "fd60bebf228b25d1e03aba30fad0d3b826deeee9",
+      "source_path": "dev/testing/resources/dmarc/aggregate/cf0ff2cfbc8e4aeb901534baf1904fc8.xml",
+      "url": "https://github.com/danielsen/DmarcRua/blob/fd60bebf228b25d1e03aba30fad0d3b826deeee9/dev/testing/resources/dmarc/aggregate/cf0ff2cfbc8e4aeb901534baf1904fc8.xml",
+      "sha256": "081c536de784cec61915c214fab001068d93dcd5fe373496d1a10aaf4515634d",
+      "bytes": 2185,
+      "classification": "public-upstream-report-fixture-unverified-origin"
+    },
+    {
+      "file": "104.xml",
+      "source_repository": "https://github.com/danielsen/DmarcRua",
+      "source_commit": "fd60bebf228b25d1e03aba30fad0d3b826deeee9",
+      "source_path": "dev/testing/resources/dmarc/aggregate/96edf4ac2f884437a44ca5c4742a6025.xml",
+      "url": "https://github.com/danielsen/DmarcRua/blob/fd60bebf228b25d1e03aba30fad0d3b826deeee9/dev/testing/resources/dmarc/aggregate/96edf4ac2f884437a44ca5c4742a6025.xml",
+      "sha256": "082684f296735fd681395fcbc01d883339a44b061204c1d633fd0698855f71b8",
+      "bytes": 8144,
+      "classification": "public-upstream-report-fixture-unverified-origin"
+    },
+    {
+      "file": "105.xml",
+      "source_repository": "https://github.com/danielsen/DmarcRua",
+      "source_commit": "fd60bebf228b25d1e03aba30fad0d3b826deeee9",
+      "source_path": "dev/testing/resources/dmarc/aggregate/304157ea910b40d2b1fd78b1f37dec26.xml",
+      "url": "https://github.com/danielsen/DmarcRua/blob/fd60bebf228b25d1e03aba30fad0d3b826deeee9/dev/testing/resources/dmarc/aggregate/304157ea910b40d2b1fd78b1f37dec26.xml",
+      "sha256": "083156e977bd808d0caa3a650da35f30604c53a23b560b8aef2a844212c0cdee",
+      "bytes": 1416,
+      "classification": "public-upstream-report-fixture-unverified-origin"
+    },
+    {
+      "file": "106.xml",
+      "source_repository": "https://github.com/danielsen/DmarcRua",
+      "source_commit": "fd60bebf228b25d1e03aba30fad0d3b826deeee9",
+      "source_path": "dev/testing/resources/dmarc/aggregate/9740a2a9f1de412c8e0ea12c2c945cf2.xml",
+      "url": "https://github.com/danielsen/DmarcRua/blob/fd60bebf228b25d1e03aba30fad0d3b826deeee9/dev/testing/resources/dmarc/aggregate/9740a2a9f1de412c8e0ea12c2c945cf2.xml",
+      "sha256": "084b75bf323ef266229374a95fb74cd5bfc2aca6a80fe142ab602d9b62877767",
+      "bytes": 14379,
+      "classification": "public-upstream-report-fixture-unverified-origin"
+    },
+    {
+      "file": "107.xml",
+      "source_repository": "https://github.com/danielsen/DmarcRua",
+      "source_commit": "fd60bebf228b25d1e03aba30fad0d3b826deeee9",
+      "source_path": "dev/testing/resources/dmarc/aggregate/3decc1a060a3492e9de2bff7688b0cf7.xml",
+      "url": "https://github.com/danielsen/DmarcRua/blob/fd60bebf228b25d1e03aba30fad0d3b826deeee9/dev/testing/resources/dmarc/aggregate/3decc1a060a3492e9de2bff7688b0cf7.xml",
+      "sha256": "0869ed20e6fc308fb2edfc7ace36a7cdc5e34ddf8430487dcbcaf0a5b08e1094",
+      "bytes": 1390,
+      "classification": "public-upstream-report-fixture-unverified-origin"
+    },
+    {
+      "file": "108.xml",
+      "source_repository": "https://github.com/danielsen/DmarcRua",
+      "source_commit": "fd60bebf228b25d1e03aba30fad0d3b826deeee9",
+      "source_path": "dev/testing/resources/dmarc/aggregate/d31dda60b26f42d0a0b9aa12fae6f8a8.xml",
+      "url": "https://github.com/danielsen/DmarcRua/blob/fd60bebf228b25d1e03aba30fad0d3b826deeee9/dev/testing/resources/dmarc/aggregate/d31dda60b26f42d0a0b9aa12fae6f8a8.xml",
+      "sha256": "087208b15152a1b76ec4688b6c2efe9763896864ee7b8703631d2dab52d4391d",
+      "bytes": 3022,
+      "classification": "public-upstream-report-fixture-unverified-origin"
+    },
+    {
+      "file": "109.xml",
+      "source_repository": "https://github.com/danielsen/DmarcRua",
+      "source_commit": "fd60bebf228b25d1e03aba30fad0d3b826deeee9",
+      "source_path": "dev/testing/resources/dmarc/aggregate/fdf4028f7ab34ceabf8b1b58a5d128d5.xml",
+      "url": "https://github.com/danielsen/DmarcRua/blob/fd60bebf228b25d1e03aba30fad0d3b826deeee9/dev/testing/resources/dmarc/aggregate/fdf4028f7ab34ceabf8b1b58a5d128d5.xml",
+      "sha256": "0879ada656c44a89048345a2d65f930f9fb32b75cbfc01ddc996ecc1ec9ffbc5",
+      "bytes": 26125,
+      "classification": "public-upstream-report-fixture-unverified-origin"
+    },
+    {
+      "file": "110.xml",
+      "source_repository": "https://github.com/danielsen/DmarcRua",
+      "source_commit": "fd60bebf228b25d1e03aba30fad0d3b826deeee9",
+      "source_path": "dev/testing/resources/dmarc/aggregate/6123fd890f3e49eea1ece9713f329705.xml",
+      "url": "https://github.com/danielsen/DmarcRua/blob/fd60bebf228b25d1e03aba30fad0d3b826deeee9/dev/testing/resources/dmarc/aggregate/6123fd890f3e49eea1ece9713f329705.xml",
+      "sha256": "0882e8a276165f0f6a01e03589449f294ca8dc021c95c1a41254d4fff3dab3ff",
+      "bytes": 12955,
+      "classification": "public-upstream-report-fixture-unverified-origin"
+    },
+    {
+      "file": "111.xml",
+      "source_repository": "https://github.com/danielsen/DmarcRua",
+      "source_commit": "fd60bebf228b25d1e03aba30fad0d3b826deeee9",
+      "source_path": "dev/testing/resources/dmarc/aggregate/acabd85ef33a4c32b441ea6bcc04afb1.xml",
+      "url": "https://github.com/danielsen/DmarcRua/blob/fd60bebf228b25d1e03aba30fad0d3b826deeee9/dev/testing/resources/dmarc/aggregate/acabd85ef33a4c32b441ea6bcc04afb1.xml",
+      "sha256": "088e1aab66e0442d1039a890257c600329daebd36174fce2bef4203fbd18e67a",
+      "bytes": 1169,
+      "classification": "public-upstream-report-fixture-unverified-origin"
+    },
+    {
+      "file": "112.xml",
+      "source_repository": "https://github.com/danielsen/DmarcRua",
+      "source_commit": "fd60bebf228b25d1e03aba30fad0d3b826deeee9",
+      "source_path": "dev/testing/resources/dmarc/aggregate/db635b12a30a415a90cb46b56540f160.xml",
+      "url": "https://github.com/danielsen/DmarcRua/blob/fd60bebf228b25d1e03aba30fad0d3b826deeee9/dev/testing/resources/dmarc/aggregate/db635b12a30a415a90cb46b56540f160.xml",
+      "sha256": "089111e872f39068e7540f707e0f96e7bd911ebe7d61af6e27580fff596e31c0",
+      "bytes": 1739,
+      "classification": "public-upstream-report-fixture-unverified-origin"
+    },
+    {
+      "file": "113.xml",
+      "source_repository": "https://github.com/danielsen/DmarcRua",
+      "source_commit": "fd60bebf228b25d1e03aba30fad0d3b826deeee9",
+      "source_path": "dev/testing/resources/dmarc/aggregate/adaec11164c9412992aedc4eb199d478.xml",
+      "url": "https://github.com/danielsen/DmarcRua/blob/fd60bebf228b25d1e03aba30fad0d3b826deeee9/dev/testing/resources/dmarc/aggregate/adaec11164c9412992aedc4eb199d478.xml",
+      "sha256": "089b85c43edd2bfb045dd9046a4bb920f8c6986a1d5cd1d4f3e9d0e24bb3d5ef",
+      "bytes": 1405,
+      "classification": "public-upstream-report-fixture-unverified-origin"
+    },
+    {
+      "file": "114.xml",
+      "source_repository": "https://github.com/danielsen/DmarcRua",
+      "source_commit": "fd60bebf228b25d1e03aba30fad0d3b826deeee9",
+      "source_path": "dev/testing/resources/dmarc/aggregate/1119cc7c0df14262b1a1d83ef3a44650.xml",
+      "url": "https://github.com/danielsen/DmarcRua/blob/fd60bebf228b25d1e03aba30fad0d3b826deeee9/dev/testing/resources/dmarc/aggregate/1119cc7c0df14262b1a1d83ef3a44650.xml",
+      "sha256": "08c30c6601f8a61b015e3f04de3294784e6ae837e86c1755f44b2d5b233cd1df",
+      "bytes": 1939,
+      "classification": "public-upstream-report-fixture-unverified-origin"
+    },
+    {
+      "file": "115.xml",
+      "source_repository": "https://github.com/danielsen/DmarcRua",
+      "source_commit": "fd60bebf228b25d1e03aba30fad0d3b826deeee9",
+      "source_path": "dev/testing/resources/dmarc/aggregate/7e3c642151814aa081ed2003336c12b5.xml",
+      "url": "https://github.com/danielsen/DmarcRua/blob/fd60bebf228b25d1e03aba30fad0d3b826deeee9/dev/testing/resources/dmarc/aggregate/7e3c642151814aa081ed2003336c12b5.xml",
+      "sha256": "08c4aef207ec7f2f197275e01b53298880adad7d305eaae8e8025133a1cca6bd",
+      "bytes": 8763,
+      "classification": "public-upstream-report-fixture-unverified-origin"
+    },
+    {
+      "file": "116.xml",
+      "source_repository": "https://github.com/danielsen/DmarcRua",
+      "source_commit": "fd60bebf228b25d1e03aba30fad0d3b826deeee9",
+      "source_path": "dev/testing/resources/dmarc/aggregate/f71e9342e5704730b412379cdd4b95e7.xml",
+      "url": "https://github.com/danielsen/DmarcRua/blob/fd60bebf228b25d1e03aba30fad0d3b826deeee9/dev/testing/resources/dmarc/aggregate/f71e9342e5704730b412379cdd4b95e7.xml",
+      "sha256": "08d0a14429d7c70cbe73738bd74e809d123bd048a16988e46ef496ec08edb17c",
+      "bytes": 3865,
+      "classification": "public-upstream-report-fixture-unverified-origin"
+    },
+    {
+      "file": "117.xml",
+      "source_repository": "https://github.com/danielsen/DmarcRua",
+      "source_commit": "fd60bebf228b25d1e03aba30fad0d3b826deeee9",
+      "source_path": "dev/testing/resources/dmarc/aggregate/387efce8f99a478ea309cb78f5e8f7f0.xml",
+      "url": "https://github.com/danielsen/DmarcRua/blob/fd60bebf228b25d1e03aba30fad0d3b826deeee9/dev/testing/resources/dmarc/aggregate/387efce8f99a478ea309cb78f5e8f7f0.xml",
+      "sha256": "08ec6eef9484cccf9d89b6de9b20e3e67d295e1592f8116f92fd639fd8ce98b2",
+      "bytes": 1422,
+      "classification": "public-upstream-report-fixture-unverified-origin"
+    },
+    {
+      "file": "118.xml",
+      "source_repository": "https://github.com/danielsen/DmarcRua",
+      "source_commit": "fd60bebf228b25d1e03aba30fad0d3b826deeee9",
+      "source_path": "dev/testing/resources/dmarc/aggregate/dc74ed89e35b42599736d746b1d6417e.xml",
+      "url": "https://github.com/danielsen/DmarcRua/blob/fd60bebf228b25d1e03aba30fad0d3b826deeee9/dev/testing/resources/dmarc/aggregate/dc74ed89e35b42599736d746b1d6417e.xml",
+      "sha256": "08f4143076de00ce2fa083624551ffd23c41a175ee299536b72d6021d51b2eb5",
+      "bytes": 2157,
+      "classification": "public-upstream-report-fixture-unverified-origin"
+    },
+    {
+      "file": "119.xml",
+      "source_repository": "https://github.com/danielsen/DmarcRua",
+      "source_commit": "fd60bebf228b25d1e03aba30fad0d3b826deeee9",
+      "source_path": "dev/testing/resources/dmarc/aggregate/b891518dcab9416d91a97d85bae924cc.xml",
+      "url": "https://github.com/danielsen/DmarcRua/blob/fd60bebf228b25d1e03aba30fad0d3b826deeee9/dev/testing/resources/dmarc/aggregate/b891518dcab9416d91a97d85bae924cc.xml",
+      "sha256": "091538fa5ae98820b8c1ed59826c3871b61c9373f7bbdc58fe56443a715356c8",
+      "bytes": 3047,
+      "classification": "public-upstream-nonconforming-fixture",
+      "review": "policy_evaluated/spf contains none; raw SPF authentication results and DMARC alignment results have different enumerations."
+    },
+    {
+      "file": "120.xml",
+      "source_repository": "https://github.com/danielsen/DmarcRua",
+      "source_commit": "fd60bebf228b25d1e03aba30fad0d3b826deeee9",
+      "source_path": "dev/testing/resources/dmarc/aggregate/b79314384e624d519032ab9945a117b1.xml",
+      "url": "https://github.com/danielsen/DmarcRua/blob/fd60bebf228b25d1e03aba30fad0d3b826deeee9/dev/testing/resources/dmarc/aggregate/b79314384e624d519032ab9945a117b1.xml",
+      "sha256": "0920556dc54fb189e13e8b1bdd9207053f78f6749a8905678ef216c004984ef2",
+      "bytes": 1336,
+      "classification": "public-upstream-report-fixture-unverified-origin"
+    },
+    {
+      "file": "121.xml",
+      "source_repository": "https://github.com/danielsen/DmarcRua",
+      "source_commit": "fd60bebf228b25d1e03aba30fad0d3b826deeee9",
+      "source_path": "dev/testing/resources/dmarc/aggregate/a622c1ce833746e89d99c74a6c395c6e.xml",
+      "url": "https://github.com/danielsen/DmarcRua/blob/fd60bebf228b25d1e03aba30fad0d3b826deeee9/dev/testing/resources/dmarc/aggregate/a622c1ce833746e89d99c74a6c395c6e.xml",
+      "sha256": "0953f2c22dcc82b13cf217bac02fdde6b04e5237463fc073e4b2d023b6d11379",
+      "bytes": 2834,
+      "classification": "public-upstream-report-fixture-unverified-origin"
+    },
+    {
+      "file": "122.xml",
+      "source_repository": "https://github.com/danielsen/DmarcRua",
+      "source_commit": "fd60bebf228b25d1e03aba30fad0d3b826deeee9",
+      "source_path": "dev/testing/resources/dmarc/aggregate/4864f9da4b354e8f991ce8bd6c580d4e.xml",
+      "url": "https://github.com/danielsen/DmarcRua/blob/fd60bebf228b25d1e03aba30fad0d3b826deeee9/dev/testing/resources/dmarc/aggregate/4864f9da4b354e8f991ce8bd6c580d4e.xml",
+      "sha256": "098f116dc1d68164474095753f252200c3d613716e0d230dff56b080b1ca3d46",
+      "bytes": 2637,
+      "classification": "public-upstream-report-fixture-unverified-origin"
+    },
+    {
+      "file": "123.xml",
+      "source_repository": "https://github.com/danielsen/DmarcRua",
+      "source_commit": "fd60bebf228b25d1e03aba30fad0d3b826deeee9",
+      "source_path": "dev/testing/resources/dmarc/aggregate/0ded2ce6c10f428da1785d49233c85be.xml",
+      "url": "https://github.com/danielsen/DmarcRua/blob/fd60bebf228b25d1e03aba30fad0d3b826deeee9/dev/testing/resources/dmarc/aggregate/0ded2ce6c10f428da1785d49233c85be.xml",
+      "sha256": "09ad37760a83048a1dcdd400cca5ac9fe932fa82c78cce728a26e6b3efbdc10d",
+      "bytes": 1278,
+      "classification": "public-upstream-report-fixture-unverified-origin"
+    },
+    {
+      "file": "124.xml",
+      "source_repository": "https://github.com/danielsen/DmarcRua",
+      "source_commit": "fd60bebf228b25d1e03aba30fad0d3b826deeee9",
+      "source_path": "dev/testing/resources/dmarc/aggregate/4476e6fe3f984007a573a199b0768830.xml",
+      "url": "https://github.com/danielsen/DmarcRua/blob/fd60bebf228b25d1e03aba30fad0d3b826deeee9/dev/testing/resources/dmarc/aggregate/4476e6fe3f984007a573a199b0768830.xml",
+      "sha256": "09b45d2092a8d363b37f1dad83e0981c9b12d260882d62d5f2f7347f272e4eda",
+      "bytes": 1336,
+      "classification": "public-upstream-report-fixture-unverified-origin"
+    },
+    {
+      "file": "125.xml",
+      "source_repository": "https://github.com/danielsen/DmarcRua",
+      "source_commit": "fd60bebf228b25d1e03aba30fad0d3b826deeee9",
+      "source_path": "dev/testing/resources/dmarc/aggregate/a748c605d41e4d0e946fedc37b9722b5.xml",
+      "url": "https://github.com/danielsen/DmarcRua/blob/fd60bebf228b25d1e03aba30fad0d3b826deeee9/dev/testing/resources/dmarc/aggregate/a748c605d41e4d0e946fedc37b9722b5.xml",
+      "sha256": "09bde60a874d67faf3d38cb7262a3088cf0a2a54792f1aea6262b099c64fc705",
+      "bytes": 4700,
+      "classification": "public-upstream-report-fixture-unverified-origin"
+    },
+    {
+      "file": "126.xml",
+      "source_repository": "https://github.com/danielsen/DmarcRua",
+      "source_commit": "fd60bebf228b25d1e03aba30fad0d3b826deeee9",
+      "source_path": "dev/testing/resources/dmarc/aggregate/e0c077f0db9943e6b563e3ba169300f8.xml",
+      "url": "https://github.com/danielsen/DmarcRua/blob/fd60bebf228b25d1e03aba30fad0d3b826deeee9/dev/testing/resources/dmarc/aggregate/e0c077f0db9943e6b563e3ba169300f8.xml",
+      "sha256": "09c01817d1e97a9d38b425052cb88e8cf08f39dc8daf071ddcb5dc7e89c9648c",
+      "bytes": 1241,
+      "classification": "public-upstream-report-fixture-unverified-origin"
+    },
+    {
+      "file": "127.xml",
+      "source_repository": "https://github.com/danielsen/DmarcRua",
+      "source_commit": "fd60bebf228b25d1e03aba30fad0d3b826deeee9",
+      "source_path": "dev/testing/resources/dmarc/aggregate/423ff52e832c41649f456430ca0c9e51.xml",
+      "url": "https://github.com/danielsen/DmarcRua/blob/fd60bebf228b25d1e03aba30fad0d3b826deeee9/dev/testing/resources/dmarc/aggregate/423ff52e832c41649f456430ca0c9e51.xml",
+      "sha256": "09c6c996ee82b942adcbfd348d3d4f6d976be5c7f5d6b7de0a36cecf489514cf",
+      "bytes": 1448,
+      "classification": "public-upstream-report-fixture-unverified-origin"
+    },
+    {
+      "file": "128.xml",
+      "source_repository": "https://github.com/danielsen/DmarcRua",
+      "source_commit": "fd60bebf228b25d1e03aba30fad0d3b826deeee9",
+      "source_path": "dev/testing/resources/dmarc/aggregate/303b2048382f4b178de2ebbe5a9fc868.xml",
+      "url": "https://github.com/danielsen/DmarcRua/blob/fd60bebf228b25d1e03aba30fad0d3b826deeee9/dev/testing/resources/dmarc/aggregate/303b2048382f4b178de2ebbe5a9fc868.xml",
+      "sha256": "09e8246679ab5963fe4923d392fe11caaef18f9cc24716db5504c01e0c48252d",
+      "bytes": 1414,
+      "classification": "public-upstream-report-fixture-unverified-origin"
+    },
+    {
+      "file": "129.xml",
+      "source_repository": "https://github.com/danielsen/DmarcRua",
+      "source_commit": "fd60bebf228b25d1e03aba30fad0d3b826deeee9",
+      "source_path": "dev/testing/resources/dmarc/aggregate/97f96c5887734712a36973129e441753.xml",
+      "url": "https://github.com/danielsen/DmarcRua/blob/fd60bebf228b25d1e03aba30fad0d3b826deeee9/dev/testing/resources/dmarc/aggregate/97f96c5887734712a36973129e441753.xml",
+      "sha256": "09f8cb276b185e5b72b6b15bf6b0f5feb617a297f2d6e5a132349bd89cb25d2d",
+      "bytes": 1823,
+      "classification": "public-upstream-report-fixture-unverified-origin"
+    },
+    {
+      "file": "130.xml",
+      "source_repository": "https://github.com/danielsen/DmarcRua",
+      "source_commit": "fd60bebf228b25d1e03aba30fad0d3b826deeee9",
+      "source_path": "dev/testing/resources/dmarc/aggregate/6129c886330e4b2e99952c14a2e7feef.xml",
+      "url": "https://github.com/danielsen/DmarcRua/blob/fd60bebf228b25d1e03aba30fad0d3b826deeee9/dev/testing/resources/dmarc/aggregate/6129c886330e4b2e99952c14a2e7feef.xml",
+      "sha256": "0a27d7a9fa561c8bdb2c570ebf51b02253ec71c2112a5e02b6b5f0fcf2048718",
+      "bytes": 2179,
+      "classification": "public-upstream-report-fixture-unverified-origin"
+    },
+    {
+      "file": "131.xml",
+      "source_repository": "https://github.com/danielsen/DmarcRua",
+      "source_commit": "fd60bebf228b25d1e03aba30fad0d3b826deeee9",
+      "source_path": "dev/testing/resources/dmarc/aggregate/cc16d75b417b4655a870b830aa03de38.xml",
+      "url": "https://github.com/danielsen/DmarcRua/blob/fd60bebf228b25d1e03aba30fad0d3b826deeee9/dev/testing/resources/dmarc/aggregate/cc16d75b417b4655a870b830aa03de38.xml",
+      "sha256": "0a29edf68c9e85ca386a9b1476a7a2a1db4bb5e2128b157b0d3ac77b2c7f8bb6",
+      "bytes": 4708,
+      "classification": "public-upstream-report-fixture-unverified-origin"
+    },
+    {
+      "file": "132.xml",
+      "source_repository": "https://github.com/danielsen/DmarcRua",
+      "source_commit": "fd60bebf228b25d1e03aba30fad0d3b826deeee9",
+      "source_path": "dev/testing/resources/dmarc/aggregate/f4a3ebbfa6fc4f4ebaab6e975d702a15.xml",
+      "url": "https://github.com/danielsen/DmarcRua/blob/fd60bebf228b25d1e03aba30fad0d3b826deeee9/dev/testing/resources/dmarc/aggregate/f4a3ebbfa6fc4f4ebaab6e975d702a15.xml",
+      "sha256": "0a379350acd1d926ee8b71150f35a61b58bffa20612b3162b860709c553317aa",
+      "bytes": 1336,
+      "classification": "public-upstream-report-fixture-unverified-origin"
+    },
+    {
+      "file": "133.xml",
+      "source_repository": "https://github.com/danielsen/DmarcRua",
+      "source_commit": "fd60bebf228b25d1e03aba30fad0d3b826deeee9",
+      "source_path": "dev/testing/resources/dmarc/aggregate/0c5c51c6068a44478b5c38d03c4488ed.xml",
+      "url": "https://github.com/danielsen/DmarcRua/blob/fd60bebf228b25d1e03aba30fad0d3b826deeee9/dev/testing/resources/dmarc/aggregate/0c5c51c6068a44478b5c38d03c4488ed.xml",
+      "sha256": "0a46f1cc04df582d31109f261b33ba53a069d0f7e60365be3dab540a4b16bc41",
+      "bytes": 1268,
+      "classification": "public-upstream-report-fixture-unverified-origin"
+    },
+    {
+      "file": "134.xml",
+      "source_repository": "https://github.com/danielsen/DmarcRua",
+      "source_commit": "fd60bebf228b25d1e03aba30fad0d3b826deeee9",
+      "source_path": "dev/testing/resources/dmarc/aggregate/9470b57dc69b4aa1800318bf537c46b5.xml",
+      "url": "https://github.com/danielsen/DmarcRua/blob/fd60bebf228b25d1e03aba30fad0d3b826deeee9/dev/testing/resources/dmarc/aggregate/9470b57dc69b4aa1800318bf537c46b5.xml",
+      "sha256": "0a54a4cefd694e23687663536560101becdde4d7bbd4b7261ebdbcf8c080969c",
+      "bytes": 1184,
+      "classification": "public-upstream-report-fixture-unverified-origin"
+    },
+    {
+      "file": "135.xml",
+      "source_repository": "https://github.com/danielsen/DmarcRua",
+      "source_commit": "fd60bebf228b25d1e03aba30fad0d3b826deeee9",
+      "source_path": "dev/testing/resources/dmarc/aggregate/3305af0aef054059bc3e41f5fd630a82.xml",
+      "url": "https://github.com/danielsen/DmarcRua/blob/fd60bebf228b25d1e03aba30fad0d3b826deeee9/dev/testing/resources/dmarc/aggregate/3305af0aef054059bc3e41f5fd630a82.xml",
+      "sha256": "0a66a0c68fd8395b433543593e57ca06a68d0ff5e832195b7b7f94446164a9b3",
+      "bytes": 3969,
+      "classification": "public-upstream-report-fixture-unverified-origin"
+    },
+    {
+      "file": "136.xml",
+      "source_repository": "https://github.com/danielsen/DmarcRua",
+      "source_commit": "fd60bebf228b25d1e03aba30fad0d3b826deeee9",
+      "source_path": "dev/testing/resources/dmarc/aggregate/cb4ee95d5d464ea295922a02831f40b8.xml",
+      "url": "https://github.com/danielsen/DmarcRua/blob/fd60bebf228b25d1e03aba30fad0d3b826deeee9/dev/testing/resources/dmarc/aggregate/cb4ee95d5d464ea295922a02831f40b8.xml",
+      "sha256": "0a75d7adb9b6db5f159d71d46d9b8431783f7d047f42859e9617d2cf457d6820",
+      "bytes": 1307,
+      "classification": "public-upstream-report-fixture-unverified-origin"
+    },
+    {
+      "file": "137.xml",
+      "source_repository": "https://github.com/danielsen/DmarcRua",
+      "source_commit": "fd60bebf228b25d1e03aba30fad0d3b826deeee9",
+      "source_path": "dev/testing/resources/dmarc/aggregate/b1542e5c4dcf4324a65b68c16bab1399.xml",
+      "url": "https://github.com/danielsen/DmarcRua/blob/fd60bebf228b25d1e03aba30fad0d3b826deeee9/dev/testing/resources/dmarc/aggregate/b1542e5c4dcf4324a65b68c16bab1399.xml",
+      "sha256": "0a819a5c5d97aeac957aabd8e67446361c6996b3f6303038806d6e52f694a51f",
+      "bytes": 11954,
+      "classification": "public-upstream-report-fixture-unverified-origin"
+    },
+    {
+      "file": "138.xml",
+      "source_repository": "https://github.com/danielsen/DmarcRua",
+      "source_commit": "fd60bebf228b25d1e03aba30fad0d3b826deeee9",
+      "source_path": "dev/testing/resources/dmarc/aggregate/c35ba16913f5497ba008cb83246ce62b.xml",
+      "url": "https://github.com/danielsen/DmarcRua/blob/fd60bebf228b25d1e03aba30fad0d3b826deeee9/dev/testing/resources/dmarc/aggregate/c35ba16913f5497ba008cb83246ce62b.xml",
+      "sha256": "0a9016db04daf05a1012eb20d331a45e04388fac85a0c66d72f1596710c26cdd",
+      "bytes": 1336,
+      "classification": "public-upstream-report-fixture-unverified-origin"
+    },
+    {
+      "file": "139.xml",
+      "source_repository": "https://github.com/danielsen/DmarcRua",
+      "source_commit": "fd60bebf228b25d1e03aba30fad0d3b826deeee9",
+      "source_path": "dev/testing/resources/dmarc/aggregate/3c7f3e6677864a6c9782af8898510f28.xml",
+      "url": "https://github.com/danielsen/DmarcRua/blob/fd60bebf228b25d1e03aba30fad0d3b826deeee9/dev/testing/resources/dmarc/aggregate/3c7f3e6677864a6c9782af8898510f28.xml",
+      "sha256": "0afa817a212f3b859b105ab48c558de70628022153c7d9ad166e91fc93101da3",
+      "bytes": 7793,
+      "classification": "public-upstream-report-fixture-unverified-origin"
+    },
+    {
+      "file": "140.xml",
+      "source_repository": "https://github.com/danielsen/DmarcRua",
+      "source_commit": "fd60bebf228b25d1e03aba30fad0d3b826deeee9",
+      "source_path": "dev/testing/resources/dmarc/aggregate/436e9dd4932e4d16888e784a006ee88b.xml",
+      "url": "https://github.com/danielsen/DmarcRua/blob/fd60bebf228b25d1e03aba30fad0d3b826deeee9/dev/testing/resources/dmarc/aggregate/436e9dd4932e4d16888e784a006ee88b.xml",
+      "sha256": "0afb7a6e5e887772dbdffa2b5e77ad28d9b4a9e3462a1c925516b617051f4d90",
+      "bytes": 3047,
+      "classification": "public-upstream-nonconforming-fixture",
+      "review": "policy_evaluated/spf contains none; reject the ambiguous report rather than inventing alignment."
+    },
+    {
+      "file": "141.xml",
+      "source_repository": "https://github.com/danielsen/DmarcRua",
+      "source_commit": "fd60bebf228b25d1e03aba30fad0d3b826deeee9",
+      "source_path": "dev/testing/resources/dmarc/aggregate/873ffa065f1d42dca69a673869e78ca2.xml",
+      "url": "https://github.com/danielsen/DmarcRua/blob/fd60bebf228b25d1e03aba30fad0d3b826deeee9/dev/testing/resources/dmarc/aggregate/873ffa065f1d42dca69a673869e78ca2.xml",
+      "sha256": "0b0ab0fac3ecc368754007342651017c71601bb556ef2f7ab0c87b504fd584d7",
+      "bytes": 1396,
+      "classification": "public-upstream-report-fixture-unverified-origin"
+    },
+    {
+      "file": "142.xml",
+      "source_repository": "https://github.com/danielsen/DmarcRua",
+      "source_commit": "fd60bebf228b25d1e03aba30fad0d3b826deeee9",
+      "source_path": "dev/testing/resources/dmarc/aggregate/c75093d9889840daaaf013f0eea5c776.xml",
+      "url": "https://github.com/danielsen/DmarcRua/blob/fd60bebf228b25d1e03aba30fad0d3b826deeee9/dev/testing/resources/dmarc/aggregate/c75093d9889840daaaf013f0eea5c776.xml",
+      "sha256": "0b16b8b2679b846f7e913faa7dfad80cc9c4883420a605da12c810a0cf229b66",
+      "bytes": 2190,
+      "classification": "public-upstream-report-fixture-unverified-origin"
+    },
+    {
+      "file": "143.xml",
+      "source_repository": "https://github.com/danielsen/DmarcRua",
+      "source_commit": "fd60bebf228b25d1e03aba30fad0d3b826deeee9",
+      "source_path": "dev/testing/resources/dmarc/aggregate/e9bae8eba7d9424f8fe120ec0041ad7b.xml",
+      "url": "https://github.com/danielsen/DmarcRua/blob/fd60bebf228b25d1e03aba30fad0d3b826deeee9/dev/testing/resources/dmarc/aggregate/e9bae8eba7d9424f8fe120ec0041ad7b.xml",
+      "sha256": "0b1a3df618b463bd74f94cf782982776462bc3a5976622926739fa7ed44cb05a",
+      "bytes": 1401,
+      "classification": "public-upstream-report-fixture-unverified-origin"
+    },
+    {
+      "file": "144.xml",
+      "source_repository": "https://github.com/danielsen/DmarcRua",
+      "source_commit": "fd60bebf228b25d1e03aba30fad0d3b826deeee9",
+      "source_path": "dev/testing/resources/dmarc/aggregate/0c8a47053b2b4df7bd5f084fafdf6a54.xml",
+      "url": "https://github.com/danielsen/DmarcRua/blob/fd60bebf228b25d1e03aba30fad0d3b826deeee9/dev/testing/resources/dmarc/aggregate/0c8a47053b2b4df7bd5f084fafdf6a54.xml",
+      "sha256": "0b2974c637907bb3e7b4e764e3919c5543f296860463f3707f411066d7471501",
+      "bytes": 1366,
+      "classification": "public-upstream-report-fixture-unverified-origin"
+    },
+    {
+      "file": "145.xml",
+      "source_repository": "https://github.com/danielsen/DmarcRua",
+      "source_commit": "fd60bebf228b25d1e03aba30fad0d3b826deeee9",
+      "source_path": "dev/testing/resources/dmarc/aggregate/44976a4d81c1448db90051d65474923f.xml",
+      "url": "https://github.com/danielsen/DmarcRua/blob/fd60bebf228b25d1e03aba30fad0d3b826deeee9/dev/testing/resources/dmarc/aggregate/44976a4d81c1448db90051d65474923f.xml",
+      "sha256": "0b632bf5a1af649c95f866bf854f516e109d05f5cc136a9c2354762f8b4ec587",
+      "bytes": 3700,
+      "classification": "public-upstream-report-fixture-unverified-origin"
+    },
+    {
+      "file": "146.xml",
+      "source_repository": "https://github.com/danielsen/DmarcRua",
+      "source_commit": "fd60bebf228b25d1e03aba30fad0d3b826deeee9",
+      "source_path": "dev/testing/resources/dmarc/aggregate/d05e801955894a3c896efcd6a47e683c.xml",
+      "url": "https://github.com/danielsen/DmarcRua/blob/fd60bebf228b25d1e03aba30fad0d3b826deeee9/dev/testing/resources/dmarc/aggregate/d05e801955894a3c896efcd6a47e683c.xml",
+      "sha256": "0b761a02ebf6409c08fbf45f625ed8402627bd314ea4b7664f31aa28d54140ca",
+      "bytes": 2565,
+      "classification": "public-upstream-report-fixture-unverified-origin"
+    },
+    {
+      "file": "147.xml",
+      "source_repository": "https://github.com/danielsen/DmarcRua",
+      "source_commit": "fd60bebf228b25d1e03aba30fad0d3b826deeee9",
+      "source_path": "dev/testing/resources/dmarc/aggregate/af735112337245558e57f0e27dbd41f0.xml",
+      "url": "https://github.com/danielsen/DmarcRua/blob/fd60bebf228b25d1e03aba30fad0d3b826deeee9/dev/testing/resources/dmarc/aggregate/af735112337245558e57f0e27dbd41f0.xml",
+      "sha256": "0b7a8068a30324f525284e035545605ce55b7440aa68621eb201754be794b85b",
+      "bytes": 1336,
+      "classification": "public-upstream-report-fixture-unverified-origin"
+    },
+    {
+      "file": "148.xml",
+      "source_repository": "https://github.com/danielsen/DmarcRua",
+      "source_commit": "fd60bebf228b25d1e03aba30fad0d3b826deeee9",
+      "source_path": "dev/testing/resources/dmarc/aggregate/2ed4ed0022fc4e35a300b003934b4c02.xml",
+      "url": "https://github.com/danielsen/DmarcRua/blob/fd60bebf228b25d1e03aba30fad0d3b826deeee9/dev/testing/resources/dmarc/aggregate/2ed4ed0022fc4e35a300b003934b4c02.xml",
+      "sha256": "0b9a38f42881574d7dcc0a5723e1d26ba43df3d6510d61ad3a5c93c0aba916ce",
+      "bytes": 3183,
+      "classification": "public-upstream-report-fixture-unverified-origin"
+    },
+    {
+      "file": "149.xml",
+      "source_repository": "https://github.com/danielsen/DmarcRua",
+      "source_commit": "fd60bebf228b25d1e03aba30fad0d3b826deeee9",
+      "source_path": "dev/testing/resources/dmarc/aggregate/2eda340ca2714f59bcbe07dd32444fa4.xml",
+      "url": "https://github.com/danielsen/DmarcRua/blob/fd60bebf228b25d1e03aba30fad0d3b826deeee9/dev/testing/resources/dmarc/aggregate/2eda340ca2714f59bcbe07dd32444fa4.xml",
+      "sha256": "0ba6e2bb2d1392269f787fee2a737d09c3a9cca70d6e1999bdd1da382fe41c0b",
+      "bytes": 2412,
+      "classification": "public-upstream-report-fixture-unverified-origin"
+    },
+    {
+      "file": "150.xml",
+      "source_repository": "https://github.com/danielsen/DmarcRua",
+      "source_commit": "fd60bebf228b25d1e03aba30fad0d3b826deeee9",
+      "source_path": "dev/testing/resources/dmarc/aggregate/41bd23b0e1ef401eb3f272a1ca5be044.xml",
+      "url": "https://github.com/danielsen/DmarcRua/blob/fd60bebf228b25d1e03aba30fad0d3b826deeee9/dev/testing/resources/dmarc/aggregate/41bd23b0e1ef401eb3f272a1ca5be044.xml",
+      "sha256": "0bb3804e929e1a69e404b4b02d17ad790f6f1ed87f93aaa6238c8eb96ace0256",
+      "bytes": 7264,
+      "classification": "public-upstream-report-fixture-unverified-origin"
+    },
+    {
+      "file": "151.xml",
+      "source_repository": "https://github.com/danielsen/DmarcRua",
+      "source_commit": "fd60bebf228b25d1e03aba30fad0d3b826deeee9",
+      "source_path": "dev/testing/resources/dmarc/aggregate/fdb9b6afa6984424a175a5198f0cc98b.xml",
+      "url": "https://github.com/danielsen/DmarcRua/blob/fd60bebf228b25d1e03aba30fad0d3b826deeee9/dev/testing/resources/dmarc/aggregate/fdb9b6afa6984424a175a5198f0cc98b.xml",
+      "sha256": "0be8f9e59cf4e10f4fcb4a5ff9bbb7a23cfefe36dae9f81c66117214caff8232",
+      "bytes": 1707,
+      "classification": "public-upstream-report-fixture-unverified-origin"
+    },
+    {
+      "file": "152.xml",
+      "source_repository": "https://github.com/danielsen/DmarcRua",
+      "source_commit": "fd60bebf228b25d1e03aba30fad0d3b826deeee9",
+      "source_path": "dev/testing/resources/dmarc/aggregate/3fb765cf451947a09bc9ed91d98339b4.xml",
+      "url": "https://github.com/danielsen/DmarcRua/blob/fd60bebf228b25d1e03aba30fad0d3b826deeee9/dev/testing/resources/dmarc/aggregate/3fb765cf451947a09bc9ed91d98339b4.xml",
+      "sha256": "0bedc4d003ac3167c57eeaaaaab5ef41bbd843136344ad13bf3901eaa9b526ad",
+      "bytes": 2179,
+      "classification": "public-upstream-report-fixture-unverified-origin"
+    },
+    {
+      "file": "153.xml",
+      "source_repository": "https://github.com/danielsen/DmarcRua",
+      "source_commit": "fd60bebf228b25d1e03aba30fad0d3b826deeee9",
+      "source_path": "dev/testing/resources/dmarc/aggregate/cf836d5540714c86aa8e72bd3f9ea533.xml",
+      "url": "https://github.com/danielsen/DmarcRua/blob/fd60bebf228b25d1e03aba30fad0d3b826deeee9/dev/testing/resources/dmarc/aggregate/cf836d5540714c86aa8e72bd3f9ea533.xml",
+      "sha256": "0bf4a29201c04d9342b4a01da98e5d0bf308316a62ee7f45d1f9bcb03f9e90e1",
+      "bytes": 1875,
+      "classification": "public-upstream-report-fixture-unverified-origin"
+    },
+    {
+      "file": "154.xml",
+      "source_repository": "https://github.com/danielsen/DmarcRua",
+      "source_commit": "fd60bebf228b25d1e03aba30fad0d3b826deeee9",
+      "source_path": "dev/testing/resources/dmarc/aggregate/f1cd1aea210f4e59805238c6d32309eb.xml",
+      "url": "https://github.com/danielsen/DmarcRua/blob/fd60bebf228b25d1e03aba30fad0d3b826deeee9/dev/testing/resources/dmarc/aggregate/f1cd1aea210f4e59805238c6d32309eb.xml",
+      "sha256": "0bfe45e371749c58c8ea35724592db4197f267c422a9538708b670c2e5f7d592",
+      "bytes": 1405,
+      "classification": "public-upstream-report-fixture-unverified-origin"
+    },
+    {
+      "file": "155.xml",
+      "source_repository": "https://github.com/danielsen/DmarcRua",
+      "source_commit": "fd60bebf228b25d1e03aba30fad0d3b826deeee9",
+      "source_path": "dev/testing/resources/dmarc/aggregate/d92246f65e3948b8ba051dfd89c07194.xml",
+      "url": "https://github.com/danielsen/DmarcRua/blob/fd60bebf228b25d1e03aba30fad0d3b826deeee9/dev/testing/resources/dmarc/aggregate/d92246f65e3948b8ba051dfd89c07194.xml",
+      "sha256": "0c0492b892f99ddebb1276694c0676b6b3a54293cb39d8191f178a8dd81bb6eb",
+      "bytes": 11592,
+      "classification": "public-upstream-report-fixture-unverified-origin"
+    },
+    {
+      "file": "156.xml",
+      "source_repository": "https://github.com/danielsen/DmarcRua",
+      "source_commit": "fd60bebf228b25d1e03aba30fad0d3b826deeee9",
+      "source_path": "dev/testing/resources/dmarc/aggregate/ae1faf5d372c4e08a0501b3cd40a85b7.xml",
+      "url": "https://github.com/danielsen/DmarcRua/blob/fd60bebf228b25d1e03aba30fad0d3b826deeee9/dev/testing/resources/dmarc/aggregate/ae1faf5d372c4e08a0501b3cd40a85b7.xml",
+      "sha256": "0c29c3e0bb55a2511bafac0f3532320eaf9ae28d34ebf7326fd442f767a799c5",
+      "bytes": 1913,
+      "classification": "public-upstream-report-fixture-unverified-origin"
+    },
+    {
+      "file": "157.xml",
+      "source_repository": "https://github.com/danielsen/DmarcRua",
+      "source_commit": "fd60bebf228b25d1e03aba30fad0d3b826deeee9",
+      "source_path": "dev/testing/resources/dmarc/aggregate/ee160c7255c94ce6a1ae8f42d917697b.xml",
+      "url": "https://github.com/danielsen/DmarcRua/blob/fd60bebf228b25d1e03aba30fad0d3b826deeee9/dev/testing/resources/dmarc/aggregate/ee160c7255c94ce6a1ae8f42d917697b.xml",
+      "sha256": "0c8439af443ecaa6b82a7a9ecaab041de44ec3f29ba86fb0f59b050e8db88fb9",
+      "bytes": 2170,
+      "classification": "public-upstream-report-fixture-unverified-origin"
+    },
+    {
+      "file": "158.xml",
+      "source_repository": "https://github.com/danielsen/DmarcRua",
+      "source_commit": "fd60bebf228b25d1e03aba30fad0d3b826deeee9",
+      "source_path": "dev/testing/resources/dmarc/aggregate/4f971b78bf5c4fc890fbb3ba80e1885a.xml",
+      "url": "https://github.com/danielsen/DmarcRua/blob/fd60bebf228b25d1e03aba30fad0d3b826deeee9/dev/testing/resources/dmarc/aggregate/4f971b78bf5c4fc890fbb3ba80e1885a.xml",
+      "sha256": "0cd122e292b3d74141134c1e4cf7cf48bc8a4a50ac3d480c388060d5cdc0ed30",
+      "bytes": 1335,
+      "classification": "public-upstream-report-fixture-unverified-origin"
+    },
+    {
+      "file": "159.xml",
+      "source_repository": "https://github.com/danielsen/DmarcRua",
+      "source_commit": "fd60bebf228b25d1e03aba30fad0d3b826deeee9",
+      "source_path": "dev/testing/resources/dmarc/aggregate/166db57bcd9b474ba68ed1f0e7b77682.xml",
+      "url": "https://github.com/danielsen/DmarcRua/blob/fd60bebf228b25d1e03aba30fad0d3b826deeee9/dev/testing/resources/dmarc/aggregate/166db57bcd9b474ba68ed1f0e7b77682.xml",
+      "sha256": "0cd6f250a783e2830b1250fbedef6b68077862c97704f4b838fd4f3deef12b3b",
+      "bytes": 1336,
+      "classification": "public-upstream-report-fixture-unverified-origin"
+    },
+    {
+      "file": "160.xml",
+      "source_repository": "https://github.com/danielsen/DmarcRua",
+      "source_commit": "fd60bebf228b25d1e03aba30fad0d3b826deeee9",
+      "source_path": "dev/testing/resources/dmarc/aggregate/TestFeedback5.xml",
+      "url": "https://github.com/danielsen/DmarcRua/blob/fd60bebf228b25d1e03aba30fad0d3b826deeee9/dev/testing/resources/dmarc/aggregate/TestFeedback5.xml",
+      "sha256": "0cdcddf02d917a1392816c6e0154c3043e860f81738663b58aca5e0dd82b4b99",
+      "bytes": 3989,
+      "classification": "public-upstream-report-fixture-unverified-origin"
+    },
+    {
+      "file": "161.xml",
+      "source_repository": "https://github.com/danielsen/DmarcRua",
+      "source_commit": "fd60bebf228b25d1e03aba30fad0d3b826deeee9",
+      "source_path": "dev/testing/resources/dmarc/aggregate/60bca67b7671438fbd42108979634e2b.xml",
+      "url": "https://github.com/danielsen/DmarcRua/blob/fd60bebf228b25d1e03aba30fad0d3b826deeee9/dev/testing/resources/dmarc/aggregate/60bca67b7671438fbd42108979634e2b.xml",
+      "sha256": "0cf78ab5cce0d9491c65436f97d9990e3a01d6a4f8c93ff78f8ad63f5b815c6c",
+      "bytes": 1707,
+      "classification": "public-upstream-report-fixture-unverified-origin"
+    },
+    {
+      "file": "162.xml",
+      "source_repository": "https://github.com/danielsen/DmarcRua",
+      "source_commit": "fd60bebf228b25d1e03aba30fad0d3b826deeee9",
+      "source_path": "dev/testing/resources/dmarc/aggregate/a12801d09f59461c9dbc722a424c5b38.xml",
+      "url": "https://github.com/danielsen/DmarcRua/blob/fd60bebf228b25d1e03aba30fad0d3b826deeee9/dev/testing/resources/dmarc/aggregate/a12801d09f59461c9dbc722a424c5b38.xml",
+      "sha256": "0d0bac80e732a5b4636364137e5e12ac5bc8257ac3035892bab5056d920a0e2b",
+      "bytes": 1366,
+      "classification": "public-upstream-report-fixture-unverified-origin"
+    },
+    {
+      "file": "163.xml",
+      "source_repository": "https://github.com/danielsen/DmarcRua",
+      "source_commit": "fd60bebf228b25d1e03aba30fad0d3b826deeee9",
+      "source_path": "dev/testing/resources/dmarc/aggregate/2417d44eef224455b1d4f11c184518a4.xml",
+      "url": "https://github.com/danielsen/DmarcRua/blob/fd60bebf228b25d1e03aba30fad0d3b826deeee9/dev/testing/resources/dmarc/aggregate/2417d44eef224455b1d4f11c184518a4.xml",
+      "sha256": "0d1c8416e665aa3adbdc5eb35208a284177068c252a4ada92f6f0b7ad34182a3",
+      "bytes": 3024,
+      "classification": "public-upstream-report-fixture-unverified-origin"
+    },
+    {
+      "file": "164.xml",
+      "source_repository": "https://github.com/danielsen/DmarcRua",
+      "source_commit": "fd60bebf228b25d1e03aba30fad0d3b826deeee9",
+      "source_path": "dev/testing/resources/dmarc/aggregate/f0d0605a54094959af712ca6aaa7bcff.xml",
+      "url": "https://github.com/danielsen/DmarcRua/blob/fd60bebf228b25d1e03aba30fad0d3b826deeee9/dev/testing/resources/dmarc/aggregate/f0d0605a54094959af712ca6aaa7bcff.xml",
+      "sha256": "0d22bdcbc46bba6ee735e8245c20db1c755fb136fc37a7ba87f71b65d59e43d6",
+      "bytes": 1390,
+      "classification": "public-upstream-report-fixture-unverified-origin"
+    },
+    {
+      "file": "165.xml",
+      "source_repository": "https://github.com/danielsen/DmarcRua",
+      "source_commit": "fd60bebf228b25d1e03aba30fad0d3b826deeee9",
+      "source_path": "dev/testing/resources/dmarc/aggregate/adf01be358eb4855b45e3862cc591f47.xml",
+      "url": "https://github.com/danielsen/DmarcRua/blob/fd60bebf228b25d1e03aba30fad0d3b826deeee9/dev/testing/resources/dmarc/aggregate/adf01be358eb4855b45e3862cc591f47.xml",
+      "sha256": "0d2663049a61693b143f8e1521ee3663c7aa9bd9f9f5d5f3f545b4be355dc9c8",
+      "bytes": 1175,
+      "classification": "public-upstream-report-fixture-unverified-origin"
+    },
+    {
+      "file": "166.xml",
+      "source_repository": "https://github.com/danielsen/DmarcRua",
+      "source_commit": "fd60bebf228b25d1e03aba30fad0d3b826deeee9",
+      "source_path": "dev/testing/resources/dmarc/aggregate/8c1258e63fdf426fa891e4943b1cc4ad.xml",
+      "url": "https://github.com/danielsen/DmarcRua/blob/fd60bebf228b25d1e03aba30fad0d3b826deeee9/dev/testing/resources/dmarc/aggregate/8c1258e63fdf426fa891e4943b1cc4ad.xml",
+      "sha256": "0d37c4232c05d5e32ab80d135ca2d6b420c33c726a2d0cc6d44bfad7ca501b3e",
+      "bytes": 1404,
+      "classification": "public-upstream-report-fixture-unverified-origin"
+    },
+    {
+      "file": "167.xml",
+      "source_repository": "https://github.com/danielsen/DmarcRua",
+      "source_commit": "fd60bebf228b25d1e03aba30fad0d3b826deeee9",
+      "source_path": "dev/testing/resources/dmarc/aggregate/342317b7058a40aa8b82a4fa0cec9406.xml",
+      "url": "https://github.com/danielsen/DmarcRua/blob/fd60bebf228b25d1e03aba30fad0d3b826deeee9/dev/testing/resources/dmarc/aggregate/342317b7058a40aa8b82a4fa0cec9406.xml",
+      "sha256": "0d3c415d2669deb95671acd92d1c250c13a54381211bd500c270473c7166d674",
+      "bytes": 1375,
+      "classification": "public-upstream-report-fixture-unverified-origin"
+    },
+    {
+      "file": "168.xml",
+      "source_repository": "https://github.com/danielsen/DmarcRua",
+      "source_commit": "fd60bebf228b25d1e03aba30fad0d3b826deeee9",
+      "source_path": "dev/testing/resources/dmarc/aggregate/50282596ca4145b9a34e6c2cf2367003.xml",
+      "url": "https://github.com/danielsen/DmarcRua/blob/fd60bebf228b25d1e03aba30fad0d3b826deeee9/dev/testing/resources/dmarc/aggregate/50282596ca4145b9a34e6c2cf2367003.xml",
+      "sha256": "0d9b0441a0530e81cff7f464431e8ced6bf05df50c809f44565678a7221a4f3a",
+      "bytes": 1335,
+      "classification": "public-upstream-report-fixture-unverified-origin"
+    },
+    {
+      "file": "169.xml",
+      "source_repository": "https://github.com/danielsen/DmarcRua",
+      "source_commit": "fd60bebf228b25d1e03aba30fad0d3b826deeee9",
+      "source_path": "dev/testing/resources/dmarc/aggregate/c42266edf14f4ab2b7de5bb8849222cb.xml",
+      "url": "https://github.com/danielsen/DmarcRua/blob/fd60bebf228b25d1e03aba30fad0d3b826deeee9/dev/testing/resources/dmarc/aggregate/c42266edf14f4ab2b7de5bb8849222cb.xml",
+      "sha256": "0d9f149124e70747bcd50c78dac81e1b7cf0b0e257e777a47d44f5c0ee5c665c",
+      "bytes": 1420,
+      "classification": "public-upstream-report-fixture-unverified-origin"
+    },
+    {
+      "file": "170.xml",
+      "source_repository": "https://github.com/danielsen/DmarcRua",
+      "source_commit": "fd60bebf228b25d1e03aba30fad0d3b826deeee9",
+      "source_path": "dev/testing/resources/dmarc/aggregate/33bab42ddab14063a46c01ca05557f97.xml",
+      "url": "https://github.com/danielsen/DmarcRua/blob/fd60bebf228b25d1e03aba30fad0d3b826deeee9/dev/testing/resources/dmarc/aggregate/33bab42ddab14063a46c01ca05557f97.xml",
+      "sha256": "0e5277c32cd45c96c407b5101f07dfe6b87cbb4644680fc35e2f682a34ecec5b",
+      "bytes": 1336,
+      "classification": "public-upstream-report-fixture-unverified-origin"
+    },
+    {
+      "file": "171.xml",
+      "source_repository": "https://github.com/danielsen/DmarcRua",
+      "source_commit": "fd60bebf228b25d1e03aba30fad0d3b826deeee9",
+      "source_path": "dev/testing/resources/dmarc/aggregate/2a3c074e7847431ea453923524430870.xml",
+      "url": "https://github.com/danielsen/DmarcRua/blob/fd60bebf228b25d1e03aba30fad0d3b826deeee9/dev/testing/resources/dmarc/aggregate/2a3c074e7847431ea453923524430870.xml",
+      "sha256": "0e5a9891f89e9af0dbe54beeebffd0d91f6be8d173aa7aeda8d567b3e9973bfd",
+      "bytes": 1336,
+      "classification": "public-upstream-report-fixture-unverified-origin"
+    },
+    {
+      "file": "172.xml",
+      "source_repository": "https://github.com/danielsen/DmarcRua",
+      "source_commit": "fd60bebf228b25d1e03aba30fad0d3b826deeee9",
+      "source_path": "dev/testing/resources/dmarc/aggregate/10879b1ad486414697ea5d05fe3b00fa.xml",
+      "url": "https://github.com/danielsen/DmarcRua/blob/fd60bebf228b25d1e03aba30fad0d3b826deeee9/dev/testing/resources/dmarc/aggregate/10879b1ad486414697ea5d05fe3b00fa.xml",
+      "sha256": "0e696dfeb4c68c76d835b47ed5ed0c7a49134dec4d4c3e008edeb6b19e5d1945",
+      "bytes": 1416,
+      "classification": "public-upstream-report-fixture-unverified-origin"
+    },
+    {
+      "file": "173.xml",
+      "source_repository": "https://github.com/danielsen/DmarcRua",
+      "source_commit": "fd60bebf228b25d1e03aba30fad0d3b826deeee9",
+      "source_path": "dev/testing/resources/dmarc/aggregate/883db5964256402997dc6f5136200b6f.xml",
+      "url": "https://github.com/danielsen/DmarcRua/blob/fd60bebf228b25d1e03aba30fad0d3b826deeee9/dev/testing/resources/dmarc/aggregate/883db5964256402997dc6f5136200b6f.xml",
+      "sha256": "0e77429bf1813b812ab8891737d9d836dcd2085b8a7cba6631e7e7adaf2e1431",
+      "bytes": 4044,
+      "classification": "public-upstream-report-fixture-unverified-origin"
+    },
+    {
+      "file": "174.xml",
+      "source_repository": "https://github.com/danielsen/DmarcRua",
+      "source_commit": "fd60bebf228b25d1e03aba30fad0d3b826deeee9",
+      "source_path": "dev/testing/resources/dmarc/aggregate/f1ca6e21bdc94599a372dac9a60776af.xml",
+      "url": "https://github.com/danielsen/DmarcRua/blob/fd60bebf228b25d1e03aba30fad0d3b826deeee9/dev/testing/resources/dmarc/aggregate/f1ca6e21bdc94599a372dac9a60776af.xml",
+      "sha256": "0e90c4b3d3fccc171894dbf238e1b6987bb4ccf1c48b7555ff39cb2dfa245a7e",
+      "bytes": 1396,
+      "classification": "public-upstream-report-fixture-unverified-origin"
+    },
+    {
+      "file": "175.xml",
+      "source_repository": "https://github.com/danielsen/DmarcRua",
+      "source_commit": "fd60bebf228b25d1e03aba30fad0d3b826deeee9",
+      "source_path": "dev/testing/resources/dmarc/aggregate/f9c39e2037424a72886cda357dcfa276.xml",
+      "url": "https://github.com/danielsen/DmarcRua/blob/fd60bebf228b25d1e03aba30fad0d3b826deeee9/dev/testing/resources/dmarc/aggregate/f9c39e2037424a72886cda357dcfa276.xml",
+      "sha256": "0e9e542e750927a516becc771dce61d439f92a6466e0e5ea63bb352f1d005f55",
+      "bytes": 3865,
+      "classification": "public-upstream-report-fixture-unverified-origin"
+    },
+    {
+      "file": "176.xml",
+      "source_repository": "https://github.com/danielsen/DmarcRua",
+      "source_commit": "fd60bebf228b25d1e03aba30fad0d3b826deeee9",
+      "source_path": "dev/testing/resources/dmarc/aggregate/b5f5497b8e1e463b987003d8a4864c58.xml",
+      "url": "https://github.com/danielsen/DmarcRua/blob/fd60bebf228b25d1e03aba30fad0d3b826deeee9/dev/testing/resources/dmarc/aggregate/b5f5497b8e1e463b987003d8a4864c58.xml",
+      "sha256": "0ec9e689cd160248f845f67ef812e1a45efcb06c03da63bfc158e734e0a2e985",
+      "bytes": 2870,
+      "classification": "public-upstream-report-fixture-unverified-origin"
+    },
+    {
+      "file": "177.xml",
+      "source_repository": "https://github.com/danielsen/DmarcRua",
+      "source_commit": "fd60bebf228b25d1e03aba30fad0d3b826deeee9",
+      "source_path": "dev/testing/resources/dmarc/aggregate/71b83c1c9214438e9a59ec5d3bf66d30.xml",
+      "url": "https://github.com/danielsen/DmarcRua/blob/fd60bebf228b25d1e03aba30fad0d3b826deeee9/dev/testing/resources/dmarc/aggregate/71b83c1c9214438e9a59ec5d3bf66d30.xml",
+      "sha256": "0eeee1f253dc140d30c9f61802164976242b92d6766380bde640d959780a1a2f",
+      "bytes": 2185,
+      "classification": "public-upstream-report-fixture-unverified-origin"
+    },
+    {
+      "file": "178.xml",
+      "source_repository": "https://github.com/danielsen/DmarcRua",
+      "source_commit": "fd60bebf228b25d1e03aba30fad0d3b826deeee9",
+      "source_path": "dev/testing/resources/dmarc/aggregate/ae508547e06b4ab68ea67f11a4d88498.xml",
+      "url": "https://github.com/danielsen/DmarcRua/blob/fd60bebf228b25d1e03aba30fad0d3b826deeee9/dev/testing/resources/dmarc/aggregate/ae508547e06b4ab68ea67f11a4d88498.xml",
+      "sha256": "0ef2396004dd9994fb30fc0afa054677699d5c6cacf2cb69c0c1a1354fd795e2",
+      "bytes": 2170,
+      "classification": "public-upstream-report-fixture-unverified-origin"
+    },
+    {
+      "file": "179.xml",
+      "source_repository": "https://github.com/danielsen/DmarcRua",
+      "source_commit": "fd60bebf228b25d1e03aba30fad0d3b826deeee9",
+      "source_path": "dev/testing/resources/dmarc/aggregate/00a851ec1c0e4b278a8a85dd3dead6a7.xml",
+      "url": "https://github.com/danielsen/DmarcRua/blob/fd60bebf228b25d1e03aba30fad0d3b826deeee9/dev/testing/resources/dmarc/aggregate/00a851ec1c0e4b278a8a85dd3dead6a7.xml",
+      "sha256": "0f0455f6a303d8b58317d5be54001141a232a47e1f0d7dc88b8b2c15c8f62858",
+      "bytes": 1392,
+      "classification": "public-upstream-report-fixture-unverified-origin"
+    },
+    {
+      "file": "180.xml",
+      "source_repository": "https://github.com/danielsen/DmarcRua",
+      "source_commit": "fd60bebf228b25d1e03aba30fad0d3b826deeee9",
+      "source_path": "dev/testing/resources/dmarc/aggregate/92c5872fa82f4b6c8d1d79ffec5dcbc0.xml",
+      "url": "https://github.com/danielsen/DmarcRua/blob/fd60bebf228b25d1e03aba30fad0d3b826deeee9/dev/testing/resources/dmarc/aggregate/92c5872fa82f4b6c8d1d79ffec5dcbc0.xml",
+      "sha256": "0f1ef654d1f5ab98b23495da681b758601f066f135a908d0ebaccb2f620dbb27",
+      "bytes": 2565,
+      "classification": "public-upstream-report-fixture-unverified-origin"
+    },
+    {
+      "file": "181.xml",
+      "source_repository": "https://github.com/danielsen/DmarcRua",
+      "source_commit": "fd60bebf228b25d1e03aba30fad0d3b826deeee9",
+      "source_path": "dev/testing/resources/dmarc/aggregate/7150bde6ab4c4d9688cad761b25f96dc.xml",
+      "url": "https://github.com/danielsen/DmarcRua/blob/fd60bebf228b25d1e03aba30fad0d3b826deeee9/dev/testing/resources/dmarc/aggregate/7150bde6ab4c4d9688cad761b25f96dc.xml",
+      "sha256": "0f21e024b28fa5492d22279227b02f86363cc8365cbd2fe8538c0b09f1668e75",
+      "bytes": 1755,
+      "classification": "public-upstream-report-fixture-unverified-origin"
+    },
+    {
+      "file": "182.xml",
+      "source_repository": "https://github.com/danielsen/DmarcRua",
+      "source_commit": "fd60bebf228b25d1e03aba30fad0d3b826deeee9",
+      "source_path": "dev/testing/resources/dmarc/aggregate/fcd7dac7baad49b2bad0056c3f606085.xml",
+      "url": "https://github.com/danielsen/DmarcRua/blob/fd60bebf228b25d1e03aba30fad0d3b826deeee9/dev/testing/resources/dmarc/aggregate/fcd7dac7baad49b2bad0056c3f606085.xml",
+      "sha256": "0f22c9d3568b69c6d28682f537e0b893e490fc34daec661074f79933d9730e2f",
+      "bytes": 3339,
+      "classification": "public-upstream-report-fixture-unverified-origin"
+    },
+    {
+      "file": "183.xml",
+      "source_repository": "https://github.com/danielsen/DmarcRua",
+      "source_commit": "fd60bebf228b25d1e03aba30fad0d3b826deeee9",
+      "source_path": "dev/testing/resources/dmarc/aggregate/24de05ac6c9d4a4f89b5063aecca3c84.xml",
+      "url": "https://github.com/danielsen/DmarcRua/blob/fd60bebf228b25d1e03aba30fad0d3b826deeee9/dev/testing/resources/dmarc/aggregate/24de05ac6c9d4a4f89b5063aecca3c84.xml",
+      "sha256": "0f3ac343fafed58a9d80cef4adf5c188028d4c359deb3d1437c3ec9dadd21f91",
+      "bytes": 1366,
+      "classification": "public-upstream-report-fixture-unverified-origin"
+    },
+    {
+      "file": "184.xml",
+      "source_repository": "https://github.com/danielsen/DmarcRua",
+      "source_commit": "fd60bebf228b25d1e03aba30fad0d3b826deeee9",
+      "source_path": "dev/testing/resources/dmarc/aggregate/27c0c81cb2e6441182c7d9db15714665.xml",
+      "url": "https://github.com/danielsen/DmarcRua/blob/fd60bebf228b25d1e03aba30fad0d3b826deeee9/dev/testing/resources/dmarc/aggregate/27c0c81cb2e6441182c7d9db15714665.xml",
+      "sha256": "0f3b6ad13d9d46fc703104a94b546e0021cd51044b78297f74a9f66699fecab6",
+      "bytes": 1336,
+      "classification": "public-upstream-report-fixture-unverified-origin"
+    },
+    {
+      "file": "185.xml",
+      "source_repository": "https://github.com/danielsen/DmarcRua",
+      "source_commit": "fd60bebf228b25d1e03aba30fad0d3b826deeee9",
+      "source_path": "dev/testing/resources/dmarc/aggregate/87613b43e17745018ff237f5923737d3.xml",
+      "url": "https://github.com/danielsen/DmarcRua/blob/fd60bebf228b25d1e03aba30fad0d3b826deeee9/dev/testing/resources/dmarc/aggregate/87613b43e17745018ff237f5923737d3.xml",
+      "sha256": "0fb67a88f52e496af59cd5d6645820857e5784a770479598cf005dac38b5200c",
+      "bytes": 1548,
+      "classification": "public-upstream-report-fixture-unverified-origin"
+    },
+    {
+      "file": "186.xml",
+      "source_repository": "https://github.com/danielsen/DmarcRua",
+      "source_commit": "fd60bebf228b25d1e03aba30fad0d3b826deeee9",
+      "source_path": "dev/testing/resources/dmarc/aggregate/a11b7f99cd4e45eca8242f51f6db273d.xml",
+      "url": "https://github.com/danielsen/DmarcRua/blob/fd60bebf228b25d1e03aba30fad0d3b826deeee9/dev/testing/resources/dmarc/aggregate/a11b7f99cd4e45eca8242f51f6db273d.xml",
+      "sha256": "0fc7af163b77d63c72377c2ee7c0784ee48865505c674bfec08dfd28d6bbadca",
+      "bytes": 2610,
+      "classification": "public-upstream-report-fixture-unverified-origin"
+    },
+    {
+      "file": "187.xml",
+      "source_repository": "https://github.com/danielsen/DmarcRua",
+      "source_commit": "fd60bebf228b25d1e03aba30fad0d3b826deeee9",
+      "source_path": "dev/testing/resources/dmarc/aggregate/157b9b1547224c6dba76be8e36ab8e0b.xml",
+      "url": "https://github.com/danielsen/DmarcRua/blob/fd60bebf228b25d1e03aba30fad0d3b826deeee9/dev/testing/resources/dmarc/aggregate/157b9b1547224c6dba76be8e36ab8e0b.xml",
+      "sha256": "0fc7cb4eafbc72631f401815ee0dfba7e44413a63511d1fda1a6a1810de6a6cf",
+      "bytes": 1185,
+      "classification": "public-upstream-report-fixture-unverified-origin"
+    },
+    {
+      "file": "188.xml",
+      "source_repository": "https://github.com/danielsen/DmarcRua",
+      "source_commit": "fd60bebf228b25d1e03aba30fad0d3b826deeee9",
+      "source_path": "dev/testing/resources/dmarc/aggregate/7c9cd81610c747c398afd81fc32f07eb.xml",
+      "url": "https://github.com/danielsen/DmarcRua/blob/fd60bebf228b25d1e03aba30fad0d3b826deeee9/dev/testing/resources/dmarc/aggregate/7c9cd81610c747c398afd81fc32f07eb.xml",
+      "sha256": "0fd595f067047c7f63289577416b2ea06293dabf7002cbae1ff3066552beff17",
+      "bytes": 1924,
+      "classification": "public-upstream-report-fixture-unverified-origin"
+    },
+    {
+      "file": "189.xml",
+      "source_repository": "https://github.com/danielsen/DmarcRua",
+      "source_commit": "fd60bebf228b25d1e03aba30fad0d3b826deeee9",
+      "source_path": "dev/testing/resources/dmarc/aggregate/74c80d5b938d46a4ae7c74cfddeec44b.xml",
+      "url": "https://github.com/danielsen/DmarcRua/blob/fd60bebf228b25d1e03aba30fad0d3b826deeee9/dev/testing/resources/dmarc/aggregate/74c80d5b938d46a4ae7c74cfddeec44b.xml",
+      "sha256": "0fdf7689526d481aa8b5ae8bee8c64748354ab4f071378040cf02343f7e1b05e",
+      "bytes": 1420,
+      "classification": "public-upstream-report-fixture-unverified-origin"
+    },
+    {
+      "file": "190.xml",
+      "source_repository": "https://github.com/danielsen/DmarcRua",
+      "source_commit": "fd60bebf228b25d1e03aba30fad0d3b826deeee9",
+      "source_path": "dev/testing/resources/dmarc/aggregate/d208de16f6d14b659f79cfbf672cd878.xml",
+      "url": "https://github.com/danielsen/DmarcRua/blob/fd60bebf228b25d1e03aba30fad0d3b826deeee9/dev/testing/resources/dmarc/aggregate/d208de16f6d14b659f79cfbf672cd878.xml",
+      "sha256": "0fe4d75b0af4961d4b2a867c3199b9fb681e7ef18785540f9acb36c8b3c4966f",
+      "bytes": 1378,
+      "classification": "public-upstream-report-fixture-unverified-origin"
+    },
+    {
+      "file": "191.xml",
+      "source_repository": "https://github.com/danielsen/DmarcRua",
+      "source_commit": "fd60bebf228b25d1e03aba30fad0d3b826deeee9",
+      "source_path": "dev/testing/resources/dmarc/aggregate/a3e72cb763864220bf0eb6cae90732d8.xml",
+      "url": "https://github.com/danielsen/DmarcRua/blob/fd60bebf228b25d1e03aba30fad0d3b826deeee9/dev/testing/resources/dmarc/aggregate/a3e72cb763864220bf0eb6cae90732d8.xml",
+      "sha256": "0fed3b64f911544a28686c3f315f9ba634f6983425bb5aa4ddc7efeb1d30a05f",
+      "bytes": 1939,
+      "classification": "public-upstream-report-fixture-unverified-origin"
+    },
+    {
+      "file": "192.xml",
+      "source_repository": "https://github.com/danielsen/DmarcRua",
+      "source_commit": "fd60bebf228b25d1e03aba30fad0d3b826deeee9",
+      "source_path": "dev/testing/resources/dmarc/aggregate/1ad18e8824ec4cfb8971212da15a2924.xml",
+      "url": "https://github.com/danielsen/DmarcRua/blob/fd60bebf228b25d1e03aba30fad0d3b826deeee9/dev/testing/resources/dmarc/aggregate/1ad18e8824ec4cfb8971212da15a2924.xml",
+      "sha256": "1000581e286bba7949f2af9949f28ba8cfd9194b23ecf3f6d6d7b39dd412a997",
+      "bytes": 1338,
+      "classification": "public-upstream-report-fixture-unverified-origin"
+    },
+    {
+      "file": "193.xml",
+      "source_repository": "https://github.com/danielsen/DmarcRua",
+      "source_commit": "fd60bebf228b25d1e03aba30fad0d3b826deeee9",
+      "source_path": "dev/testing/resources/dmarc/aggregate/f18fbf9c46f84a02b77f8a35225933e4.xml",
+      "url": "https://github.com/danielsen/DmarcRua/blob/fd60bebf228b25d1e03aba30fad0d3b826deeee9/dev/testing/resources/dmarc/aggregate/f18fbf9c46f84a02b77f8a35225933e4.xml",
+      "sha256": "100091a971a6797be5ff818d5db8a83aa1354c1ec10460bc7d8242c0a77d4da3",
+      "bytes": 1185,
+      "classification": "public-upstream-report-fixture-unverified-origin"
+    },
+    {
+      "file": "194.xml",
+      "source_repository": "https://github.com/danielsen/DmarcRua",
+      "source_commit": "fd60bebf228b25d1e03aba30fad0d3b826deeee9",
+      "source_path": "dev/testing/resources/dmarc/aggregate/e2222e1a523a4954a95eed90d07cfaf1.xml",
+      "url": "https://github.com/danielsen/DmarcRua/blob/fd60bebf228b25d1e03aba30fad0d3b826deeee9/dev/testing/resources/dmarc/aggregate/e2222e1a523a4954a95eed90d07cfaf1.xml",
+      "sha256": "10293928b5ef8241a24c1fa7e44f254cef7f8a8e4fe4ec49dc51c19865afe629",
+      "bytes": 1336,
+      "classification": "public-upstream-report-fixture-unverified-origin"
+    },
+    {
+      "file": "195.xml",
+      "source_repository": "https://github.com/danielsen/DmarcRua",
+      "source_commit": "fd60bebf228b25d1e03aba30fad0d3b826deeee9",
+      "source_path": "dev/testing/resources/dmarc/aggregate/bd1bb6654b934114b9d2bb939962a4e4.xml",
+      "url": "https://github.com/danielsen/DmarcRua/blob/fd60bebf228b25d1e03aba30fad0d3b826deeee9/dev/testing/resources/dmarc/aggregate/bd1bb6654b934114b9d2bb939962a4e4.xml",
+      "sha256": "1044d307ac2ee2ee7d1af4b410518883f5ad5df93bff4809fa4c480283712f13",
+      "bytes": 1405,
+      "classification": "public-upstream-report-fixture-unverified-origin"
+    },
+    {
+      "file": "196.xml",
+      "source_repository": "https://github.com/danielsen/DmarcRua",
+      "source_commit": "fd60bebf228b25d1e03aba30fad0d3b826deeee9",
+      "source_path": "dev/testing/resources/dmarc/aggregate/20a86ec3741d4c958320c0df462b9e6c.xml",
+      "url": "https://github.com/danielsen/DmarcRua/blob/fd60bebf228b25d1e03aba30fad0d3b826deeee9/dev/testing/resources/dmarc/aggregate/20a86ec3741d4c958320c0df462b9e6c.xml",
+      "sha256": "105433127efdd0dc077e51ddbd6d052165a663bd5e7c303601ee5e2442041c1f",
+      "bytes": 1404,
+      "classification": "public-upstream-report-fixture-unverified-origin"
+    },
+    {
+      "file": "197.xml",
+      "source_repository": "https://github.com/danielsen/DmarcRua",
+      "source_commit": "fd60bebf228b25d1e03aba30fad0d3b826deeee9",
+      "source_path": "dev/testing/resources/dmarc/aggregate/86e31c343c5447f4bfa7f3af540cb880.xml",
+      "url": "https://github.com/danielsen/DmarcRua/blob/fd60bebf228b25d1e03aba30fad0d3b826deeee9/dev/testing/resources/dmarc/aggregate/86e31c343c5447f4bfa7f3af540cb880.xml",
+      "sha256": "1087fa0c79552a53c178edce144022d324a2d457e3efb41791cbc5d65892b587",
+      "bytes": 15895,
+      "classification": "public-upstream-report-fixture-unverified-origin"
+    },
+    {
+      "file": "198.xml",
+      "source_repository": "https://github.com/danielsen/DmarcRua",
+      "source_commit": "fd60bebf228b25d1e03aba30fad0d3b826deeee9",
+      "source_path": "dev/testing/resources/dmarc/aggregate/337781fab31646b38a136b8b99c5b55e.xml",
+      "url": "https://github.com/danielsen/DmarcRua/blob/fd60bebf228b25d1e03aba30fad0d3b826deeee9/dev/testing/resources/dmarc/aggregate/337781fab31646b38a136b8b99c5b55e.xml",
+      "sha256": "108e352b6094b99e9712b372eaeca22fa63c3feb0dd0ca6387b5a308f5a99325",
+      "bytes": 1335,
+      "classification": "public-upstream-report-fixture-unverified-origin"
+    },
+    {
+      "file": "199.xml",
+      "source_repository": "https://github.com/danielsen/DmarcRua",
+      "source_commit": "fd60bebf228b25d1e03aba30fad0d3b826deeee9",
+      "source_path": "dev/testing/resources/dmarc/aggregate/53344e693d4a40e4b785b86daee0a49f.xml",
+      "url": "https://github.com/danielsen/DmarcRua/blob/fd60bebf228b25d1e03aba30fad0d3b826deeee9/dev/testing/resources/dmarc/aggregate/53344e693d4a40e4b785b86daee0a49f.xml",
+      "sha256": "109cadce496d290e1faafaa45344e9043717846fdce172db1ea840952a57160f",
+      "bytes": 2437,
+      "classification": "public-upstream-report-fixture-unverified-origin"
+    },
+    {
+      "file": "200.xml",
+      "source_repository": "https://github.com/danielsen/DmarcRua",
+      "source_commit": "fd60bebf228b25d1e03aba30fad0d3b826deeee9",
+      "source_path": "dev/testing/resources/dmarc/aggregate/1aa350326986497ab2340e4a1b8606a8.xml",
+      "url": "https://github.com/danielsen/DmarcRua/blob/fd60bebf228b25d1e03aba30fad0d3b826deeee9/dev/testing/resources/dmarc/aggregate/1aa350326986497ab2340e4a1b8606a8.xml",
+      "sha256": "10adfbf323677a05689893dbc8a5f1503f84943901a5a45ff83d88739c0b09b8",
+      "bytes": 3563,
+      "classification": "public-upstream-report-fixture-unverified-origin"
+    },
+    {
+      "file": "201.xml",
+      "source_repository": "https://github.com/danielsen/DmarcRua",
+      "source_commit": "fd60bebf228b25d1e03aba30fad0d3b826deeee9",
+      "source_path": "dev/testing/resources/dmarc/aggregate/9a540413b09b438d818d34f8c97e4123.xml",
+      "url": "https://github.com/danielsen/DmarcRua/blob/fd60bebf228b25d1e03aba30fad0d3b826deeee9/dev/testing/resources/dmarc/aggregate/9a540413b09b438d818d34f8c97e4123.xml",
+      "sha256": "10bb2e6d072eb6058d6cab48be5969d8f9a3daf4feca9b37f5f2be5272edbc83",
+      "bytes": 1191,
+      "classification": "public-upstream-report-fixture-unverified-origin"
+    },
+    {
+      "file": "202.xml",
+      "source_repository": "https://github.com/danielsen/DmarcRua",
+      "source_commit": "fd60bebf228b25d1e03aba30fad0d3b826deeee9",
+      "source_path": "dev/testing/resources/dmarc/aggregate/eca9ceb8345c41a5987c2a8e23d90b1d.xml",
+      "url": "https://github.com/danielsen/DmarcRua/blob/fd60bebf228b25d1e03aba30fad0d3b826deeee9/dev/testing/resources/dmarc/aggregate/eca9ceb8345c41a5987c2a8e23d90b1d.xml",
+      "sha256": "10e913bde7d9b971d66bc9e4c12aef76620739964b7dce382a11797cc173e3f1",
+      "bytes": 2170,
+      "classification": "public-upstream-report-fixture-unverified-origin"
+    },
+    {
+      "file": "203.xml",
+      "source_repository": "https://github.com/danielsen/DmarcRua",
+      "source_commit": "fd60bebf228b25d1e03aba30fad0d3b826deeee9",
+      "source_path": "dev/testing/resources/dmarc/aggregate/d04cda41f5d14666a7d9eefbdc987afe.xml",
+      "url": "https://github.com/danielsen/DmarcRua/blob/fd60bebf228b25d1e03aba30fad0d3b826deeee9/dev/testing/resources/dmarc/aggregate/d04cda41f5d14666a7d9eefbdc987afe.xml",
+      "sha256": "10fee7a37476443ca8d921934e167eeb87c38c6bc51216a0b86dd01417b55ffe",
+      "bytes": 2159,
+      "classification": "public-upstream-report-fixture-unverified-origin"
+    },
+    {
+      "file": "204.xml",
+      "source_repository": "https://github.com/danielsen/DmarcRua",
+      "source_commit": "fd60bebf228b25d1e03aba30fad0d3b826deeee9",
+      "source_path": "dev/testing/resources/dmarc/aggregate/b65a6b34cc204165b87b14dfe98e0535.xml",
+      "url": "https://github.com/danielsen/DmarcRua/blob/fd60bebf228b25d1e03aba30fad0d3b826deeee9/dev/testing/resources/dmarc/aggregate/b65a6b34cc204165b87b14dfe98e0535.xml",
+      "sha256": "1107934df2f28e0386f10f43d90f4cea0ae7ef3ba838905db2caf8b4a20cc14d",
+      "bytes": 2064,
+      "classification": "public-upstream-report-fixture-unverified-origin"
+    },
+    {
+      "file": "205.xml",
+      "source_repository": "https://github.com/danielsen/DmarcRua",
+      "source_commit": "fd60bebf228b25d1e03aba30fad0d3b826deeee9",
+      "source_path": "dev/testing/resources/dmarc/aggregate/fb1c7d25d667456dafa9390669b1ccb3.xml",
+      "url": "https://github.com/danielsen/DmarcRua/blob/fd60bebf228b25d1e03aba30fad0d3b826deeee9/dev/testing/resources/dmarc/aggregate/fb1c7d25d667456dafa9390669b1ccb3.xml",
+      "sha256": "111937c84f263ad55608faab600ea6ba3eac3bc63b57cffe9d73069b78aad489",
+      "bytes": 1420,
+      "classification": "public-upstream-report-fixture-unverified-origin"
+    },
+    {
+      "file": "206.xml",
+      "source_repository": "https://github.com/danielsen/DmarcRua",
+      "source_commit": "fd60bebf228b25d1e03aba30fad0d3b826deeee9",
+      "source_path": "dev/testing/resources/dmarc/aggregate/04b6210f22a944e0bfad82348e8a00ca.xml",
+      "url": "https://github.com/danielsen/DmarcRua/blob/fd60bebf228b25d1e03aba30fad0d3b826deeee9/dev/testing/resources/dmarc/aggregate/04b6210f22a944e0bfad82348e8a00ca.xml",
+      "sha256": "1120422e217136bf9444a792ef3689a3de286c445f6393d582030a6352e1586d",
+      "bytes": 1388,
+      "classification": "public-upstream-report-fixture-unverified-origin"
+    },
+    {
+      "file": "207.xml",
+      "source_repository": "https://github.com/danielsen/DmarcRua",
+      "source_commit": "fd60bebf228b25d1e03aba30fad0d3b826deeee9",
+      "source_path": "dev/testing/resources/dmarc/aggregate/007ed325dddd44e3a0f17488f4312e49.xml",
+      "url": "https://github.com/danielsen/DmarcRua/blob/fd60bebf228b25d1e03aba30fad0d3b826deeee9/dev/testing/resources/dmarc/aggregate/007ed325dddd44e3a0f17488f4312e49.xml",
+      "sha256": "11345ede93949d1d81aa229f088f20180be4ca8f0f61c21a9aa577708cc32c56",
+      "bytes": 1336,
+      "classification": "public-upstream-report-fixture-unverified-origin"
+    },
+    {
+      "file": "208.xml",
+      "source_repository": "https://github.com/danielsen/DmarcRua",
+      "source_commit": "fd60bebf228b25d1e03aba30fad0d3b826deeee9",
+      "source_path": "dev/testing/resources/dmarc/aggregate/46433704d6f24e408b959f9166edb8ad.xml",
+      "url": "https://github.com/danielsen/DmarcRua/blob/fd60bebf228b25d1e03aba30fad0d3b826deeee9/dev/testing/resources/dmarc/aggregate/46433704d6f24e408b959f9166edb8ad.xml",
+      "sha256": "113964fc1d6147ca66f75c96f18e46e37ae25523afcd58fa92dc2b8eca5bc9df",
+      "bytes": 1336,
+      "classification": "public-upstream-report-fixture-unverified-origin"
+    },
+    {
+      "file": "209.xml",
+      "source_repository": "https://github.com/danielsen/DmarcRua",
+      "source_commit": "fd60bebf228b25d1e03aba30fad0d3b826deeee9",
+      "source_path": "dev/testing/resources/dmarc/aggregate/853a1f0316de4da7a93612e1cb918f87.xml",
+      "url": "https://github.com/danielsen/DmarcRua/blob/fd60bebf228b25d1e03aba30fad0d3b826deeee9/dev/testing/resources/dmarc/aggregate/853a1f0316de4da7a93612e1cb918f87.xml",
+      "sha256": "113fd739e70a1f219aff5197c98baf996f3a55b48b0fb2fa23dcfa1e4ae4f38c",
+      "bytes": 5065,
+      "classification": "public-upstream-report-fixture-unverified-origin"
+    },
+    {
+      "file": "210.xml",
+      "source_repository": "https://github.com/danielsen/DmarcRua",
+      "source_commit": "fd60bebf228b25d1e03aba30fad0d3b826deeee9",
+      "source_path": "dev/testing/resources/dmarc/aggregate/c8f59658d97f4cd186ef102117f7887f.xml",
+      "url": "https://github.com/danielsen/DmarcRua/blob/fd60bebf228b25d1e03aba30fad0d3b826deeee9/dev/testing/resources/dmarc/aggregate/c8f59658d97f4cd186ef102117f7887f.xml",
+      "sha256": "114be6a945d5d48e63104612ded1c07fc60642e25ee697071ddbd38b78ecb450",
+      "bytes": 1335,
+      "classification": "public-upstream-report-fixture-unverified-origin"
+    },
+    {
+      "file": "211.xml",
+      "source_repository": "https://github.com/danielsen/DmarcRua",
+      "source_commit": "fd60bebf228b25d1e03aba30fad0d3b826deeee9",
+      "source_path": "dev/testing/resources/dmarc/aggregate/e3a7253a77944adda52135793a547b6e.xml",
+      "url": "https://github.com/danielsen/DmarcRua/blob/fd60bebf228b25d1e03aba30fad0d3b826deeee9/dev/testing/resources/dmarc/aggregate/e3a7253a77944adda52135793a547b6e.xml",
+      "sha256": "11609b1067671869fec64809f676f42dda3a8ca50eb624b18e0b32f60a8e6b8b",
+      "bytes": 1707,
+      "classification": "public-upstream-report-fixture-unverified-origin"
+    },
+    {
+      "file": "212.xml",
+      "source_repository": "https://github.com/danielsen/DmarcRua",
+      "source_commit": "fd60bebf228b25d1e03aba30fad0d3b826deeee9",
+      "source_path": "dev/testing/resources/dmarc/aggregate/ae8d529f9c984daeb7730ff8116a6f0c.xml",
+      "url": "https://github.com/danielsen/DmarcRua/blob/fd60bebf228b25d1e03aba30fad0d3b826deeee9/dev/testing/resources/dmarc/aggregate/ae8d529f9c984daeb7730ff8116a6f0c.xml",
+      "sha256": "116e00ff7d9b66119b000e5a0df23f5eee8fc81eb8711f6e8660c03a2ca5f086",
+      "bytes": 2730,
+      "classification": "public-upstream-report-fixture-unverified-origin"
+    },
+    {
+      "file": "213.xml",
+      "source_repository": "https://github.com/danielsen/DmarcRua",
+      "source_commit": "fd60bebf228b25d1e03aba30fad0d3b826deeee9",
+      "source_path": "dev/testing/resources/dmarc/aggregate/faeb54ab2e0e4408baa5e3fbbf95a832.xml",
+      "url": "https://github.com/danielsen/DmarcRua/blob/fd60bebf228b25d1e03aba30fad0d3b826deeee9/dev/testing/resources/dmarc/aggregate/faeb54ab2e0e4408baa5e3fbbf95a832.xml",
+      "sha256": "1170e5f42f2e6208e2daa8841672a1c46577d0b768a3820507fe1910dfb7deb0",
+      "bytes": 2360,
+      "classification": "public-upstream-report-fixture-unverified-origin"
+    },
+    {
+      "file": "214.xml",
+      "source_repository": "https://github.com/danielsen/DmarcRua",
+      "source_commit": "fd60bebf228b25d1e03aba30fad0d3b826deeee9",
+      "source_path": "dev/testing/resources/dmarc/aggregate/add7180461264ecb9386f70005078733.xml",
+      "url": "https://github.com/danielsen/DmarcRua/blob/fd60bebf228b25d1e03aba30fad0d3b826deeee9/dev/testing/resources/dmarc/aggregate/add7180461264ecb9386f70005078733.xml",
+      "sha256": "117849d880042dfc25ecaf187776724d54eea1aa52515526f377a2c1b6d9c921",
+      "bytes": 1401,
+      "classification": "public-upstream-report-fixture-unverified-origin"
+    },
+    {
+      "file": "215.xml",
+      "source_repository": "https://github.com/danielsen/DmarcRua",
+      "source_commit": "fd60bebf228b25d1e03aba30fad0d3b826deeee9",
+      "source_path": "dev/testing/resources/dmarc/aggregate/123519c7f934411c95264cda0f99605b.xml",
+      "url": "https://github.com/danielsen/DmarcRua/blob/fd60bebf228b25d1e03aba30fad0d3b826deeee9/dev/testing/resources/dmarc/aggregate/123519c7f934411c95264cda0f99605b.xml",
+      "sha256": "117d4b76571402b7469ddce10c55bd0f0a3d1785bafad8d95ff967b6e879c7c5",
+      "bytes": 1185,
+      "classification": "public-upstream-report-fixture-unverified-origin"
+    },
+    {
+      "file": "216.xml",
+      "source_repository": "https://github.com/danielsen/DmarcRua",
+      "source_commit": "fd60bebf228b25d1e03aba30fad0d3b826deeee9",
+      "source_path": "dev/testing/resources/dmarc/aggregate/4a1a5da0589048e19af37cbf0edd51be.xml",
+      "url": "https://github.com/danielsen/DmarcRua/blob/fd60bebf228b25d1e03aba30fad0d3b826deeee9/dev/testing/resources/dmarc/aggregate/4a1a5da0589048e19af37cbf0edd51be.xml",
+      "sha256": "118e4a281b3ab354d56ff13743f37b8519d7c383a7fbae51b3a585a68b228908",
+      "bytes": 1405,
+      "classification": "public-upstream-report-fixture-unverified-origin"
+    },
+    {
+      "file": "217.xml",
+      "source_repository": "https://github.com/danielsen/DmarcRua",
+      "source_commit": "fd60bebf228b25d1e03aba30fad0d3b826deeee9",
+      "source_path": "dev/testing/resources/dmarc/aggregate/043eb01b89054ff99516a273dc4a84a4.xml",
+      "url": "https://github.com/danielsen/DmarcRua/blob/fd60bebf228b25d1e03aba30fad0d3b826deeee9/dev/testing/resources/dmarc/aggregate/043eb01b89054ff99516a273dc4a84a4.xml",
+      "sha256": "118f2f97581f196a797f04f70c42f91557f69a96a44532cf79359612f0aed22c",
+      "bytes": 1334,
+      "classification": "public-upstream-report-fixture-unverified-origin"
+    },
+    {
+      "file": "218.xml",
+      "source_repository": "https://github.com/danielsen/DmarcRua",
+      "source_commit": "fd60bebf228b25d1e03aba30fad0d3b826deeee9",
+      "source_path": "dev/testing/resources/dmarc/aggregate/2583e94badf147a2a9131856f050927d.xml",
+      "url": "https://github.com/danielsen/DmarcRua/blob/fd60bebf228b25d1e03aba30fad0d3b826deeee9/dev/testing/resources/dmarc/aggregate/2583e94badf147a2a9131856f050927d.xml",
+      "sha256": "11ad562682f29eaef7ea66fcd0073f71124367606cdc2f716008bb4707e1245e",
+      "bytes": 1278,
+      "classification": "public-upstream-report-fixture-unverified-origin"
+    },
+    {
+      "file": "219.xml",
+      "source_repository": "https://github.com/danielsen/DmarcRua",
+      "source_commit": "fd60bebf228b25d1e03aba30fad0d3b826deeee9",
+      "source_path": "dev/testing/resources/dmarc/aggregate/8a9360eb19da4305bc24fc6f0bf8096a.xml",
+      "url": "https://github.com/danielsen/DmarcRua/blob/fd60bebf228b25d1e03aba30fad0d3b826deeee9/dev/testing/resources/dmarc/aggregate/8a9360eb19da4305bc24fc6f0bf8096a.xml",
+      "sha256": "11c5eb09a5b945062e692c688d3807f2112b693d51d5be337627fddac038aed2",
+      "bytes": 2185,
+      "classification": "public-upstream-report-fixture-unverified-origin"
+    },
+    {
+      "file": "220.xml",
+      "source_repository": "https://github.com/danielsen/DmarcRua",
+      "source_commit": "fd60bebf228b25d1e03aba30fad0d3b826deeee9",
+      "source_path": "dev/testing/resources/dmarc/aggregate/b242c29b1d67459baf6d096521b25168.xml",
+      "url": "https://github.com/danielsen/DmarcRua/blob/fd60bebf228b25d1e03aba30fad0d3b826deeee9/dev/testing/resources/dmarc/aggregate/b242c29b1d67459baf6d096521b25168.xml",
+      "sha256": "11ca5d1ed065aa4c1440a768ba96e33a0151cb94dd2fc7073430b37f02b83e82",
+      "bytes": 2185,
+      "classification": "public-upstream-report-fixture-unverified-origin"
+    },
+    {
+      "file": "221.xml",
+      "source_repository": "https://github.com/danielsen/DmarcRua",
+      "source_commit": "fd60bebf228b25d1e03aba30fad0d3b826deeee9",
+      "source_path": "dev/testing/resources/dmarc/aggregate/ef3269ae398f4accba03d681994c8550.xml",
+      "url": "https://github.com/danielsen/DmarcRua/blob/fd60bebf228b25d1e03aba30fad0d3b826deeee9/dev/testing/resources/dmarc/aggregate/ef3269ae398f4accba03d681994c8550.xml",
+      "sha256": "11d9da2bfaf65b9f866d86ba96970f2e324b7e775f1a92d2eaebc4ff6ea74263",
+      "bytes": 1336,
+      "classification": "public-upstream-report-fixture-unverified-origin"
+    },
+    {
+      "file": "222.xml",
+      "source_repository": "https://github.com/danielsen/DmarcRua",
+      "source_commit": "fd60bebf228b25d1e03aba30fad0d3b826deeee9",
+      "source_path": "dev/testing/resources/dmarc/aggregate/66f6342995274d66bf2e2bc199e75a09.xml",
+      "url": "https://github.com/danielsen/DmarcRua/blob/fd60bebf228b25d1e03aba30fad0d3b826deeee9/dev/testing/resources/dmarc/aggregate/66f6342995274d66bf2e2bc199e75a09.xml",
+      "sha256": "11de8835cfafa2c70759b073a920b7c7f17a289c7e00cf2fc1e6f30c7d1c4043",
+      "bytes": 2610,
+      "classification": "public-upstream-report-fixture-unverified-origin"
+    },
+    {
+      "file": "223.xml",
+      "source_repository": "https://github.com/danielsen/DmarcRua",
+      "source_commit": "fd60bebf228b25d1e03aba30fad0d3b826deeee9",
+      "source_path": "dev/testing/resources/dmarc/aggregate/4cd964beee1447f58f10d5ffef6a27d6.xml",
+      "url": "https://github.com/danielsen/DmarcRua/blob/fd60bebf228b25d1e03aba30fad0d3b826deeee9/dev/testing/resources/dmarc/aggregate/4cd964beee1447f58f10d5ffef6a27d6.xml",
+      "sha256": "11e41f167e19b359441418530dfde895978a43b631a57ce2d08f7bea8d9070e2",
+      "bytes": 31675,
+      "classification": "public-upstream-report-fixture-unverified-origin"
+    },
+    {
+      "file": "224.xml",
+      "source_repository": "https://github.com/danielsen/DmarcRua",
+      "source_commit": "fd60bebf228b25d1e03aba30fad0d3b826deeee9",
+      "source_path": "dev/testing/resources/dmarc/aggregate/0aa1e67a5ce9451c885cd9fa9b2f1287.xml",
+      "url": "https://github.com/danielsen/DmarcRua/blob/fd60bebf228b25d1e03aba30fad0d3b826deeee9/dev/testing/resources/dmarc/aggregate/0aa1e67a5ce9451c885cd9fa9b2f1287.xml",
+      "sha256": "11e90c9b5be555b1cc556a07fec0d39c5850317338e673e0e3b16dac4e3d2db2",
+      "bytes": 1421,
+      "classification": "public-upstream-report-fixture-unverified-origin"
+    },
+    {
+      "file": "225.xml",
+      "source_repository": "https://github.com/danielsen/DmarcRua",
+      "source_commit": "fd60bebf228b25d1e03aba30fad0d3b826deeee9",
+      "source_path": "dev/testing/resources/dmarc/aggregate/aef051e649464c6aa766ef7e401ad91b.xml",
+      "url": "https://github.com/danielsen/DmarcRua/blob/fd60bebf228b25d1e03aba30fad0d3b826deeee9/dev/testing/resources/dmarc/aggregate/aef051e649464c6aa766ef7e401ad91b.xml",
+      "sha256": "11f697861be87b9e615b1bac98cbd53fb7e62e633057c0c88130f49efe74a4a3",
+      "bytes": 5368,
+      "classification": "public-upstream-report-fixture-unverified-origin"
+    },
+    {
+      "file": "226.xml",
+      "source_repository": "https://github.com/danielsen/DmarcRua",
+      "source_commit": "fd60bebf228b25d1e03aba30fad0d3b826deeee9",
+      "source_path": "dev/testing/resources/dmarc/aggregate/ad3dfb6e15a14529adcc9ebcd6c26521.xml",
+      "url": "https://github.com/danielsen/DmarcRua/blob/fd60bebf228b25d1e03aba30fad0d3b826deeee9/dev/testing/resources/dmarc/aggregate/ad3dfb6e15a14529adcc9ebcd6c26521.xml",
+      "sha256": "1211920c5664199a74a4d85d4a58d6cde6640a0fe3349df4627ba02aa8b58412",
+      "bytes": 1388,
+      "classification": "public-upstream-report-fixture-unverified-origin"
+    },
+    {
+      "file": "227.xml",
+      "source_repository": "https://github.com/danielsen/DmarcRua",
+      "source_commit": "fd60bebf228b25d1e03aba30fad0d3b826deeee9",
+      "source_path": "dev/testing/resources/dmarc/aggregate/7034b2ed8e164f30bd10f6f55613cbd0.xml",
+      "url": "https://github.com/danielsen/DmarcRua/blob/fd60bebf228b25d1e03aba30fad0d3b826deeee9/dev/testing/resources/dmarc/aggregate/7034b2ed8e164f30bd10f6f55613cbd0.xml",
+      "sha256": "12512eae931997ebe06f682855600e3808f35e906534f9410c6f3a7f403afc3b",
+      "bytes": 1335,
+      "classification": "public-upstream-report-fixture-unverified-origin"
+    },
+    {
+      "file": "228.xml",
+      "source_repository": "https://github.com/danielsen/DmarcRua",
+      "source_commit": "fd60bebf228b25d1e03aba30fad0d3b826deeee9",
+      "source_path": "dev/testing/resources/dmarc/aggregate/TestFeedback.xml",
+      "url": "https://github.com/danielsen/DmarcRua/blob/fd60bebf228b25d1e03aba30fad0d3b826deeee9/dev/testing/resources/dmarc/aggregate/TestFeedback.xml",
+      "sha256": "12651d7a7b13b8179d08458c98747f7b272be16e0e2a3a9405ab26c186687f94",
+      "bytes": 1762,
+      "classification": "public-upstream-report-fixture-unverified-origin"
+    },
+    {
+      "file": "229.xml",
+      "source_repository": "https://github.com/danielsen/DmarcRua",
+      "source_commit": "fd60bebf228b25d1e03aba30fad0d3b826deeee9",
+      "source_path": "dev/testing/resources/dmarc/aggregate/31cffaeaeda24a16ad9d5233699af70b.xml",
+      "url": "https://github.com/danielsen/DmarcRua/blob/fd60bebf228b25d1e03aba30fad0d3b826deeee9/dev/testing/resources/dmarc/aggregate/31cffaeaeda24a16ad9d5233699af70b.xml",
+      "sha256": "1283ea25680136881ed9c295133bd329d41cc7dc423df3359749022236a240ec",
+      "bytes": 1404,
+      "classification": "public-upstream-report-fixture-unverified-origin"
+    },
+    {
+      "file": "230.xml",
+      "source_repository": "https://github.com/danielsen/DmarcRua",
+      "source_commit": "fd60bebf228b25d1e03aba30fad0d3b826deeee9",
+      "source_path": "dev/testing/resources/dmarc/aggregate/de79109682cd48bfaa48277867841ee7.xml",
+      "url": "https://github.com/danielsen/DmarcRua/blob/fd60bebf228b25d1e03aba30fad0d3b826deeee9/dev/testing/resources/dmarc/aggregate/de79109682cd48bfaa48277867841ee7.xml",
+      "sha256": "12861d2d8a5a7769b38a156f8c10ef23a60261487a41fd8e14fc7b3956e31f8c",
+      "bytes": 4823,
+      "classification": "public-upstream-report-fixture-unverified-origin"
+    },
+    {
+      "file": "231.xml",
+      "source_repository": "https://github.com/danielsen/DmarcRua",
+      "source_commit": "fd60bebf228b25d1e03aba30fad0d3b826deeee9",
+      "source_path": "dev/testing/resources/dmarc/aggregate/38449075741343d3a031293dcc8443c9.xml",
+      "url": "https://github.com/danielsen/DmarcRua/blob/fd60bebf228b25d1e03aba30fad0d3b826deeee9/dev/testing/resources/dmarc/aggregate/38449075741343d3a031293dcc8443c9.xml",
+      "sha256": "129f64cd0aadad145f340337877877ac842bb2ccc87a723da5ebd87ed96cdad9",
+      "bytes": 1553,
+      "classification": "public-upstream-report-fixture-unverified-origin"
+    },
+    {
+      "file": "232.xml",
+      "source_repository": "https://github.com/danielsen/DmarcRua",
+      "source_commit": "fd60bebf228b25d1e03aba30fad0d3b826deeee9",
+      "source_path": "dev/testing/resources/dmarc/aggregate/3e708546c9ad494ca903b8a39a797719.xml",
+      "url": "https://github.com/danielsen/DmarcRua/blob/fd60bebf228b25d1e03aba30fad0d3b826deeee9/dev/testing/resources/dmarc/aggregate/3e708546c9ad494ca903b8a39a797719.xml",
+      "sha256": "12ab1c65a6aab14af524e70494bc5b30e558a64cb075a86d1535bb804c8948be",
+      "bytes": 11992,
+      "classification": "public-upstream-report-fixture-unverified-origin"
+    },
+    {
+      "file": "233.xml",
+      "source_repository": "https://github.com/danielsen/DmarcRua",
+      "source_commit": "fd60bebf228b25d1e03aba30fad0d3b826deeee9",
+      "source_path": "dev/testing/resources/dmarc/aggregate/79db4bd77e44456d9f0b5ffad5615032.xml",
+      "url": "https://github.com/danielsen/DmarcRua/blob/fd60bebf228b25d1e03aba30fad0d3b826deeee9/dev/testing/resources/dmarc/aggregate/79db4bd77e44456d9f0b5ffad5615032.xml",
+      "sha256": "12dc777121dd78698aa3d7f72940621522606845c362163610fbe9afa9600f86",
+      "bytes": 1185,
+      "classification": "public-upstream-report-fixture-unverified-origin"
+    },
+    {
+      "file": "234.xml",
+      "source_repository": "https://github.com/danielsen/DmarcRua",
+      "source_commit": "fd60bebf228b25d1e03aba30fad0d3b826deeee9",
+      "source_path": "dev/testing/resources/dmarc/aggregate/ad30a3e39ee3434b88bdf8f604e48abb.xml",
+      "url": "https://github.com/danielsen/DmarcRua/blob/fd60bebf228b25d1e03aba30fad0d3b826deeee9/dev/testing/resources/dmarc/aggregate/ad30a3e39ee3434b88bdf8f604e48abb.xml",
+      "sha256": "12e3126a3cbb342a76a90f9df755fe35d3de895b441cf71a50817b4939cd2990",
+      "bytes": 4708,
+      "classification": "public-upstream-report-fixture-unverified-origin"
+    },
+    {
+      "file": "235.xml",
+      "source_repository": "https://github.com/danielsen/DmarcRua",
+      "source_commit": "fd60bebf228b25d1e03aba30fad0d3b826deeee9",
+      "source_path": "dev/testing/resources/dmarc/aggregate/a9aa775e915c43dbb607dbc5b59db210.xml",
+      "url": "https://github.com/danielsen/DmarcRua/blob/fd60bebf228b25d1e03aba30fad0d3b826deeee9/dev/testing/resources/dmarc/aggregate/a9aa775e915c43dbb607dbc5b59db210.xml",
+      "sha256": "12f4daf84ea870e8c80c16964fcef07ff571eac14173805a5bd764055241e7cf",
+      "bytes": 3024,
+      "classification": "public-upstream-report-fixture-unverified-origin"
+    },
+    {
+      "file": "236.xml",
+      "source_repository": "https://github.com/danielsen/DmarcRua",
+      "source_commit": "fd60bebf228b25d1e03aba30fad0d3b826deeee9",
+      "source_path": "dev/testing/resources/dmarc/aggregate/e3a99d470f784f4a908b158428a9848d.xml",
+      "url": "https://github.com/danielsen/DmarcRua/blob/fd60bebf228b25d1e03aba30fad0d3b826deeee9/dev/testing/resources/dmarc/aggregate/e3a99d470f784f4a908b158428a9848d.xml",
+      "sha256": "13215b23f57d9fc5f52bb46dfcf6e3e1783b6611e40ef5c14fcd8a1244d9fe5f",
+      "bytes": 7615,
+      "classification": "public-upstream-report-fixture-unverified-origin"
+    },
+    {
+      "file": "237.xml",
+      "source_repository": "https://github.com/danielsen/DmarcRua",
+      "source_commit": "fd60bebf228b25d1e03aba30fad0d3b826deeee9",
+      "source_path": "dev/testing/resources/dmarc/aggregate/8d7789dfa9584dce8b8627927262e182.xml",
+      "url": "https://github.com/danielsen/DmarcRua/blob/fd60bebf228b25d1e03aba30fad0d3b826deeee9/dev/testing/resources/dmarc/aggregate/8d7789dfa9584dce8b8627927262e182.xml",
+      "sha256": "1324fefc85db807d16bf4ce91412a93b434a85950ea44ef3f7efc070d49647ad",
+      "bytes": 1340,
+      "classification": "public-upstream-report-fixture-unverified-origin"
+    },
+    {
+      "file": "238.xml",
+      "source_repository": "https://github.com/danielsen/DmarcRua",
+      "source_commit": "fd60bebf228b25d1e03aba30fad0d3b826deeee9",
+      "source_path": "dev/testing/resources/dmarc/aggregate/c6b7fed039a24da3bc0d725b89ac2b16.xml",
+      "url": "https://github.com/danielsen/DmarcRua/blob/fd60bebf228b25d1e03aba30fad0d3b826deeee9/dev/testing/resources/dmarc/aggregate/c6b7fed039a24da3bc0d725b89ac2b16.xml",
+      "sha256": "1361e7d10198743727a2c9d7b5c809c73b84c8ed0b491a27b3e74f87285f92b4",
+      "bytes": 1533,
+      "classification": "public-upstream-report-fixture-unverified-origin"
+    },
+    {
+      "file": "239.xml",
+      "source_repository": "https://github.com/danielsen/DmarcRua",
+      "source_commit": "fd60bebf228b25d1e03aba30fad0d3b826deeee9",
+      "source_path": "dev/testing/resources/dmarc/aggregate/6fc24162978a436ba880351bfb9cbdbf.xml",
+      "url": "https://github.com/danielsen/DmarcRua/blob/fd60bebf228b25d1e03aba30fad0d3b826deeee9/dev/testing/resources/dmarc/aggregate/6fc24162978a436ba880351bfb9cbdbf.xml",
+      "sha256": "13732bca8e975a0b4388ac8dd91fa9f19fccad1519b569b48996ec3072a4adae",
+      "bytes": 1736,
+      "classification": "public-upstream-report-fixture-unverified-origin"
+    },
+    {
+      "file": "240.xml",
+      "source_repository": "https://github.com/danielsen/DmarcRua",
+      "source_commit": "fd60bebf228b25d1e03aba30fad0d3b826deeee9",
+      "source_path": "dev/testing/resources/dmarc/aggregate/be59b746a18a4a129d00643f1bc2180b.xml",
+      "url": "https://github.com/danielsen/DmarcRua/blob/fd60bebf228b25d1e03aba30fad0d3b826deeee9/dev/testing/resources/dmarc/aggregate/be59b746a18a4a129d00643f1bc2180b.xml",
+      "sha256": "137eb55dc01a4e2d907df4352d0ec01643cc5f7c0c1c81ca92a3105e51ba55ae",
+      "bytes": 6158,
+      "classification": "public-upstream-report-fixture-unverified-origin"
+    },
+    {
+      "file": "241.xml",
+      "source_repository": "https://github.com/danielsen/DmarcRua",
+      "source_commit": "fd60bebf228b25d1e03aba30fad0d3b826deeee9",
+      "source_path": "dev/testing/resources/dmarc/aggregate/4254bdfeede646fdaa30cb24a0b4d66c.xml",
+      "url": "https://github.com/danielsen/DmarcRua/blob/fd60bebf228b25d1e03aba30fad0d3b826deeee9/dev/testing/resources/dmarc/aggregate/4254bdfeede646fdaa30cb24a0b4d66c.xml",
+      "sha256": "13818c355aa8bca2dff9a04a4a18228b04d3ea77b44f884cd09586c29eb2c2cb",
+      "bytes": 7461,
+      "classification": "public-upstream-report-fixture-unverified-origin"
+    },
+    {
+      "file": "242.xml",
+      "source_repository": "https://github.com/danielsen/DmarcRua",
+      "source_commit": "fd60bebf228b25d1e03aba30fad0d3b826deeee9",
+      "source_path": "dev/testing/resources/dmarc/aggregate/a7add36ad28d42539fb34166feb671c4.xml",
+      "url": "https://github.com/danielsen/DmarcRua/blob/fd60bebf228b25d1e03aba30fad0d3b826deeee9/dev/testing/resources/dmarc/aggregate/a7add36ad28d42539fb34166feb671c4.xml",
+      "sha256": "138d59d999e83da6a0ed3cf48eb625cc42fd02939fbf3297afdf2708217be2a2",
+      "bytes": 1420,
+      "classification": "public-upstream-report-fixture-unverified-origin"
+    },
+    {
+      "file": "243.xml",
+      "source_repository": "https://github.com/danielsen/DmarcRua",
+      "source_commit": "fd60bebf228b25d1e03aba30fad0d3b826deeee9",
+      "source_path": "dev/testing/resources/dmarc/aggregate/3bf782d7ebea42bf82dd0f0c55e9cc36.xml",
+      "url": "https://github.com/danielsen/DmarcRua/blob/fd60bebf228b25d1e03aba30fad0d3b826deeee9/dev/testing/resources/dmarc/aggregate/3bf782d7ebea42bf82dd0f0c55e9cc36.xml",
+      "sha256": "13942db96f1606de0c9bcd56ecfa69ba39e8c4a8030d35bd03d7d5bb4065c94a",
+      "bytes": 5598,
+      "classification": "public-upstream-report-fixture-unverified-origin"
+    },
+    {
+      "file": "244.xml",
+      "source_repository": "https://github.com/danielsen/DmarcRua",
+      "source_commit": "fd60bebf228b25d1e03aba30fad0d3b826deeee9",
+      "source_path": "dev/testing/resources/dmarc/aggregate/a6f1e14b34f24561bdc5d4489281d734.xml",
+      "url": "https://github.com/danielsen/DmarcRua/blob/fd60bebf228b25d1e03aba30fad0d3b826deeee9/dev/testing/resources/dmarc/aggregate/a6f1e14b34f24561bdc5d4489281d734.xml",
+      "sha256": "13afd20fa2ee20ca833e5a2fd0f86403d6bc0be682bbe8eb2c8866f866835ac2",
+      "bytes": 2520,
+      "classification": "public-upstream-report-fixture-unverified-origin"
+    },
+    {
+      "file": "245.xml",
+      "source_repository": "https://github.com/danielsen/DmarcRua",
+      "source_commit": "fd60bebf228b25d1e03aba30fad0d3b826deeee9",
+      "source_path": "dev/testing/resources/dmarc/aggregate/a2dde7534f97463ea0daa23687121350.xml",
+      "url": "https://github.com/danielsen/DmarcRua/blob/fd60bebf228b25d1e03aba30fad0d3b826deeee9/dev/testing/resources/dmarc/aggregate/a2dde7534f97463ea0daa23687121350.xml",
+      "sha256": "13b30beb6361555732c37de8069fc61ddf46c72b60a6d86bc8234ac3d4d3381b",
+      "bytes": 1252,
+      "classification": "public-upstream-report-fixture-unverified-origin"
+    },
+    {
+      "file": "246.xml",
+      "source_repository": "https://github.com/danielsen/DmarcRua",
+      "source_commit": "fd60bebf228b25d1e03aba30fad0d3b826deeee9",
+      "source_path": "dev/testing/resources/dmarc/aggregate/6c25b31ccf2a4bf8a53c0800314b0a83.xml",
+      "url": "https://github.com/danielsen/DmarcRua/blob/fd60bebf228b25d1e03aba30fad0d3b826deeee9/dev/testing/resources/dmarc/aggregate/6c25b31ccf2a4bf8a53c0800314b0a83.xml",
+      "sha256": "13c2c4d6d777f55723bbda73fd288a311d2f5cd65d24c9e4086a13a51353e397",
+      "bytes": 22381,
+      "classification": "public-upstream-report-fixture-unverified-origin"
+    },
+    {
+      "file": "247.xml",
+      "source_repository": "https://github.com/danielsen/DmarcRua",
+      "source_commit": "fd60bebf228b25d1e03aba30fad0d3b826deeee9",
+      "source_path": "dev/testing/resources/dmarc/aggregate/1b175858eda7471eb54d692abe9f964a.xml",
+      "url": "https://github.com/danielsen/DmarcRua/blob/fd60bebf228b25d1e03aba30fad0d3b826deeee9/dev/testing/resources/dmarc/aggregate/1b175858eda7471eb54d692abe9f964a.xml",
+      "sha256": "13d0d5e0f8118a27653b32399988409bd817675d6781a6c81daebb47d717b6a6",
+      "bytes": 5368,
+      "classification": "public-upstream-report-fixture-unverified-origin"
+    },
+    {
+      "file": "248.xml",
+      "source_repository": "https://github.com/danielsen/DmarcRua",
+      "source_commit": "fd60bebf228b25d1e03aba30fad0d3b826deeee9",
+      "source_path": "dev/testing/resources/dmarc/aggregate/92cc447b43844a7e82be0e0b2e588291.xml",
+      "url": "https://github.com/danielsen/DmarcRua/blob/fd60bebf228b25d1e03aba30fad0d3b826deeee9/dev/testing/resources/dmarc/aggregate/92cc447b43844a7e82be0e0b2e588291.xml",
+      "sha256": "13d66c995339e1799f0569a8c2aaaee019061fe55a9c6eb7fadaaae7a88842ab",
+      "bytes": 4068,
+      "classification": "public-upstream-report-fixture-unverified-origin"
+    },
+    {
+      "file": "249.xml",
+      "source_repository": "https://github.com/danielsen/DmarcRua",
+      "source_commit": "fd60bebf228b25d1e03aba30fad0d3b826deeee9",
+      "source_path": "dev/testing/resources/dmarc/aggregate/44944d74a6004fe78796226707f4f2eb.xml",
+      "url": "https://github.com/danielsen/DmarcRua/blob/fd60bebf228b25d1e03aba30fad0d3b826deeee9/dev/testing/resources/dmarc/aggregate/44944d74a6004fe78796226707f4f2eb.xml",
+      "sha256": "13e50010d790a809456c498f7f6c41978d51fc3a3acc6e0370cbb4a410bde5df",
+      "bytes": 1336,
+      "classification": "public-upstream-report-fixture-unverified-origin"
+    },
+    {
+      "file": "250.xml",
+      "source_repository": "https://github.com/danielsen/DmarcRua",
+      "source_commit": "fd60bebf228b25d1e03aba30fad0d3b826deeee9",
+      "source_path": "dev/testing/resources/dmarc/aggregate/9e54fda946ad43c2bd234113b5e17c46.xml",
+      "url": "https://github.com/danielsen/DmarcRua/blob/fd60bebf228b25d1e03aba30fad0d3b826deeee9/dev/testing/resources/dmarc/aggregate/9e54fda946ad43c2bd234113b5e17c46.xml",
+      "sha256": "13f1a538706b655610f060cd97dd342649487436e4c7dab27570076181559c98",
+      "bytes": 3983,
+      "classification": "public-upstream-report-fixture-unverified-origin"
+    },
+    {
+      "file": "251.xml",
+      "source_repository": "https://github.com/danielsen/DmarcRua",
+      "source_commit": "fd60bebf228b25d1e03aba30fad0d3b826deeee9",
+      "source_path": "dev/testing/resources/dmarc/aggregate/89568b11ff9e4cb98f09cbecaef3deb9.xml",
+      "url": "https://github.com/danielsen/DmarcRua/blob/fd60bebf228b25d1e03aba30fad0d3b826deeee9/dev/testing/resources/dmarc/aggregate/89568b11ff9e4cb98f09cbecaef3deb9.xml",
+      "sha256": "13f6036552a0e0c0052a181f0a445e8bcb10454f28542f9eb50a830f4918c2e4",
+      "bytes": 1544,
+      "classification": "public-upstream-report-fixture-unverified-origin"
+    },
+    {
+      "file": "252.xml",
+      "source_repository": "https://github.com/danielsen/DmarcRua",
+      "source_commit": "fd60bebf228b25d1e03aba30fad0d3b826deeee9",
+      "source_path": "dev/testing/resources/dmarc/aggregate/eaae67c2f5454db582d508dffbd75f81.xml",
+      "url": "https://github.com/danielsen/DmarcRua/blob/fd60bebf228b25d1e03aba30fad0d3b826deeee9/dev/testing/resources/dmarc/aggregate/eaae67c2f5454db582d508dffbd75f81.xml",
+      "sha256": "1403eee3de298952d9447f02573e88d145015d2bd25f116639c397a582d519a3",
+      "bytes": 1397,
+      "classification": "public-upstream-report-fixture-unverified-origin"
+    },
+    {
+      "file": "253.xml",
+      "source_repository": "https://github.com/danielsen/DmarcRua",
+      "source_commit": "fd60bebf228b25d1e03aba30fad0d3b826deeee9",
+      "source_path": "dev/testing/resources/dmarc/aggregate/b1561cfa5600464d93214459939d8cc0.xml",
+      "url": "https://github.com/danielsen/DmarcRua/blob/fd60bebf228b25d1e03aba30fad0d3b826deeee9/dev/testing/resources/dmarc/aggregate/b1561cfa5600464d93214459939d8cc0.xml",
+      "sha256": "1408ee7daba194b6139949b43dc81d8a1e5f65cbff85cf2f9abac8bbfda4bccc",
+      "bytes": 3865,
+      "classification": "public-upstream-report-fixture-unverified-origin"
+    },
+    {
+      "file": "254.xml",
+      "source_repository": "https://github.com/danielsen/DmarcRua",
+      "source_commit": "fd60bebf228b25d1e03aba30fad0d3b826deeee9",
+      "source_path": "dev/testing/resources/dmarc/aggregate/0cd068ae1ede48cb9ffee1d9ba621000.xml",
+      "url": "https://github.com/danielsen/DmarcRua/blob/fd60bebf228b25d1e03aba30fad0d3b826deeee9/dev/testing/resources/dmarc/aggregate/0cd068ae1ede48cb9ffee1d9ba621000.xml",
+      "sha256": "144980680541d47365f6d436b5d73ad9cb9ab7457d27ea429caa59a802be1f08",
+      "bytes": 2481,
+      "classification": "public-upstream-report-fixture-unverified-origin"
+    },
+    {
+      "file": "255.xml",
+      "source_repository": "https://github.com/danielsen/DmarcRua",
+      "source_commit": "fd60bebf228b25d1e03aba30fad0d3b826deeee9",
+      "source_path": "dev/testing/resources/dmarc/aggregate/13048bf1ca8447ccb8fe07cb55a58e80.xml",
+      "url": "https://github.com/danielsen/DmarcRua/blob/fd60bebf228b25d1e03aba30fad0d3b826deeee9/dev/testing/resources/dmarc/aggregate/13048bf1ca8447ccb8fe07cb55a58e80.xml",
+      "sha256": "14597f51fe301f7a0774c918f1564b0bb66e6b9647f4bf0489f3fb30e0d2e559",
+      "bytes": 1446,
+      "classification": "public-upstream-report-fixture-unverified-origin"
+    },
+    {
+      "file": "256.xml",
+      "source_repository": "https://github.com/danielsen/DmarcRua",
+      "source_commit": "fd60bebf228b25d1e03aba30fad0d3b826deeee9",
+      "source_path": "dev/testing/resources/dmarc/aggregate/64983a01519745db8138138031d259b4.xml",
+      "url": "https://github.com/danielsen/DmarcRua/blob/fd60bebf228b25d1e03aba30fad0d3b826deeee9/dev/testing/resources/dmarc/aggregate/64983a01519745db8138138031d259b4.xml",
+      "sha256": "145ac29eaf3107d20a072a6af2003e90610904b635d58177ecb265cb5596e1c9",
+      "bytes": 1378,
+      "classification": "public-upstream-report-fixture-unverified-origin"
+    },
+    {
+      "file": "257.xml",
+      "source_repository": "https://github.com/danielsen/DmarcRua",
+      "source_commit": "fd60bebf228b25d1e03aba30fad0d3b826deeee9",
+      "source_path": "dev/testing/resources/dmarc/aggregate/24e906f92d824ed18a1324e8901bfd18.xml",
+      "url": "https://github.com/danielsen/DmarcRua/blob/fd60bebf228b25d1e03aba30fad0d3b826deeee9/dev/testing/resources/dmarc/aggregate/24e906f92d824ed18a1324e8901bfd18.xml",
+      "sha256": "147ada98c33598f7287eaac9eceab0f1cbe892266c50869d8e0db66ac0eb42a9",
+      "bytes": 2412,
+      "classification": "public-upstream-report-fixture-unverified-origin"
+    },
+    {
+      "file": "258.xml",
+      "source_repository": "https://github.com/danielsen/DmarcRua",
+      "source_commit": "fd60bebf228b25d1e03aba30fad0d3b826deeee9",
+      "source_path": "dev/testing/resources/dmarc/aggregate/8a1d9f8286c84e9f9b5a8d9127bf5b1d.xml",
+      "url": "https://github.com/danielsen/DmarcRua/blob/fd60bebf228b25d1e03aba30fad0d3b826deeee9/dev/testing/resources/dmarc/aggregate/8a1d9f8286c84e9f9b5a8d9127bf5b1d.xml",
+      "sha256": "15ecc4e4d604bf6b8ce8bcb2b2b505a1dd84fdd51399454898a9f038e4a05fde",
+      "bytes": 3421,
+      "classification": "public-upstream-report-fixture-unverified-origin"
+    },
+    {
+      "file": "259.xml",
+      "source_repository": "https://github.com/danielsen/DmarcRua",
+      "source_commit": "fd60bebf228b25d1e03aba30fad0d3b826deeee9",
+      "source_path": "dev/testing/resources/dmarc/aggregate/a92ce5dabe4745f68407f9dd4213ed5e.xml",
+      "url": "https://github.com/danielsen/DmarcRua/blob/fd60bebf228b25d1e03aba30fad0d3b826deeee9/dev/testing/resources/dmarc/aggregate/a92ce5dabe4745f68407f9dd4213ed5e.xml",
+      "sha256": "169e31a0cf3b222e21218c0f1f55897cc9a457f9806e485a1c70b14818a2b01e",
+      "bytes": 1560,
+      "classification": "public-upstream-report-fixture-unverified-origin"
+    },
+    {
+      "file": "260.xml",
+      "source_repository": "https://github.com/danielsen/DmarcRua",
+      "source_commit": "fd60bebf228b25d1e03aba30fad0d3b826deeee9",
+      "source_path": "dev/testing/resources/dmarc/aggregate/fad166ea8f454b0bbb2cc9c2cef09763.xml",
+      "url": "https://github.com/danielsen/DmarcRua/blob/fd60bebf228b25d1e03aba30fad0d3b826deeee9/dev/testing/resources/dmarc/aggregate/fad166ea8f454b0bbb2cc9c2cef09763.xml",
+      "sha256": "1a1cfbb8ed80ddd3a9898da0a3d4b706798b2dd3dcdd6c2ef275d92d93f90d45",
+      "bytes": 1553,
+      "classification": "public-upstream-report-fixture-unverified-origin"
+    },
+    {
+      "file": "261.xml",
+      "source_repository": "https://github.com/danielsen/DmarcRua",
+      "source_commit": "fd60bebf228b25d1e03aba30fad0d3b826deeee9",
+      "source_path": "dev/testing/resources/dmarc/aggregate/4e5d40f99d9a44a699fae951ee900cc1.xml",
+      "url": "https://github.com/danielsen/DmarcRua/blob/fd60bebf228b25d1e03aba30fad0d3b826deeee9/dev/testing/resources/dmarc/aggregate/4e5d40f99d9a44a699fae951ee900cc1.xml",
+      "sha256": "1aead8f7e8e0f4f7e04a4779c16b0b7e1124d114f606651cdcb70a47292b7a52",
+      "bytes": 1253,
+      "classification": "public-upstream-report-fixture-unverified-origin"
+    },
+    {
+      "file": "262.xml",
+      "source_repository": "https://github.com/danielsen/DmarcRua",
+      "source_commit": "fd60bebf228b25d1e03aba30fad0d3b826deeee9",
+      "source_path": "dev/testing/resources/dmarc/aggregate/2d23e445937e495387c540012dac8993.xml",
+      "url": "https://github.com/danielsen/DmarcRua/blob/fd60bebf228b25d1e03aba30fad0d3b826deeee9/dev/testing/resources/dmarc/aggregate/2d23e445937e495387c540012dac8993.xml",
+      "sha256": "1cc461f349d3ff2fbba69eed8b17d77e0f755077588dd361e5d03ee063cb5da4",
+      "bytes": 4320,
+      "classification": "public-upstream-report-fixture-unverified-origin"
+    },
+    {
+      "file": "263.xml",
+      "source_repository": "https://github.com/danielsen/DmarcRua",
+      "source_commit": "fd60bebf228b25d1e03aba30fad0d3b826deeee9",
+      "source_path": "dev/testing/resources/dmarc/aggregate/03116bdc93bd43d6993227d6d70e99b9.xml",
+      "url": "https://github.com/danielsen/DmarcRua/blob/fd60bebf228b25d1e03aba30fad0d3b826deeee9/dev/testing/resources/dmarc/aggregate/03116bdc93bd43d6993227d6d70e99b9.xml",
+      "sha256": "209bbe94829eacab6099310473d9403d1d4d496cdb5ef9934cb7de0cc8b91048",
+      "bytes": 4994,
+      "classification": "public-upstream-report-fixture-unverified-origin"
+    },
+    {
+      "file": "264.xml",
+      "source_repository": "https://github.com/danielsen/DmarcRua",
+      "source_commit": "fd60bebf228b25d1e03aba30fad0d3b826deeee9",
+      "source_path": "dev/testing/resources/dmarc/aggregate/96b96077b693481aa386ec99b50bfc26.xml",
+      "url": "https://github.com/danielsen/DmarcRua/blob/fd60bebf228b25d1e03aba30fad0d3b826deeee9/dev/testing/resources/dmarc/aggregate/96b96077b693481aa386ec99b50bfc26.xml",
+      "sha256": "22ebd1d51ab143bf3a72d1501053f6f0762d557b09b51f1b49eb32532a303e65",
+      "bytes": 5994,
+      "classification": "public-upstream-report-fixture-unverified-origin"
+    },
+    {
+      "file": "265.xml",
+      "source_repository": "https://github.com/danielsen/DmarcRua",
+      "source_commit": "fd60bebf228b25d1e03aba30fad0d3b826deeee9",
+      "source_path": "dev/testing/resources/dmarc/aggregate/b67b47a77dad43e58de22abbd0d816ca.xml",
+      "url": "https://github.com/danielsen/DmarcRua/blob/fd60bebf228b25d1e03aba30fad0d3b826deeee9/dev/testing/resources/dmarc/aggregate/b67b47a77dad43e58de22abbd0d816ca.xml",
+      "sha256": "2351116cb55c70b22a0cc28ee122d8cba94619e4e699e7ac6cf85e6847f95e35",
+      "bytes": 1617,
+      "classification": "public-upstream-report-fixture-unverified-origin"
+    },
+    {
+      "file": "266.xml",
+      "source_repository": "https://github.com/danielsen/DmarcRua",
+      "source_commit": "fd60bebf228b25d1e03aba30fad0d3b826deeee9",
+      "source_path": "dev/testing/resources/dmarc/aggregate/2067f74d9c3248db97f815ab94e5a222.xml",
+      "url": "https://github.com/danielsen/DmarcRua/blob/fd60bebf228b25d1e03aba30fad0d3b826deeee9/dev/testing/resources/dmarc/aggregate/2067f74d9c3248db97f815ab94e5a222.xml",
+      "sha256": "25898374eb2ebe1ef0071cb0429686862f0f4a406b43fba16d17481ac658c63b",
+      "bytes": 20254,
+      "classification": "public-upstream-report-fixture-unverified-origin"
+    },
+    {
+      "file": "267.xml",
+      "source_repository": "https://github.com/danielsen/DmarcRua",
+      "source_commit": "fd60bebf228b25d1e03aba30fad0d3b826deeee9",
+      "source_path": "dev/testing/resources/dmarc/aggregate/f34226b1616c4e94bc8e4346713ad38e.xml",
+      "url": "https://github.com/danielsen/DmarcRua/blob/fd60bebf228b25d1e03aba30fad0d3b826deeee9/dev/testing/resources/dmarc/aggregate/f34226b1616c4e94bc8e4346713ad38e.xml",
+      "sha256": "258c496e44e4212d7e2e2a32b514f55c75cff860000d63a2c838310dfea15baf",
+      "bytes": 1232,
+      "classification": "public-upstream-report-fixture-unverified-origin"
+    },
+    {
+      "file": "268.xml",
+      "source_repository": "https://github.com/danielsen/DmarcRua",
+      "source_commit": "fd60bebf228b25d1e03aba30fad0d3b826deeee9",
+      "source_path": "dev/testing/resources/dmarc/aggregate/0d1ad4574e634911b714cacc4d175538.xml",
+      "url": "https://github.com/danielsen/DmarcRua/blob/fd60bebf228b25d1e03aba30fad0d3b826deeee9/dev/testing/resources/dmarc/aggregate/0d1ad4574e634911b714cacc4d175538.xml",
+      "sha256": "29e8aef1c4b6c35b7e412cd0f4cb6ea4cc419a5e8a0aaa5a561fd4bce56991de",
+      "bytes": 17507,
+      "classification": "public-upstream-report-fixture-unverified-origin"
+    },
+    {
+      "file": "269.xml",
+      "source_repository": "https://github.com/danielsen/DmarcRua",
+      "source_commit": "fd60bebf228b25d1e03aba30fad0d3b826deeee9",
+      "source_path": "dev/testing/resources/dmarc/aggregate/82261dab1c004434b17a69a6131bec40.xml",
+      "url": "https://github.com/danielsen/DmarcRua/blob/fd60bebf228b25d1e03aba30fad0d3b826deeee9/dev/testing/resources/dmarc/aggregate/82261dab1c004434b17a69a6131bec40.xml",
+      "sha256": "2ab2131277d5696de38c26e481f19849beb268cfd4b67be2859e8ccc624ca5f1",
+      "bytes": 1154,
+      "classification": "public-upstream-report-fixture-unverified-origin"
+    },
+    {
+      "file": "270.xml",
+      "source_repository": "https://github.com/danielsen/DmarcRua",
+      "source_commit": "fd60bebf228b25d1e03aba30fad0d3b826deeee9",
+      "source_path": "dev/testing/resources/dmarc/aggregate/2924ed5466ea4972a3ef080b595f18f9.xml",
+      "url": "https://github.com/danielsen/DmarcRua/blob/fd60bebf228b25d1e03aba30fad0d3b826deeee9/dev/testing/resources/dmarc/aggregate/2924ed5466ea4972a3ef080b595f18f9.xml",
+      "sha256": "2b75ba309852610dc4e3db02facbb1696793984fec81d59a3a1d05e341ddd860",
+      "bytes": 11580,
+      "classification": "public-upstream-report-fixture-unverified-origin"
+    },
+    {
+      "file": "271.xml",
+      "source_repository": "https://github.com/danielsen/DmarcRua",
+      "source_commit": "fd60bebf228b25d1e03aba30fad0d3b826deeee9",
+      "source_path": "dev/testing/resources/dmarc/aggregate/ee5725b57a8546cbb0c80bec46f7b260.xml",
+      "url": "https://github.com/danielsen/DmarcRua/blob/fd60bebf228b25d1e03aba30fad0d3b826deeee9/dev/testing/resources/dmarc/aggregate/ee5725b57a8546cbb0c80bec46f7b260.xml",
+      "sha256": "32b8ccd91ef002459e430630046e6e9a4571fb4de9b5b983315de887df7da11d",
+      "bytes": 188855,
+      "classification": "public-upstream-report-fixture-unverified-origin"
+    },
+    {
+      "file": "272.xml",
+      "source_repository": "https://github.com/danielsen/DmarcRua",
+      "source_commit": "fd60bebf228b25d1e03aba30fad0d3b826deeee9",
+      "source_path": "dev/testing/resources/dmarc/aggregate/7fb6c6eab95b4507ab12fae6ebaeb733.xml",
+      "url": "https://github.com/danielsen/DmarcRua/blob/fd60bebf228b25d1e03aba30fad0d3b826deeee9/dev/testing/resources/dmarc/aggregate/7fb6c6eab95b4507ab12fae6ebaeb733.xml",
+      "sha256": "34c9c114d1f949ae36d7942a5dc28f2ba58e6c59334a72acb467843218f34c56",
+      "bytes": 2486,
+      "classification": "public-upstream-report-fixture-unverified-origin"
+    },
+    {
+      "file": "273.xml",
+      "source_repository": "https://github.com/danielsen/DmarcRua",
+      "source_commit": "fd60bebf228b25d1e03aba30fad0d3b826deeee9",
+      "source_path": "dev/testing/resources/dmarc/aggregate/3fb605be285041a485be3415a3918df9.xml",
+      "url": "https://github.com/danielsen/DmarcRua/blob/fd60bebf228b25d1e03aba30fad0d3b826deeee9/dev/testing/resources/dmarc/aggregate/3fb605be285041a485be3415a3918df9.xml",
+      "sha256": "351d3776acd1fbde2d1d8c33aa156e9f28aeb5867d9a6f5c6a19dc8b64c4884a",
+      "bytes": 1251,
+      "classification": "public-upstream-report-fixture-unverified-origin"
+    },
+    {
+      "file": "274.xml",
+      "source_repository": "https://github.com/danielsen/DmarcRua",
+      "source_commit": "fd60bebf228b25d1e03aba30fad0d3b826deeee9",
+      "source_path": "dev/testing/resources/dmarc/aggregate/1ccf0e6ccc274fb59f7b707e732b64d2.xml",
+      "url": "https://github.com/danielsen/DmarcRua/blob/fd60bebf228b25d1e03aba30fad0d3b826deeee9/dev/testing/resources/dmarc/aggregate/1ccf0e6ccc274fb59f7b707e732b64d2.xml",
+      "sha256": "35fcf0a5130aa407516234e35cfcb1e1bfa1ac1ae863549b865bd774c978223a",
+      "bytes": 2497,
+      "classification": "public-upstream-report-fixture-unverified-origin"
+    },
+    {
+      "file": "275.xml",
+      "source_repository": "https://github.com/danielsen/DmarcRua",
+      "source_commit": "fd60bebf228b25d1e03aba30fad0d3b826deeee9",
+      "source_path": "dev/testing/resources/dmarc/aggregate/19bb0671314245b1aee25f8b3792f8a2.xml",
+      "url": "https://github.com/danielsen/DmarcRua/blob/fd60bebf228b25d1e03aba30fad0d3b826deeee9/dev/testing/resources/dmarc/aggregate/19bb0671314245b1aee25f8b3792f8a2.xml",
+      "sha256": "36326459b85cc8b871077fd1715abdced4404211bb8dea0c25003e0c359d20ef",
+      "bytes": 1394,
+      "classification": "public-upstream-report-fixture-unverified-origin"
+    },
+    {
+      "file": "276.xml",
+      "source_repository": "https://github.com/danielsen/DmarcRua",
+      "source_commit": "fd60bebf228b25d1e03aba30fad0d3b826deeee9",
+      "source_path": "dev/testing/resources/dmarc/aggregate/3065d1e822d04100982be0fc490abaea.xml",
+      "url": "https://github.com/danielsen/DmarcRua/blob/fd60bebf228b25d1e03aba30fad0d3b826deeee9/dev/testing/resources/dmarc/aggregate/3065d1e822d04100982be0fc490abaea.xml",
+      "sha256": "36aa2f6d7593b01b9d93dee363bbd27a2b8316ef4701291515b0783d7b4bcea9",
+      "bytes": 2600,
+      "classification": "public-upstream-report-fixture-unverified-origin"
+    },
+    {
+      "file": "277.xml",
+      "source_repository": "https://github.com/danielsen/DmarcRua",
+      "source_commit": "fd60bebf228b25d1e03aba30fad0d3b826deeee9",
+      "source_path": "dev/testing/resources/dmarc/aggregate/9bf4107a1a2d4f38bbe373cbaa817b4d.xml",
+      "url": "https://github.com/danielsen/DmarcRua/blob/fd60bebf228b25d1e03aba30fad0d3b826deeee9/dev/testing/resources/dmarc/aggregate/9bf4107a1a2d4f38bbe373cbaa817b4d.xml",
+      "sha256": "3cbd5feaeb112cad305b70a86d9d982a43de015917ad8cf0af791683a7349a08",
+      "bytes": 1420,
+      "classification": "public-upstream-report-fixture-unverified-origin"
+    },
+    {
+      "file": "278.xml",
+      "source_repository": "https://github.com/danielsen/DmarcRua",
+      "source_commit": "fd60bebf228b25d1e03aba30fad0d3b826deeee9",
+      "source_path": "dev/testing/resources/dmarc/aggregate/bde0667163f041fc8f734ab649f2de46.xml",
+      "url": "https://github.com/danielsen/DmarcRua/blob/fd60bebf228b25d1e03aba30fad0d3b826deeee9/dev/testing/resources/dmarc/aggregate/bde0667163f041fc8f734ab649f2de46.xml",
+      "sha256": "3f2fdc6aa1b47535e545db78be853b79e54bdb279e36b1e464443e837233c1bd",
+      "bytes": 1564,
+      "classification": "public-upstream-report-fixture-unverified-origin"
+    },
+    {
+      "file": "279.xml",
+      "source_repository": "https://github.com/danielsen/DmarcRua",
+      "source_commit": "fd60bebf228b25d1e03aba30fad0d3b826deeee9",
+      "source_path": "dev/testing/resources/dmarc/aggregate/c96cd90e77e4415f8edc9a686ce596bb.xml",
+      "url": "https://github.com/danielsen/DmarcRua/blob/fd60bebf228b25d1e03aba30fad0d3b826deeee9/dev/testing/resources/dmarc/aggregate/c96cd90e77e4415f8edc9a686ce596bb.xml",
+      "sha256": "3fb6dd8e4f4bf4fb2fcd10273c960284c7d14a1e2e73ea478509140cbef9a8fd",
+      "bytes": 13997,
+      "classification": "public-upstream-report-fixture-unverified-origin"
+    },
+    {
+      "file": "280.xml",
+      "source_repository": "https://github.com/danielsen/DmarcRua",
+      "source_commit": "fd60bebf228b25d1e03aba30fad0d3b826deeee9",
+      "source_path": "dev/testing/resources/dmarc/aggregate/dmarc20namespace.xml",
+      "url": "https://github.com/danielsen/DmarcRua/blob/fd60bebf228b25d1e03aba30fad0d3b826deeee9/dev/testing/resources/dmarc/aggregate/dmarc20namespace.xml",
+      "sha256": "4690cb571c6104d76722979d29341af995dbdb307994772627fbee6db9b8b4d8",
+      "bytes": 2412,
+      "classification": "public-upstream-report-fixture-unverified-origin"
+    },
+    {
+      "file": "281.xml",
+      "source_repository": "https://github.com/danielsen/DmarcRua",
+      "source_commit": "fd60bebf228b25d1e03aba30fad0d3b826deeee9",
+      "source_path": "dev/testing/resources/dmarc/aggregate/d22215d007d746dfad7dc6ee8086b55a.xml",
+      "url": "https://github.com/danielsen/DmarcRua/blob/fd60bebf228b25d1e03aba30fad0d3b826deeee9/dev/testing/resources/dmarc/aggregate/d22215d007d746dfad7dc6ee8086b55a.xml",
+      "sha256": "56060c537715a9dabcc145896a298eb4c2d93fd2fb3219a372aad8b3bbb01891",
+      "bytes": 1622,
+      "classification": "public-upstream-report-fixture-unverified-origin"
+    },
+    {
+      "file": "282.xml",
+      "source_repository": "https://github.com/danielsen/DmarcRua",
+      "source_commit": "fd60bebf228b25d1e03aba30fad0d3b826deeee9",
+      "source_path": "dev/testing/resources/dmarc/aggregate/c7a8e82cfb0d48fdb9266ac9251914c9.xml",
+      "url": "https://github.com/danielsen/DmarcRua/blob/fd60bebf228b25d1e03aba30fad0d3b826deeee9/dev/testing/resources/dmarc/aggregate/c7a8e82cfb0d48fdb9266ac9251914c9.xml",
+      "sha256": "5646c57fd626e19c775bcb2cb1bb8abe7513eaeaed0283f74acfd75baea1102e",
+      "bytes": 1988,
+      "classification": "public-upstream-report-fixture-unverified-origin"
+    },
+    {
+      "file": "283.xml",
+      "source_repository": "https://github.com/danielsen/DmarcRua",
+      "source_commit": "fd60bebf228b25d1e03aba30fad0d3b826deeee9",
+      "source_path": "dev/testing/resources/dmarc/aggregate/1f76ded9e4314db7a7cd39c6051b1eaa.xml",
+      "url": "https://github.com/danielsen/DmarcRua/blob/fd60bebf228b25d1e03aba30fad0d3b826deeee9/dev/testing/resources/dmarc/aggregate/1f76ded9e4314db7a7cd39c6051b1eaa.xml",
+      "sha256": "5ca68020ae5a187e46ac4e59c70a9766fd8541a15bd517e42bcfdbb71f41624e",
+      "bytes": 1241,
+      "classification": "public-upstream-report-fixture-unverified-origin"
+    },
+    {
+      "file": "284.xml",
+      "source_repository": "https://github.com/danielsen/DmarcRua",
+      "source_commit": "fd60bebf228b25d1e03aba30fad0d3b826deeee9",
+      "source_path": "dev/testing/resources/dmarc/aggregate/ad35c16034354d76b1a469f6d22f05b7.xml",
+      "url": "https://github.com/danielsen/DmarcRua/blob/fd60bebf228b25d1e03aba30fad0d3b826deeee9/dev/testing/resources/dmarc/aggregate/ad35c16034354d76b1a469f6d22f05b7.xml",
+      "sha256": "5d0c27b901ed09c219302a64c647735879432c9250dc982e7a091dcd95573b5d",
+      "bytes": 9895,
+      "classification": "public-upstream-report-fixture-unverified-origin"
+    },
+    {
+      "file": "285.xml",
+      "source_repository": "https://github.com/danielsen/DmarcRua",
+      "source_commit": "fd60bebf228b25d1e03aba30fad0d3b826deeee9",
+      "source_path": "dev/testing/resources/dmarc/aggregate/269ce258a9ab4588bf40c7fd68ac32d7.xml",
+      "url": "https://github.com/danielsen/DmarcRua/blob/fd60bebf228b25d1e03aba30fad0d3b826deeee9/dev/testing/resources/dmarc/aggregate/269ce258a9ab4588bf40c7fd68ac32d7.xml",
+      "sha256": "614214adc08f50c07e4257f4c2760ec5f92ee7bad93fdef899c2c2d7cb75dc24",
+      "bytes": 28205,
+      "classification": "public-upstream-report-fixture-unverified-origin"
+    },
+    {
+      "file": "286.xml",
+      "source_repository": "https://github.com/danielsen/DmarcRua",
+      "source_commit": "fd60bebf228b25d1e03aba30fad0d3b826deeee9",
+      "source_path": "dev/testing/resources/dmarc/aggregate/bc0101757f934391942697e270123142.xml",
+      "url": "https://github.com/danielsen/DmarcRua/blob/fd60bebf228b25d1e03aba30fad0d3b826deeee9/dev/testing/resources/dmarc/aggregate/bc0101757f934391942697e270123142.xml",
+      "sha256": "6615d22153f5b4fb07b98a4e10481fd5dc2d1e38f041593d16666af0580dc334",
+      "bytes": 3003,
+      "classification": "public-upstream-report-fixture-unverified-origin"
+    },
+    {
+      "file": "287.xml",
+      "source_repository": "https://github.com/danielsen/DmarcRua",
+      "source_commit": "fd60bebf228b25d1e03aba30fad0d3b826deeee9",
+      "source_path": "dev/testing/resources/dmarc/aggregate/5f056162c9e14c77bcbd797b18932a08.xml",
+      "url": "https://github.com/danielsen/DmarcRua/blob/fd60bebf228b25d1e03aba30fad0d3b826deeee9/dev/testing/resources/dmarc/aggregate/5f056162c9e14c77bcbd797b18932a08.xml",
+      "sha256": "70e40de62c8faf6399f6bb4bdeb4b2621c844d173412f0279c1033f9baceb2e7",
+      "bytes": 1903,
+      "classification": "public-upstream-report-fixture-unverified-origin"
+    },
+    {
+      "file": "288.xml",
+      "source_repository": "https://github.com/danielsen/DmarcRua",
+      "source_commit": "fd60bebf228b25d1e03aba30fad0d3b826deeee9",
+      "source_path": "dev/testing/resources/dmarc/aggregate/4ce7f43b3596469f83008cd2de49bfa9.xml",
+      "url": "https://github.com/danielsen/DmarcRua/blob/fd60bebf228b25d1e03aba30fad0d3b826deeee9/dev/testing/resources/dmarc/aggregate/4ce7f43b3596469f83008cd2de49bfa9.xml",
+      "sha256": "723a5d4848147d1dfb5349a1069d1baf9fd114c1f4578dfea28b1505faf8b549",
+      "bytes": 1561,
+      "classification": "public-upstream-report-fixture-unverified-origin"
+    },
+    {
+      "file": "289.xml",
+      "source_repository": "https://github.com/danielsen/DmarcRua",
+      "source_commit": "fd60bebf228b25d1e03aba30fad0d3b826deeee9",
+      "source_path": "dev/testing/resources/dmarc/aggregate/28e28a4b21984487ac9f0c6daddb9170.xml",
+      "url": "https://github.com/danielsen/DmarcRua/blob/fd60bebf228b25d1e03aba30fad0d3b826deeee9/dev/testing/resources/dmarc/aggregate/28e28a4b21984487ac9f0c6daddb9170.xml",
+      "sha256": "7bba2c6a7fe6b60eaf3381409b88f4b4cccb8bf3e3315191d0c4f1a1babc55bf",
+      "bytes": 1551,
+      "classification": "public-upstream-report-fixture-unverified-origin"
+    },
+    {
+      "file": "290.xml",
+      "source_repository": "https://github.com/danielsen/DmarcRua",
+      "source_commit": "fd60bebf228b25d1e03aba30fad0d3b826deeee9",
+      "source_path": "dev/testing/resources/dmarc/aggregate/621041b462f3450ab6dc25b2f22db160.xml",
+      "url": "https://github.com/danielsen/DmarcRua/blob/fd60bebf228b25d1e03aba30fad0d3b826deeee9/dev/testing/resources/dmarc/aggregate/621041b462f3450ab6dc25b2f22db160.xml",
+      "sha256": "831fa0209ff3d4ca480815eb2a93d634fc704877bfe8939c8e2c6c23ec517404",
+      "bytes": 4612,
+      "classification": "public-upstream-report-fixture-unverified-origin"
+    },
+    {
+      "file": "291.xml",
+      "source_repository": "https://github.com/danielsen/DmarcRua",
+      "source_commit": "fd60bebf228b25d1e03aba30fad0d3b826deeee9",
+      "source_path": "dev/testing/resources/dmarc/aggregate/TestFeedback9.xml",
+      "url": "https://github.com/danielsen/DmarcRua/blob/fd60bebf228b25d1e03aba30fad0d3b826deeee9/dev/testing/resources/dmarc/aggregate/TestFeedback9.xml",
+      "sha256": "9bbacb9932e20c97cf8080293552cd8af2702bd13782ed65066027604a5b853f",
+      "bytes": 8934,
+      "classification": "public-upstream-report-fixture-unverified-origin"
+    },
+    {
+      "file": "292.xml",
+      "source_repository": "https://github.com/danielsen/DmarcRua",
+      "source_commit": "fd60bebf228b25d1e03aba30fad0d3b826deeee9",
+      "source_path": "dev/testing/resources/dmarc/aggregate/b3b58395d8174108b1d502b7583ea3ec.xml",
+      "url": "https://github.com/danielsen/DmarcRua/blob/fd60bebf228b25d1e03aba30fad0d3b826deeee9/dev/testing/resources/dmarc/aggregate/b3b58395d8174108b1d502b7583ea3ec.xml",
+      "sha256": "9c22c2a700d7207f6552fa9f6feb91ceaa7a6a422e801357c08d012eb18084ca",
+      "bytes": 7049,
+      "classification": "public-upstream-report-fixture-unverified-origin"
+    },
+    {
+      "file": "293.xml",
+      "source_repository": "https://github.com/danielsen/DmarcRua",
+      "source_commit": "fd60bebf228b25d1e03aba30fad0d3b826deeee9",
+      "source_path": "dev/testing/resources/dmarc/aggregate/3f50d1f962834e918b5bf5ddc8c5b850.xml",
+      "url": "https://github.com/danielsen/DmarcRua/blob/fd60bebf228b25d1e03aba30fad0d3b826deeee9/dev/testing/resources/dmarc/aggregate/3f50d1f962834e918b5bf5ddc8c5b850.xml",
+      "sha256": "a2ac5894dbbd69655481d2f090bacf449ece68e153dc569e011c5773443fe6ee",
+      "bytes": 1429,
+      "classification": "public-upstream-report-fixture-unverified-origin"
+    },
+    {
+      "file": "294.xml",
+      "source_repository": "https://github.com/danielsen/DmarcRua",
+      "source_commit": "fd60bebf228b25d1e03aba30fad0d3b826deeee9",
+      "source_path": "dev/testing/resources/dmarc/aggregate/165dc137110443c7925a02d59511f050.xml",
+      "url": "https://github.com/danielsen/DmarcRua/blob/fd60bebf228b25d1e03aba30fad0d3b826deeee9/dev/testing/resources/dmarc/aggregate/165dc137110443c7925a02d59511f050.xml",
+      "sha256": "ad8f202d609123bdf47382ee1f0443a00dbd3494679cecbe0101ebb8566036b8",
+      "bytes": 1941,
+      "classification": "public-upstream-report-fixture-unverified-origin"
+    },
+    {
+      "file": "295.xml",
+      "source_repository": "https://github.com/danielsen/DmarcRua",
+      "source_commit": "fd60bebf228b25d1e03aba30fad0d3b826deeee9",
+      "source_path": "dev/testing/resources/dmarc/aggregate/910e99c99ce04e138fc39c19935e28f4.xml",
+      "url": "https://github.com/danielsen/DmarcRua/blob/fd60bebf228b25d1e03aba30fad0d3b826deeee9/dev/testing/resources/dmarc/aggregate/910e99c99ce04e138fc39c19935e28f4.xml",
+      "sha256": "aff912c0dda2873bf3cfa076b8ea771154696b84f39a5842d132d1d89a2cf588",
+      "bytes": 8991,
+      "classification": "public-upstream-report-fixture-unverified-origin"
+    },
+    {
+      "file": "296.xml",
+      "source_repository": "https://github.com/danielsen/DmarcRua",
+      "source_commit": "fd60bebf228b25d1e03aba30fad0d3b826deeee9",
+      "source_path": "dev/testing/resources/dmarc/aggregate/6f4f5365985f4608854ee09cb563c31b.xml",
+      "url": "https://github.com/danielsen/DmarcRua/blob/fd60bebf228b25d1e03aba30fad0d3b826deeee9/dev/testing/resources/dmarc/aggregate/6f4f5365985f4608854ee09cb563c31b.xml",
+      "sha256": "b9a609a7e0439f563f16bc2e8fb07f333544087f755d29bc0156ceaacca38844",
+      "bytes": 14511,
+      "classification": "public-upstream-report-fixture-unverified-origin"
+    },
+    {
+      "file": "297.xml",
+      "source_repository": "https://github.com/danielsen/DmarcRua",
+      "source_commit": "fd60bebf228b25d1e03aba30fad0d3b826deeee9",
+      "source_path": "dev/testing/resources/dmarc/aggregate/563e533792eb4bbe8429f22b3c55ac20.xml",
+      "url": "https://github.com/danielsen/DmarcRua/blob/fd60bebf228b25d1e03aba30fad0d3b826deeee9/dev/testing/resources/dmarc/aggregate/563e533792eb4bbe8429f22b3c55ac20.xml",
+      "sha256": "cf4c41fbc1a4742b23589cbf685633f2e15033685d4cd51ea1308f0658308c6c",
+      "bytes": 2619,
+      "classification": "public-upstream-report-fixture-unverified-origin"
+    },
+    {
+      "file": "298.xml",
+      "source_repository": "https://github.com/danielsen/DmarcRua",
+      "source_commit": "fd60bebf228b25d1e03aba30fad0d3b826deeee9",
+      "source_path": "dev/testing/resources/dmarc/aggregate/dmarc1namespace.xml",
+      "url": "https://github.com/danielsen/DmarcRua/blob/fd60bebf228b25d1e03aba30fad0d3b826deeee9/dev/testing/resources/dmarc/aggregate/dmarc1namespace.xml",
+      "sha256": "dc2ff2d4d0668e24dde7fdbd9c2647c9c9974aa1ea6b6e687534f3450436c52d",
+      "bytes": 8972,
+      "classification": "public-upstream-nonconforming-fixture",
+      "review": "The namespace is http//dmarc.org/dmarc-xml/0.1 (missing colon), not an accepted DMARC namespace."
+    },
+    {
+      "file": "299.xml",
+      "source_repository": "https://github.com/danielsen/DmarcRua",
+      "source_commit": "fd60bebf228b25d1e03aba30fad0d3b826deeee9",
+      "source_path": "dev/testing/resources/dmarc/aggregate/fa12ae09dfb3468dad212728cb9cf00b.xml",
+      "url": "https://github.com/danielsen/DmarcRua/blob/fd60bebf228b25d1e03aba30fad0d3b826deeee9/dev/testing/resources/dmarc/aggregate/fa12ae09dfb3468dad212728cb9cf00b.xml",
+      "sha256": "e1081c55fdb17f96ba4942740f9c37b82a8e0d8c9fbf577b2cc782703a50cc73",
+      "bytes": 1829,
+      "classification": "public-upstream-report-fixture-unverified-origin"
+    },
+    {
+      "file": "300.xml",
+      "source_repository": "https://github.com/danielsen/DmarcRua",
+      "source_commit": "fd60bebf228b25d1e03aba30fad0d3b826deeee9",
+      "source_path": "dev/testing/resources/dmarc/aggregate/10e23d54c02e4258af6bf3462bf02c29.xml",
+      "url": "https://github.com/danielsen/DmarcRua/blob/fd60bebf228b25d1e03aba30fad0d3b826deeee9/dev/testing/resources/dmarc/aggregate/10e23d54c02e4258af6bf3462bf02c29.xml",
+      "sha256": "f4acb57f91a6443e9299f29026f539224d990bf9ac73618308b0bd8b1c317025",
+      "bytes": 1408,
+      "classification": "public-upstream-report-fixture-unverified-origin"
+    }
+  ]
+}

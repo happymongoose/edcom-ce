@@ -34,6 +34,7 @@ GUIDANCE = {
  'dkim': 'https://www.rfc-editor.org/rfc/rfc6376',
  'dmarc': 'https://support.google.com/mail/answer/81126',
  'spamhaus': 'https://check.spamhaus.org/',
+ 'spamcop': 'https://www.spamcop.net/bl.shtml',
  'spamhaus_setup': 'https://docs.spamhaus.com/datasets/docs/source/70-access-methods/data-query-service/000-intro.html',
 }
 STATES = {'pass','warning','failure','unknown','unavailable','not configured','stale','not applicable'}
@@ -48,7 +49,7 @@ def domain(value):
     raise ValueError('An IP address is not a domain')
 
 def validate(doc):
-    if not isinstance(doc,dict) or set(doc)-{'format','enabled','owner_cid','ips','senders','tracking','spamhaus_dqs_key','spf_baselines','owned_domains','dkim_selectors'}:
+    if not isinstance(doc,dict) or set(doc)-{'format','enabled','owner_cid','ips','senders','tracking','spamhaus_dqs_key','spf_baselines','owned_domains','dkim_selectors','spamcop_enabled'}:
         raise ValueError('Unknown monitoring settings')
     if doc.get('format')!=1 or type(doc.get('enabled')) is not bool:
         raise ValueError('Invalid monitoring format')
@@ -92,6 +93,7 @@ def validate(doc):
     key=doc.get('spamhaus_dqs_key','')
     if key and (not isinstance(key,str) or not re.fullmatch(r'[a-zA-Z0-9]{26}',key)):
         raise ValueError('Invalid DQS key')
+    if 'spamcop_enabled' in doc and type(doc['spamcop_enabled']) is not bool:raise ValueError('Invalid SpamCop setting')
     return doc
 
 def configuration(path=None):
@@ -307,6 +309,7 @@ def blocklist_checks(config,lookup):
             title='Blocklist listing detected' if status=='failure' else 'No listing observed' if status=='pass' else 'Blocklist lookup unavailable'
             action='Investigate the cause and use the official provider review/removal process.' if status=='failure' else 'Retry using supported provider access.' if status=='unavailable' else ''
         rows.append(observation('spamhaus:'+zone+':'+asset,asset,'blocklists',status,title,evidence,action,link='spamhaus'))
+    if config.get('spamcop_enabled'):rows.extend(spamcop_checks(config,lookup))
     return rows
 
 def acceptance_check(config,path=None,now=None):
@@ -468,4 +471,42 @@ def collect(config,groups):
         except Exception:
             rows.append(observation('operations-health','EDCOM/Velocity','operations','unknown','Operational audit unavailable',{},
                 'Review the bounded read-only audit; no delivery or contact changes were attempted.'))
+    if 'operations' in groups:
+        try:
+            from .delivery_trends import collect as delivery_trends
+            with open_db() as db:
+                with db.transaction():
+                    db.execute('SET TRANSACTION ISOLATION LEVEL REPEATABLE READ READ ONLY')
+                    db.execute("SET LOCAL statement_timeout='5s'")
+                    trends=delivery_trends(db,config['owner_cid'])
+            mentions=sum(x['current'] for x in trends['blocklist_references'])
+            rows.append(observation('delivery-trends','Recorded delivery feedback','operations',
+                'unknown' if not trends['complete'] else 'warning' if mentions else 'unknown' if not trends['rows'] else 'warning' if any(x['current']['permanent'] for x in trends['rows']) else 'pass',
+                'Delivery feedback trends and blocklist references',trends,
+                'Review recorded delivery errors and the official blocklist checker; a reference does not independently confirm a current listing.' if mentions else 'Compare recorded feedback between windows; missing data does not establish successful delivery.'))
+        except Exception:
+            rows.append(observation('delivery-trends','Recorded delivery feedback','operations','unavailable',
+                'Delivery trends could not be collected',{},'Review bounded statistics collection; other operational checks remain independent.'))
     return {row['key']:row for row in rows}.values()
+
+
+def spamcop_checks(config,lookup):
+    try:
+        controls=(lookup.records('2.0.0.127.bl.spamcop.net','A')==['127.0.0.2'] and lookup.records('1.0.0.127.bl.spamcop.net','A')==[])
+    except ProbeError:controls=False
+    rows=[]
+    for asset in config['ips']:
+        ip=ipaddress.ip_address(asset)
+        evidence={'provider':'SpamCop','known_controls_passed':controls,'queries_performed':False}
+        if ip.version!=4:status='not applicable';title='SpamCop IPv6 checks are not supported'
+        elif not controls:status='unavailable';title='SpamCop control checks failed; listing status is unknown'
+        else:
+            try:
+                codes=lookup.records('.'.join(reversed(asset.split('.')))+'.bl.spamcop.net','A')
+                status='pass' if not codes else 'failure' if set(codes)=={'127.0.0.2'} else 'unavailable'
+                evidence.update(return_codes=codes,queries_performed=True)
+            except ProbeError:status='unavailable'
+            title='SpamCop listing detected' if status=='failure' else 'No SpamCop listing observed' if status=='pass' else 'SpamCop lookup could not be verified'
+        rows.append(observation('spamcop:'+asset,asset,'blocklists',status,title,evidence,
+            'Review the provider result and official guidance. This check does not establish Spamhaus status or Inbox placement.' if status!='pass' else '',link='spamcop'))
+    return rows

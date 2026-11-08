@@ -230,7 +230,8 @@ def tick(config=None,runner=None,at=None):
                 db.execute('update deliverability_monitor_state set data=%s where owner_cid=%s',state,owner)
             try:
                 with bounded():observations=list(runner(config,groups))
-                if len(observations)>100 or len({x['key'] for x in observations})!=len(observations):
+                if (len(observations)>100 or len({x['key'] for x in observations})!=len(observations)
+                        or any(x['key']=='monitor-execution' for x in observations)):
                     raise ValueError('Invalid monitoring observations')
                 status='partial' if any(x['status'] in ('unknown','unavailable') for x in observations) else 'completed'
                 observations.append(checks.observation('monitor-execution','EDCOM monitor','operations','pass','Monitoring process completed within its limits',{'scope':'Execution health only'}))

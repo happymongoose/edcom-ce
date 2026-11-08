@@ -243,3 +243,15 @@ class TestDeliverabilityMonitor(test_base.TestBase):
         result=m.overview(self.db,self.owner,at)
         self.assertEqual(next(row for row in result['observations'] if row['key']=='sender-queue')['status'],'unknown')
         self.assertTrue(result['attention_required'])
+
+    def test_reserved_execution_identity_fails_closed_without_orphaned_run(self):
+        result=self.run_tick([self.finding('pass',key='monitor-execution')])
+        self.assertEqual(result['status'],'failed')
+        state=self.db.single('select data from deliverability_monitor_state where owner_cid=%s',self.owner)
+        self.assertIsNone(state['active_run_id'])
+        self.assertEqual(state['last_error'],'bounded_execution_failed')
+        records=list(self.db.execute('select check_key,data from deliverability_monitor_observations where owner_cid=%s and run_id=%s',self.owner,result['id']))
+        self.assertEqual(len(records),1)
+        self.assertEqual(records[0][0],'monitor-execution')
+        self.assertEqual(records[0][1]['status'],'unknown')
+        self.assertEqual(self.db.single("select count(*) from deliverability_monitor_runs where owner_cid=%s and status='running'",self.owner),0)
