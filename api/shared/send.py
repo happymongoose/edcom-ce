@@ -669,8 +669,10 @@ def choose_backend(
     sparkpost: Dict[str, JsonObj],
     easylink: Dict[str, JsonObj],
     smtprelays: Dict[str, JsonObj],
-    debuglogs: Dict[str, JsonObj],
+    debuglogs: Dict[str, JsonObj] | None = None,
 ) -> Tuple[JsonObj | None, str | None]:
+    # Debug routes were added after the legacy funnel caller. Preserve its API.
+    debuglogs = debuglogs or {}
     obj = None
     settingsid = None
     for rule in route["published"]["rules"]:
