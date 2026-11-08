@@ -36,8 +36,8 @@ afterEach(() => {
   else delete window.localStorage;
   jest.resetAllMocks();
 });
-async function mount() {
-  ReactDOM.render(<Automation history={{location: {search: ''}, push: jest.fn()}} match={{params: {id: 'test'}}} />, container);
+async function mount(extra = {}) {
+  ReactDOM.render(<Automation history={{location: {search: ''}, push: jest.fn()}} match={{params: {id: 'test'}}} {...extra} />, container);
   await tick();
 }
 async function save() {click(button(container, 'Save')); await tick();}
@@ -133,4 +133,28 @@ it('validates an activity email without submitting or saving the automation form
   expect(input.reportValidity).toHaveBeenCalledTimes(1);
   expect(axios.post).not.toHaveBeenCalled();
   expect(axios.patch).not.toHaveBeenCalled();
+});
+
+
+it('cancels history-search Enter without saving, while explicit Save still works',async()=>{
+  await mount({loggedInImpersonate:'owned-customer',user:{admin:true}});
+  click(container.querySelector('#automation-editor-tab-activity'));
+  const input=container.querySelector('[aria-label="Search automation history by email"]');
+  const sort=container.querySelector('[aria-label="Sort automation history"]');
+  expect(input).not.toBe(null);
+  // jsdom 9 ignores explicit form ownership; assert the boundary declaration here,
+  // then exercise native cancellation and verify the real Chrome journey separately.
+  expect(input.getAttribute('form')).toBe('automation-history-filters');
+  expect(sort.getAttribute('form')).toBe('automation-history-filters');
+  TestUtils.Simulate.change(input,{target:{value:'not-an-email'}});
+  const event=new KeyboardEvent('keydown',{key:'Enter',bubbles:true,cancelable:true});
+  input.dispatchEvent(event);
+  expect(event.defaultPrevented).toBe(true);
+  await tick();
+  expect(axios.patch).not.toHaveBeenCalled();
+  expect(axios.post).not.toHaveBeenCalled();
+  expect(dialog()).toBe(null);
+  await save();
+  expect(axios.patch).toHaveBeenCalledTimes(1);
+  expect(dialog().textContent).toContain('Saving does not update the live automation');
 });

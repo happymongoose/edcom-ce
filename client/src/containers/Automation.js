@@ -1868,15 +1868,20 @@ class Automation extends Component {
               <div className="flex-items space-between" style={{marginBottom: '12px', gap: '12px'}}>
                 <div style={{width: '360px', maxWidth: '100%'}}>
                   <FormControl
-                    type="text"
+                    type="search"
+                    form="automation-history-filters"
+                    aria-label="Search automation history by email"
                     placeholder="Search contacts by email"
                     value={this.state.historyContactSearch}
                     onChange={this.historyContactSearchChange}
+                    onKeyDown={event=>{if(event.key==='Enter')event.preventDefault();}}
                   />
                 </div>
                 <div style={{width: '220px', maxWidth: '100%'}}>
                   <FormControl
                     componentClass="select"
+                    form="automation-history-filters"
+                    aria-label="Sort automation history"
                     value={this.state.historyContactSort}
                     onChange={this.historyContactSortChange}
                   >
