@@ -1,5 +1,5 @@
 """Operator-only DKIM staging; no DNS edits, key activation or delivery actions."""
-import base64,hashlib,json,re
+import base64,hashlib,json,re,copy
 from datetime import datetime,timezone
 from pathlib import Path
 from Crypto.PublicKey import RSA
@@ -42,6 +42,19 @@ def public(plan):
         records.append({'domain':name,'name':chosen+'._domainkey.'+name,'type':'TXT','value':expected,'previous_selector':entry['previous_selector'],'key_bits':2048})
     return {'created_at':plan['created_at'],'records':records,'activation_performed':False,
       'instructions':'Add these new TXT records alongside the existing signing records. Keep the old records. EDCOM will check publication; switching active signing still needs a verified operator rollout and a received-email check.'}
+def candidate_settings(plan,active_settings,lookup):
+    records=public(plan)['records']
+    if fingerprint(active_settings)!=plan['source_fingerprint']:raise ValueError('active_settings_changed')
+    for row in records:
+        if lookup.records(row['name'],'TXT')!=[row['value']]:raise ValueError('dns_not_published')
+    candidate=copy.deepcopy(active_settings)
+    for name,entry in plan['entries'].items():
+        candidate['entries'][name].update({k:entry[k] for k in ('private','selector','txtvalue')})
+    return candidate
+def activated(plan,settings):
+    return bool(plan.get('activated_at') and plan.get('active_fingerprint')==fingerprint(settings)
+        and all(settings.get('entries',{}).get(name,{}).get(k)==entry[k]
+                for name,entry in plan['entries'].items() for k in ('private','selector','txtvalue')))
 def observation(config,lookup,make,active_settings=None):
     if not PLAN.exists():return None
     if PLAN.is_symlink() or not PLAN.is_file() or PLAN.stat().st_size>32768:raise ValueError('invalid_plan_file')
@@ -57,7 +70,8 @@ def observation(config,lookup,make,active_settings=None):
                 db.execute('SET TRANSACTION READ ONLY')
                 db.execute("SET LOCAL statement_timeout='5s'")
                 active_settings=db.single('select data from dkimentries where cid=%s',config['owner_cid']) or {}
-    result['source_current']=fingerprint(active_settings)==plan['source_fingerprint']
+    result['activation_performed']=activated(plan,active_settings)
+    result['source_current']=result['activation_performed'] or fingerprint(active_settings)==plan['source_fingerprint']
     if not result['source_current']:
         result['all_published']=False
         return make('dkim-rotation','Email signing upgrade','dns','warning',
@@ -68,6 +82,11 @@ def observation(config,lookup,make,active_settings=None):
         # Exact generated record is intentional: this is staged publication proof.
         row['published']=records==[row['value']]
     result['all_published']=all(row['published'] for row in result['records'])
+    if result['activation_performed']:
+        return make('dkim-rotation','Email signing upgrade','dns','pass' if result['all_published'] else 'failure',
+            'Stronger signing keys are active and published' if result['all_published'] else 'Active signing records are missing from DNS',
+            result,'Keep the old public records while historical emails may still be verified.' if result['all_published']
+            else 'Restore the active public signing records and verify received email signatures.')
     return make('dkim-rotation','Email signing upgrade','dns','warning',
         'New signing records are published; activation is pending' if result['all_published'] else 'New signing records need publishing',result,
         'The server administrator can verify and activate the prepared keys.' if result['all_published'] else 'Ask the DNS owner to add the prepared TXT records. Keep all existing signing records.')

@@ -87,9 +87,20 @@ export function frameRuntime(makeSession) {
           ['font',['bold','italic','underline','clear']],
           ['color',['color']],
           ['para',['ul','ol','paragraph']],
-          ['insert',['link','picture','table']],
+          ['insert',['link','library','table']],
           ['view',['codeview']]
         ],
+        buttons:{library:function(context){
+          return window.jQuery.summernote.ui.button({
+            contents:'Image library',tooltip:'Insert image from library',
+            click:function(){
+              if(readOnly)return;
+              context.invoke('editor.saveRange');
+              var id=String(++uploadSequence);pending[id]=true;
+              send('library',{id:id});
+            }
+          }).render();
+        }},
         // Our parser and nonce CSP apply independently of this vendor option.
         codeviewFilter:true, codeviewIframeFilter:true,
         callbacks:{
@@ -193,12 +204,14 @@ export function frameRuntime(makeSession) {
       if(html.length>5*1024*1024) send('flushed',{id:data.value.id,error:'This email exceeds the 5 MB editor limit.'});
       else send('flushed',{id:data.value.id,html:html});
     }
-    if(data.type==='uploadResult' && data.value && pending[data.value.id]) {
+    if((data.type==='uploadResult' || data.type==='libraryResult') && data.value && pending[data.value.id]) {
+      if(data.value.cancelled){delete pending[data.value.id];status.textContent='';return;}
       status.textContent=data.value.error || '';
       if(!readOnly && typeof data.value.url==='string' && /^https?:\/\//i.test(data.value.url)) {
         var id=data.value.id, imageRevision=revision, image=new Image();
         image.onload=function(){
           if(imageRevision!==revision || readOnly || !pending[id])return;
+          if(data.type==='libraryResult')editor.summernote('restoreRange');
           editor.summernote('insertNode',image);
           delete pending[id];status.textContent='';
         };
@@ -206,6 +219,8 @@ export function frameRuntime(makeSession) {
           if(imageRevision!==revision)return;
           delete pending[id];status.textContent='The uploaded image could not be loaded.';
         };
+        image.alt=typeof data.value.alt==='string'?data.value.alt.slice(0,500):'';
+        image.style.maxWidth='100%';image.style.height='auto';
         image.src=data.value.url;
       } else delete pending[data.value.id];
     }

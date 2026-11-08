@@ -1,6 +1,7 @@
 import React, {Component} from 'react';
 import {htmlSession, frameRuntime} from './summernoteFrame';
 import assets from './summernoteAssets.json';
+import ImageLibrary from './ImageLibrary';
 
 const channel='edcom-summernote-v1';
 const defaultHtml='<html><body><h1 style="text-align: center;">This is the WYSIWYG editor.</h1><p style="text-align: center;">Click here and start typing to edit your template!</p></body></html>';
@@ -10,7 +11,7 @@ export function editorDocument(origin, nonce) {
   const asset=name=>escapeAttr(origin+'/static/editor/'+assets[name]);
   const policy="default-src 'none'; script-src 'nonce-"+nonce+"'; style-src "+origin+" 'unsafe-inline'; img-src http: https: data: blob:; font-src data:; connect-src 'none'; frame-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'";
   return '<!doctype html><html><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="'+escapeAttr(policy)+'">'+
-    '<link rel="stylesheet" href="'+asset('css')+'"><style>body{margin:0;font:14px Arial,sans-serif}.controls{padding:8px;background:#f5f5f5;display:flex;gap:8px}.controls select{max-width:48%;padding:5px}#status{color:#a00;padding:4px}.note-editor{border-radius:0}.note-editable{overflow-wrap:anywhere}</style></head><body>'+
+    '<link rel="stylesheet" href="'+asset('css')+'"><style>body{margin:0;font:14px Arial,sans-serif}.controls{padding:8px;background:#f5f5f5;display:flex;gap:8px}.controls select{max-width:48%;padding:5px}#status{color:#a00;padding:4px}.note-editor{border-radius:0;display:flex;flex-direction:column;height:calc(100vh - 60px)}.note-toolbar{position:sticky;top:0;z-index:10;background:#f5f5f5;flex-shrink:0}.note-editor.note-frame .note-editing-area{flex:1;min-height:0;overflow:auto}.note-editable{overflow-wrap:anywhere;min-height:100%;height:auto!important;overflow:visible!important}.note-statusbar{display:none}</style></head><body>'+
     '<div class="controls"><select aria-label="Personalize" id="personalize"></select><select aria-label="Insert unsubscribe link" id="unsubscribe"><option value="">Unsubscribe link…</option><option value="{{!!unsublink}}">Unsubscribe URL</option><option value="{{!!unsublink|url}}">Unsubscribe and Redirect</option><option value="{{!!notrack|url}}">Third Party Unsubscribe</option></select></div>'+
     '<div id="editor"></div><div id="status" role="status"></div>'+
     ['jquery','purify','summernote'].map(name=>'<script nonce="'+nonce+'" src="'+asset(name)+'"></script>').join('')+
@@ -24,7 +25,7 @@ export default class TemplateWYSIWYGEditor extends Component {
     const nonce=Array.prototype.map.call(bytes,b=>('0'+b.toString(16)).slice(-2)).join('');
     this.document=editorDocument(window.location.origin,nonce);
     this.pendingUpdates=[];this.lastPropHtml=null;this.revision=0;this.ready=false;this.initialized=false;this.lastHtml=null;this.uploads=[];this.flushRequests={};this.flushCounter=0;
-    this.state={error:null};
+    this.state={error:null,library:null};
   }
   componentDidMount() {window.addEventListener('message',this.receive);if(this.props.setSaveCB)this.props.setSaveCB(this.flush);}
   componentWillUnmount() {
@@ -35,7 +36,7 @@ export default class TemplateWYSIWYGEditor extends Component {
   }
   componentWillReceiveProps(props) {
     if(['loggedInUID','loggedInCookie','loggedInImpersonate'].some(key=>props[key]!==this.props[key])) {
-      this.cancelFlushes();this.uploads.forEach(xhr=>xhr.abort());this.uploads=[];this.lastConfig=null;this.initialized=false;this.pendingUpdates=[];
+      this.cancelFlushes();this.uploads.forEach(xhr=>xhr.abort());this.uploads=[];this.lastConfig=null;this.initialized=false;this.pendingUpdates=[];this.setState({library:null});
     }
     this.initialize(props);
   }
@@ -56,7 +57,7 @@ export default class TemplateWYSIWYGEditor extends Component {
   };
   post=(type,value)=>{if(this.frame && this.frame.contentWindow)this.frame.contentWindow.postMessage({channel,type,value},'*');};
   initialize=props=>{
-    if(!this.ready || !props.data || !(props.transactional || props.fields)) return;
+    if(!this.ready || !props.data || !(props.readOnly || props.transactional || props.fields)) return;
     let html=props.data.initialize?defaultHtml:(props.data.rawText || '');
     const config=JSON.stringify({readOnly:!!props.readOnly,fields:props.fields || [],transactional:!!props.transactional});
     const documentId=props.data.id || null;
@@ -73,6 +74,7 @@ export default class TemplateWYSIWYGEditor extends Component {
       html=this.lastHtml;
     }
     this.cancelFlushes();
+    if(this.state.library)this.setState({library:null});
     this.lastPropHtml=html;this.lastHtml=html;this.lastConfig=config;this.documentId=documentId;
     this.pendingUpdates=[];this.initialized=true;this.revision+=1;
     this.post('initialize',{revision:this.revision,html,readOnly:!!props.readOnly,fields:props.fields || [],transactional:!!props.transactional});
@@ -100,7 +102,17 @@ export default class TemplateWYSIWYGEditor extends Component {
       this.pendingUpdates.push(data.value);if(this.pendingUpdates.length>16)this.pendingUpdates.shift();
       this.props.update({rawText:{$set:data.value}});
     }
+    if(data.type==='library' && !this.props.readOnly && this.initialized && data.value && typeof data.value.id==='string' && data.value.id.length<=32)this.setState({library:{id:data.value.id,revision:this.revision}});
     if(data.type==='upload' && !this.props.readOnly && this.initialized)this.upload(data.value);
+  };
+  closeLibrary=()=>{
+    const current=this.state.library;if(current && current.revision===this.revision)this.post('libraryResult',{id:current.id,cancelled:true});
+    this.setState({library:null});
+  };
+  selectLibrary=(image,alt)=>{
+    const current=this.state.library;
+    if(current && current.revision===this.revision && !this.props.readOnly)this.post('libraryResult',{id:current.id,url:image.url,alt});
+    this.setState({library:null});
   };
   upload=value=>{
     if(!value || typeof value.id!=='string' || value.id.length>32 || !(value.bytes instanceof ArrayBuffer) || value.bytes.byteLength>10*1024*1024 || !value.bytes.byteLength)return;
@@ -133,7 +145,8 @@ export default class TemplateWYSIWYGEditor extends Component {
       {this.state.error && <div className="alert alert-danger" role="alert">{this.state.error}</div>}
       <iframe title="Email visual editor" ref={frame=>{this.frame=frame;}} sandbox="allow-scripts"
         referrerPolicy="no-referrer" srcDoc={this.document} width="100%" height="620"
-        style={{border:'1px solid #ddd',borderRadius:4}} />
+        style={{border:'1px solid #ddd',borderRadius:4,height:'min(620px, calc(100vh - 130px))',minHeight:300}} />
+      {this.state.library && <ImageLibrary key={String(this.revision)} loggedInUID={this.props.loggedInUID} loggedInCookie={this.props.loggedInCookie} loggedInImpersonate={this.props.loggedInImpersonate} onClose={this.closeLibrary} onSelect={this.selectLibrary}/>}
     </div>;
   }
 }

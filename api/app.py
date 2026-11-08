@@ -56,6 +56,7 @@ from . import lists
 from . import campaigns
 from . import funnels
 from . import events
+from . import image_library
 from . import transactional
 from . import automations
 from .delivery_admission import Admission, FinishAdmission
@@ -3388,14 +3389,7 @@ class ImageUpload(object):
 
         ext = validate_image(filedata, filename)
 
-        md5 = hashlib.md5(filedata).hexdigest()
-
-        newkey = "%s%s" % (md5, ext)
-
-        try:
-            s3_size(images, newkey)
-        except:
-            s3_write(images, newkey, filedata)
+        newkey = image_library.store(req.context["db"], req.context["db"].get_cid(), filedata, ext, filename)
 
         req.context["result"] = {
             "link": "%s/i/%s" % (get_webroot(), newkey),
@@ -3405,6 +3399,7 @@ class ImageUpload(object):
 class ImageImport(object):
 
     def on_post(self, req: falcon.Request, resp: falcon.Response) -> None:
+        check_noadmin(req, True)
         doc = req.context.get("doc")
         if not isinstance(doc, dict) or not doc:
             raise falcon.HTTPBadRequest(
@@ -3415,14 +3410,7 @@ class ImageImport(object):
         images = os.environ["s3_imagebucket"]
 
         filedata, ext = read_import_image(uploads, doc.get("key"))
-        md5 = hashlib.md5(filedata).hexdigest()
-        newkey = "%s%s" % (md5, ext)
-
-        try:
-            s3_size(images, newkey)
-        except FileNotFoundError:
-            s3_write(images, newkey, filedata)
-
+        newkey = image_library.store(req.context["db"], req.context["db"].get_cid(), filedata, ext, doc["key"].rsplit("/",1)[-1])
         s3_delete(uploads, doc["key"])
 
         req.context["result"] = {
@@ -4078,6 +4066,9 @@ app.add_route("/api/uploadfile", UploadFile())
 app.add_route("/api/uploadlogfile", UploadLogFile())
 app.add_route("/api/imageimport", ImageImport())
 app.add_route("/api/imageupload", ImageUpload())
+app.add_route("/api/image-library", image_library.Collection())
+app.add_route("/api/image-library/import", image_library.Import())
+app.add_route("/api/image-library/{object_key}", image_library.Single())
 app.add_route("/api/htmlpreviewimage", HTMLPreviewImage())
 app.add_route("/api/beefreeauth", BeeFreeAuth())
 app.add_route("/api/beefreemerge", BeeFreeMerge())

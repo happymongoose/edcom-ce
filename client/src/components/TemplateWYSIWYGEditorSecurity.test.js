@@ -209,7 +209,7 @@ it('never inserts an asynchronously loaded image into a replacement document',()
   const post=jest.spyOn(window,'postMessage').mockImplementation(value=>messages.push(value));
   const events=jest.spyOn(document,'addEventListener').mockImplementation(()=>{});
   window.jQuery=()=>widget;window.DOMPurify={sanitize:value=>value};
-  window.Image=function(){images.push(this);};
+  window.Image=function(){this.style={};images.push(this);};
   const send=(type,value)=>receive({source:window.parent,data:{channel:'edcom-summernote-v1',type,value}});
   try{
     frameRuntime(htmlSession);
@@ -227,4 +227,24 @@ it('never inserts an asynchronously loaded image into a replacement document',()
     listen.mockRestore();post.mockRestore();events.mockRestore();
     window.FileReader=OriginalReader;window.jQuery=originalJQuery;window.DOMPurify=originalPurify;window.Image=OriginalImage;document.body.innerHTML=savedBody;
   }
+});
+
+it('bounds the editor viewport and keeps toolbar rules outside saved email markup',()=>{
+ const html=editorDocument('https://owned.example','fixture');
+ expect(html).toContain('.note-toolbar{position:sticky');
+ expect(html).toContain('.note-editor.note-frame .note-editing-area{flex:1;min-height:0;overflow:auto}');
+ const {root}=mount();
+ expect(root.querySelector('iframe').style.minHeight).toBe('300px');
+ ReactDOM.unmountComponentAtNode(root);root.remove();
+});
+
+it('loads read-only review content even when the review page has no personalization fields',()=>{
+ const root=document.createElement('div');document.body.appendChild(root);
+ const editor=ReactDOM.render(<Editor readOnly data={{rawText:'<p>Existing review email</p>'}} update={jest.fn()}/>,root);
+ const frame=root.querySelector('iframe');frame.contentWindow.postMessage=jest.fn();
+ editor.receive({source:frame.contentWindow,origin:'null',data:{channel:'edcom-summernote-v1',type:'ready'}});
+ expect(editor.initialized).toBe(true);
+ expect(frame.contentWindow.postMessage.mock.calls[0][0].value.html).toBe('<p>Existing review email</p>');
+ expect(frame.contentWindow.postMessage.mock.calls[0][0].value.readOnly).toBe(true);
+ ReactDOM.unmountComponentAtNode(root);root.remove();
 });

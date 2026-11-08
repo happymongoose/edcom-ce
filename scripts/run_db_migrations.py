@@ -19,6 +19,7 @@ from api.migrations import add_automation_subject_tests
 from api.migrations import add_broadcast_subject_tests, add_marketing_consent_state, add_native_feedback_batches, add_delivery_admissions, add_native_feedback_events, add_native_unsubscribe_keys, add_native_token_contract
 from api.migrations import add_contact_lower_email_indexes, add_deliverability_monitoring
 from api.migrations import add_dmarc_reporting, add_managed_dmarc_inbound
+from api.migrations import add_image_library
 from api.shared.log import get_logger
 
 log = get_logger()
@@ -58,6 +59,7 @@ migration_list = [
     ('add_deliverability_monitoring', add_deliverability_monitoring),
     ('add_dmarc_reporting', add_dmarc_reporting),
     ('add_managed_dmarc_inbound', add_managed_dmarc_inbound),
+    ('add_image_library', add_image_library),
 ]
 
 def run():
