@@ -1420,7 +1420,12 @@ func restartSMTP(ipdomains map[string]*IPDomains) {
 			if domain == "" {
 				domain = "localhost.localdomain"
 			}
+			smtpTLS, tlsErr := incomingSMTPTLS(domain, incomingSMTPCertificateBundle)
+			if tlsErr != nil {
+				log.Printf("SMTP STARTTLS unavailable for %s: %v", domain, tlsErr)
+			}
 			smtp := &smtpd.Server{
+				TLSConfig:      smtpTLS,
 				Hostname:       domain,
 				ReadTimeout:    60 * time.Second,
 				WriteTimeout:   60 * time.Second,
