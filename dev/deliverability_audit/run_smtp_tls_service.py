@@ -85,7 +85,6 @@ def main():
                             "ipdomains": {"127.0.0.2": {"domain": hostname, "linkdomain": "127.0.0.2"}},
                             "mtasettings": {"fixture": {"numconns": 1, "retryfor": 1, "sendsperconn": 10,
                               "deferwaitsecs": [1], "connerrwaitsecs": [1], "ipsettings": {"allips": True, "captime": "2026-11-08T00:00:00Z"}}}}
-                assert fixture.request("http://127.0.0.1:81/settings", settings)[0] == 200
                 def connect(version, name=hostname):
                     context = ssl.create_default_context(cadata="".join(certificates))
                     context.minimum_version = version
@@ -102,6 +101,17 @@ def main():
                         return hashlib.sha256(client.sock.getpeercert(binary_form=True)).hexdigest()
                     finally:
                         client.close()
+                cold_deadline = time.monotonic() + 10
+                while True:
+                    try:
+                        cold_fingerprint = connect(ssl.TLSVersion.TLSv1_2)
+                        break
+                    except (ConnectionRefusedError, AssertionError):
+                        if time.monotonic() >= cold_deadline:
+                            raise AssertionError("Cold-start SMTP must offer TLS before any settings POST")
+                        time.sleep(.1)
+                assert cold_fingerprint == fingerprints[0]
+                assert fixture.request("http://127.0.0.1:81/settings", settings)[0] == 200
                 deadline = time.monotonic() + 10
                 while True:
                     try:
@@ -180,7 +190,7 @@ def main():
                           "public_egress": False, "smtp_tls12": True, "smtp_tls13": True,
                           "renewal_without_restart": True, "invalid_replacement_fails_closed": True,
                           "valid_replacement_recovers": True, "foreign_hostname_rejected": True,
-                          "smtp_auth_not_added": True, "messages_sent": 1, "actual_send_lists_wire_parameters": True,
+                          "smtp_auth_not_added": True, "cold_start_tls_without_settings": True, "messages_sent": 1, "actual_send_lists_wire_parameters": True,
                           "actual_received_link_redirect_round_trip": True}
                 Path("/results/exact-smtp-tls.json").write_text(json.dumps(result, indent=2))
                 print(json.dumps(result), flush=True)

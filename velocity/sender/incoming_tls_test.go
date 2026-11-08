@@ -313,3 +313,30 @@ func TestIncomingSMTPTLSRealSMTPAndRenewalWithoutRestart(t *testing.T) {
 	}
 	old.Close()
 }
+
+func TestIncomingSMTPIdentityAtColdStart(t *testing.T) {
+	now := time.Now()
+	valid := makeSMTPTLSFixture(t, 301, now.Add(-time.Hour), now.Add(time.Hour))
+	path := filepath.Join(t.TempDir(), "certificate.pem")
+	writeSMTPTLSFixture(t, path, valid.bundle)
+	tests := []struct {
+		name, explicit string
+		hosts          []string
+		want           string
+		enabled        bool
+	}{
+		{"configured_receiving_name", "", []string{"uncovered.fixture.test", "mta.fixture.test"}, "mta.fixture.test", true},
+		{"explicit_name", "mta-alias.fixture.test", []string{"mta.fixture.test"}, "mta-alias.fixture.test", true},
+		{"explicit_mismatch_fails_closed", "foreign.fixture.test", []string{"mta.fixture.test"}, "foreign.fixture.test", false},
+		{"no_covered_name", "", []string{"foreign.fixture.test"}, "localhost.localdomain", false},
+		{"no_names", "", nil, "localhost.localdomain", false},
+	}
+	for _, item := range tests {
+		t.Run(item.name, func(t *testing.T) {
+			domain, cfg, err := incomingSMTPIdentity(item.explicit, item.hosts, path)
+			if domain != item.want || (cfg != nil) != item.enabled || (err == nil) != item.enabled {
+				t.Fatalf("unexpected identity/TLS: %s %v %v", domain, cfg != nil, err)
+			}
+		})
+	}
+}

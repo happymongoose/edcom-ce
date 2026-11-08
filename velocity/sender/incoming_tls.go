@@ -94,3 +94,24 @@ func incomingSMTPTLS(hostname, path string) (*tls.Config, error) {
 		GetCertificate: source.certificate,
 	}, nil
 }
+
+// The legacy IP file stores addresses without hostnames. At cold start, use a
+// configured receiving hostname covered by the certificate; no settings POST
+// or outbound EHLO change is needed. An explicit listener name stays binding.
+func incomingSMTPIdentity(domain string, receivingHosts []string, path string) (string, *tls.Config, error) {
+	if domain != "" {
+		cfg, err := incomingSMTPTLS(domain, path)
+		return domain, cfg, err
+	}
+	for _, hostname := range receivingHosts {
+		if hostname == "" {
+			continue
+		}
+		if cfg, err := incomingSMTPTLS(hostname, path); err == nil {
+			return hostname, cfg, nil
+		}
+	}
+	domain = "localhost.localdomain"
+	cfg, err := incomingSMTPTLS(domain, path)
+	return domain, cfg, err
+}
