@@ -122,7 +122,7 @@ export const NativeConnectionWaits = ({value}) => !value ? <p>Recipient connecti
 export const RecommendedActions = ({rows,incidents,onSelect}) => {
   const order={failure:0,unknown:1,unavailable:1,stale:1,warning:2};
   const pending=rows.filter(row=>order[row.status]!==undefined && findingCopy(row).action &&
-    !incidents.some(x=>x.key===row.key && !x.resolved_at && x.acknowledgement))
+    !(row.status==='warning' && incidents.some(x=>x.key===row.key && !x.resolved_at && x.acknowledgement)))
     .sort((a,b)=>order[a.status]-order[b.status] || a.key.localeCompare(b.key));
   return <section aria-label="Recommended actions"><h3>Recommended actions</h3>
     <p>Checks and this list update automatically. EDCOM leaves email settings and contact permissions unchanged.</p>

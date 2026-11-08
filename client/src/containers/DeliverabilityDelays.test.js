@@ -33,3 +33,8 @@ test('actual connection waits distinguish unknown counts from observed empty wor
  const html=renderToStaticMarkup(<NativeConnectionWaits value={{complete:false,transactional:{waiting:null,oldest_age_seconds:null,unknown_age:0},bulk:{waiting:0,oldest_age_seconds:null,unknown_age:0}}}/>);
  expect(html).toContain('Not available');expect(html).toContain('No waiting work');expect(html).toContain('incomplete');expect(html).toContain('reset on retry or restart');
 });
+
+['failure','unknown','unavailable','stale'].forEach(status=>test('acknowledging a warning never hides an escalated '+status+' result',()=>{
+ const html=renderToStaticMarkup(<RecommendedActions rows={[{key:'feedback',asset:'Escalated sender finding',status,evidence:{}}]} incidents={[{key:'feedback',acknowledgement:{reason:'Earlier warning understood'}}]} onSelect={()=>{}}/>);
+ expect(html).toContain('Escalated sender finding');expect(html).toContain('Show finding');
+}));
