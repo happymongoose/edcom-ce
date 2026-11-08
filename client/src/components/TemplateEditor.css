@@ -654,3 +654,20 @@ button#themes+ul.dropdown-menu {
   margin-top: 0;
   margin-bottom: 0;
 }
+
+/* Editing controls stay reachable while a long selected text block scrolls.
+   Display-only email rendering omits the toolbar entirely. */
+.edit-toolbar.classic-floating-toolbar {
+  position: sticky;
+  top: 64px;
+  z-index: 1001;
+  width: 100%;
+  padding: 8px;
+  margin: 0 0 10px;
+  background: #f5f6fa;
+  border: 1px solid #ddd;
+  border-radius: 4px;
+}
+#TemplateEditor.fixed-editor .classic-floating-toolbar {
+  top: 0;
+}

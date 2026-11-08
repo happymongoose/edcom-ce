@@ -1,4 +1,6 @@
 import Library from './ImageLibrary';
+import axios from 'axios';
+jest.mock('axios',()=>jest.fn());
 const auth={loggedInUID:'owned-user',loggedInCookie:'owned-cookie',loggedInImpersonate:'owned-customer'};
 let original,requests;
 beforeEach(()=>{
@@ -75,4 +77,23 @@ it('aborts in-flight requests and suppresses results after unmount',async()=>{
 it('explains tag limits before submitting invalid metadata',()=>{
  const x=instance();x.select(result('Signature').images[0]);x.state.editTags='x'.repeat(41);x.save();
  expect(requests).toHaveLength(0);expect(x.state.error).toContain('40 characters');
+});
+
+it('uses the established same-origin session client in structured classic editors',async()=>{
+ const cancel=jest.fn();axios.CancelToken={source:()=>({token:'owned-cancel-token',cancel})};
+ axios.mockImplementation(()=>Promise.resolve({data:result('Existing classic image')}));
+ const x=new Library({});x.setState=(patch,cb)=>{x.state=Object.assign({},x.state,patch);if(cb)cb();};
+ await x.load();
+ const request=axios.mock.calls.slice(-1)[0][0];
+ expect(request.url).toBe('/api/image-library?q=&category=&tag=&archived=false&offset=0');
+ expect(request.method).toBe('GET');expect(request.cancelToken).toBe('owned-cancel-token');
+ expect(request.headers).toBe(undefined);
+ expect(x.state.images[0].name).toBe('Existing classic image');expect(x.requests.length).toBe(0);
+});
+it('cancels structured-editor requests when the library unmounts',async()=>{
+ const cancel=jest.fn();axios.CancelToken={source:()=>({token:'pending',cancel})};
+ let fail;axios.mockImplementation(()=>new Promise((resolve,reject)=>{fail=reject;}));
+ const x=new Library({});const request=x.request('GET','/api/image-library');
+ x.componentWillUnmount();expect(cancel).toHaveBeenCalled();
+ fail(new Error('cancelled'));await expect(request).rejects.toMatchObject({message:expect.stringContaining('Please retry')});
 });

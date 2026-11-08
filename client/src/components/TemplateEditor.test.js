@@ -2,7 +2,8 @@ import React from 'react';
 import ReactDOM from 'react-dom';
 import TestUtils from 'react-dom/test-utils';
 import {ContentState, Editor, EditorState, Modifier, RichUtils, convertToRaw} from 'draft-js';
-import {TextPartDisplay} from './TemplateEditor';
+import {TextPartDisplay,ImagePartDisplay} from './TemplateEditor';
+import LibraryButton from './ImageLibraryButton';
 
 jest.mock('react-codemirror2', () => ({Controlled: () => null}));
 jest.mock('react-select2-wrapper', () => () => null);
@@ -171,4 +172,25 @@ it('replaces selected text with a soft break instead of failing on Shift+Enter',
   expect(editor.handleReturn({shiftKey: true}, editor.state.editorState)).toBe('handled');
   expect(editor.state.editorState.getCurrentContent().getPlainText()).toBe('\n');
   expect(editor.state.editorState.getSelection().isCollapsed()).toBe(true);
+});
+
+it('keeps the selected classic text toolbar reachable without exporting editor controls',()=>{
+ expect(root.querySelector('.classic-floating-toolbar')).not.toBe(null);
+ ReactDOM.render(<TextPartDisplay {...props} displayOnly getPartStyles={()=>Object.assign({},style,{displayOnly:true,selected:false})}/>,root);
+ expect(root.querySelector('.classic-floating-toolbar')).toBe(null);
+ expect(root.textContent).toContain('Select this text');
+});
+
+it('reuses a library image in the correct structured block and exports its alternative text',()=>{
+ const imageProps={id:'owned-image',src:'https://owned.example/i/original.png',width:240,height:60,scale:100,align:'left',selected:true,selectedCol:null,
+  marginTop:0,marginBottom:0,marginLeft:0,marginRight:0,paddingTop:0,paddingBottom:0,paddingLeft:0,paddingRight:0,
+  updatePart:jest.fn(),getPartStyles:p=>p,getPartStylesDisplay:p=>p};
+ const imageEditor=ReactDOM.render(<ImagePartDisplay {...imageProps}/>,root);
+ const picker=TestUtils.findRenderedComponentWithType(imageEditor,LibraryButton);
+ picker.props.onSelect({url:'https://owned.example/i/reused.png',width:120,height:30,alt:'Reusable signature'});
+ expect(imageProps.updatePart).toHaveBeenCalledWith('owned-image',{src:'https://owned.example/i/reused.png',width:120,height:30,alt:'Reusable signature'});
+ ReactDOM.render(<ImagePartDisplay {...imageProps} displayOnly alt="Saved signature"/>,root);
+ expect(root.querySelector('img').getAttribute('alt')).toBe('Saved signature');
+ expect(root.querySelector('.edit-toolbar')).toBe(null);
+ expect(root.textContent).not.toContain('Image library');
 });

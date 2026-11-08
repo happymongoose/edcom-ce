@@ -1,5 +1,6 @@
 import React,{Component} from 'react';
 import {Modal} from 'react-bootstrap';
+import axios from 'axios';
 
 export default class ImageLibrary extends Component {
   constructor(props){
@@ -9,6 +10,15 @@ export default class ImageLibrary extends Component {
   componentDidMount(){this.load();this.importOlder();}
   componentWillUnmount(){this.alive=false;clearTimeout(this.searchTimer);clearTimeout(this.importTimer);this.requests.forEach(x=>x.abort());}
   request=(method,path,body)=>{
+    // Structured classic editors use the existing same-origin session interceptor.
+    if(!this.props.loggedInUID){
+      const source=axios.CancelToken.source(),request={abort:()=>source.cancel()};
+      this.requests.push(request);
+      const finish=()=>{this.requests=this.requests.filter(x=>x!==request);};
+      return axios({method,url:path,data:body,timeout:30000,cancelToken:source.token}).then(response=>{
+        finish();return response.data;
+      },()=>{finish();throw new Error('The image library could not complete this request. Please retry.');});
+    }
     return new Promise((resolve,reject)=>{
       const xhr=new XMLHttpRequest();this.requests.push(xhr);
       xhr.open(method,path);xhr.timeout=30000;

@@ -9,6 +9,7 @@ import { Editor, EditorState, SelectionState, CompositeDecorator, ContentState, 
 import { ColorControl, ColorPopup, FormControlPopup, LinkPopup } from "./PopupControls";
 import { FormControlLabel, SelectLabel, CheckboxLabel } from "./FormControls";
 import LoaderIcon from "./LoaderIcon";
+import ImageLibraryButton from "./ImageLibraryButton";
 import LoaderButton from "./LoaderButton";
 import getvalue from "../utils/getvalue";
 import { getImageSize } from "../utils/get-image";
@@ -384,8 +385,8 @@ class EditToolbar extends Component {
     }
     return (
       <ButtonToolbar
-        className="edit-toolbar"
-        style={{position: 'absolute', left: this.props.isInCol?'1px':'54px', top: 'calc(100% + 14px)', zIndex: 1001, width: width}}
+        className={"edit-toolbar"+(this.props.floating?" classic-floating-toolbar":"")}
+        style={this.props.floating?undefined:{position: 'absolute', left: this.props.isInCol?'1px':'54px', top: 'calc(100% + 14px)', zIndex: 1001, width: width}}
       >
         {this.props.children}
       </ButtonToolbar>
@@ -686,7 +687,7 @@ class BackgroundPanel extends Component {
           </label>
         </div>
         <FormControl id="bgfile" type="file" onChange={this.handleImage} accept="image/*" style={{display: 'none'}}/>
-        <Button className="upload-btn" onClick={this.uploadClick} disabled={this.state.isUploading}>Upload...</Button>
+        <ImageLibraryButton identity={p.obj.id} disabled={this.state.isUploading} onOpen={()=>p.onChange({target:{id:"backgroundType",value:"img"}})} onSelect={image=>p.onChange({target:{id:"backgroundImage",value:image.url}})}/>
         <div className="checkbox">
           <label>
             <input id="backgroundSize" type="checkbox" disabled={p.obj.backgroundType !== 'img'} checked={p.obj.backgroundSize === 'cover'} onChange={this.onSizeChange} /> Stretch Image
@@ -953,7 +954,7 @@ class InvisiblePartDisplay extends Component {
   }
 }
 
-class ImagePartDisplay extends Component {
+export class ImagePartDisplay extends Component {
   constructor(props) {
     super(props);
 
@@ -1183,9 +1184,9 @@ class ImagePartDisplay extends Component {
         {
           imgsrc ?
             (link && (displayOnly || this.props.disabled)) ?
-              <a href={link} target="_blank" onDragStart={e=>e.preventDefault()}><img src={imgsrc} alt="" style={imgstyle} width={width} height={height} /></a>
+              <a href={link} target="_blank" onDragStart={e=>e.preventDefault()}><img src={imgsrc} alt={p.alt || ""} style={imgstyle} width={width} height={height} /></a>
             :
-              <img src={imgsrc} alt="" style={imgstyle} width={width} height={height} onDragStart={e=>e.preventDefault()}/>
+              <img src={imgsrc} alt={p.alt || ""} style={imgstyle} width={width} height={height} onDragStart={e=>e.preventDefault()}/>
           :
             <img src="/img/dnd/placeholder_image.png" alt="placeholder" style={{height: '128px'}} onDragStart={e => e.preventDefault()}/>
         }
@@ -1261,7 +1262,7 @@ class ImagePartDisplay extends Component {
         <EditToolbar {...style} isInCol={this.props.isInCol}>
           <FormControl id="file" type="file" onChange={this.handleImage} accept="image/*" style={{display: 'none'}}/>
           <ButtonGroup>
-            <Button onClick={this.uploadClick} disabled={this.state.isUploading}>Upload...</Button>
+            <ImageLibraryButton identity={p.id} disabled={this.state.isUploading || this.props.disabled} onSelect={image=>this.props.updatePart(this.props.id,{src:image.url,width:image.width,height:image.height,alt:image.alt})}/>
           </ButtonGroup>
           <ButtonGroup>
             <Button onClick={this.stockClick} disabled={this.state.isUploading}>Free Stock Art...</Button>
@@ -1593,7 +1594,7 @@ export class TextPartDisplay extends Component {
 
     return (
       <InnerPartDisplay form={this.props.form} noDrag={this.props.footer} isInCol={this.props.isInCol} popupToolbarLeft={this.props.popupToolbarLeft} onBorderSelect={this.props.onBorderSelect} selected={selected} selectedCol={selectedCol} disabled={this.props.disabled} displayOnly={displayOnly} toolbar={
-        <EditToolbar {...style} isInCol={this.props.isInCol}>
+        <EditToolbar {...style} isInCol={this.props.isInCol} floating>
           <ButtonGroup>
             <LinkPopup onPopup={this.onLink} onConfirm={this.onLinkConfirm}
               disabled={stateWithLinks.getSelection().isCollapsed()} />
@@ -3842,7 +3843,7 @@ class PartDrawer extends Component {
                     </label>
                   </div>
                   <FormControl id="bodyfile" type="file" onChange={this.handleImage} accept="image/*" style={{display: 'none'}}/>
-                  <Button className="upload-btn" onClick={this.uploadClick} disabled={this.state.isUploading}>Upload...</Button>
+                  <ImageLibraryButton identity="body-background" disabled={this.state.isUploading} onOpen={()=>this.props.setStyle("backgroundType","img")} onSelect={image=>this.props.setStyle("backgroundImage",image.url)}/>
                   {
                   /*
                   <div className="checkbox">
