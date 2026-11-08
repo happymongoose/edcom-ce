@@ -8,6 +8,7 @@ import socket
 import sys
 from wsgiref.simple_server import WSGIServer,WSGIRequestHandler
 import run_velocity_service as fixture
+from callback_receipts import CallbackLedger
 
 
 def main():
@@ -39,6 +40,11 @@ def main():
         response=client.simulate_post('/api/lists/'+lid+'/feed',headers=headers,json={'email':address})
         assert response.status_code==200,response.text
 
+    fixture.callback_ledger = CallbackLedger()
+    fixture.successful_outcomes = 0
+    fixture.rejected_outcomes = 0
+    fixture.unknown_outcomes = 0
+
     def observe_database():
         with open_db() as db:
             with fixture.lock:
@@ -69,8 +75,14 @@ def main():
             assert response_status[0]<400,'Real EDCOM rejected fixture API request'
             with fixture.lock:
                 if path.startswith('/api/delivery-admissions/'):
-                    if path.endswith('/finish'):fixture.outcomes.append(doc)
-                    else:fixture.admissions.append(doc)
+                    if path.endswith('/finish'):
+                        if fixture.callback_ledger.record('finish',doc):
+                            fixture.outcomes.append(doc)
+                            if doc['outcome']=='sent':fixture.successful_outcomes+=1
+                            elif doc['outcome']=='rejected':fixture.rejected_outcomes+=1
+                            else:fixture.unknown_outcomes+=1
+                    elif fixture.callback_ledger.record('admission',doc):
+                        fixture.admissions.append(doc)
                 elif path.startswith('/api/events/'):
                     fixture.batches[doc['batch_id']]=True
             observe_database()
