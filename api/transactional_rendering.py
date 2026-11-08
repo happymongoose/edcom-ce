@@ -21,7 +21,7 @@ class EmailEnvironment(ImmutableSandboxedEnvironment):
     # Intercept before Jinja's constant folding can allocate oversized strings.
     intercepted_binops = frozenset(("+", "-", "*", "/", "//", "%", "**"))
     def is_safe_callable(self, obj):
-        return False
+        return obj is getattr(self, '_render_iterator', None)
     def call_binop(self, context, operator, left, right):
         if operator == "%" and isinstance(left, str):
             raise RenderingLimit("String formatting expressions are not supported")
@@ -29,13 +29,13 @@ class EmailEnvironment(ImmutableSandboxedEnvironment):
             if isinstance(value, (int, float)) and (not math.isfinite(value) or abs(value) > 10**9):
                 raise RenderingLimit("Numeric expression exceeds its limit")
         if operator == "*" and isinstance(left, (str, list, tuple)) and isinstance(right, int):
-            if len(left) * max(0, right) > MAX_VALUE:
+            if len(left) * max(0, right) > (MAX_VALUE if isinstance(left,str) else MAX_ITEMS):
                 raise RenderingLimit("Repeated value exceeds its limit")
         if operator == "*" and isinstance(right, (str, list, tuple)) and isinstance(left, int):
-            if len(right) * max(0, left) > MAX_VALUE:
+            if len(right) * max(0, left) > (MAX_VALUE if isinstance(right,str) else MAX_ITEMS):
                 raise RenderingLimit("Repeated value exceeds its limit")
         if operator == "+" and isinstance(left, (str, list, tuple)) and isinstance(right, type(left)):
-            if len(left) + len(right) > MAX_VALUE:
+            if len(left) + len(right) > (MAX_VALUE if isinstance(left,str) else MAX_ITEMS):
                 raise RenderingLimit("Combined value exceeds its limit")
         if operator == "**" and (not isinstance(right, (int,float)) or abs(right) > 16):
             raise RenderingLimit("Power expression exceeds its limit")
@@ -107,6 +107,21 @@ def render_raw_transactional(source, variables):
             raise SecurityError("This template operation is not supported")
         if isinstance(node,nodes.For) and (node.recursive or any(isinstance(n,nodes.For) for n in node.find_all(nodes.Node))):
             raise RenderingLimit("Nested or recursive loops are not supported")
+    # Count iterations across every loop, including empty bodies. Output
+    # limits alone cannot bound a template which does lots of work silently.
+    iteration_budget=[10000]
+    def bounded_iter(values):
+        for value in values:
+            iteration_budget[0]-=1
+            if iteration_budget[0]<0:
+                raise RenderingLimit("Template exceeds its iteration limit")
+            yield value
+    iterator_name="_edcom_iter_"+secrets.token_hex(24)
+    environment._render_iterator=bounded_iter
+    environment.globals[iterator_name]=bounded_iter
+    for node in all_nodes:
+        if isinstance(node,nodes.For):
+            node.iter=nodes.Call(nodes.Name(iterator_name,"load"),[node.iter],[],None,None).set_lineno(node.lineno)
     template=environment.from_string(tree)
     output=[];size=0
     for chunk in template.generate(**variables):

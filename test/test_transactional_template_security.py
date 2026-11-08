@@ -124,3 +124,14 @@ def test_harmless_legacy_control_confirms_the_execution_boundary_is_removed(monk
     with pytest.raises(SecurityError):
         render(expression,{})
     probe.assert_not_called()
+
+def test_empty_loop_work_and_derived_collections_have_independent_limits():
+    loop="{% for value in values %}{% endfor %}"
+    with pytest.raises(RenderingLimit):
+        render(loop*11,{"values":list(range(1000))})
+    assert render(loop*10+"done",{"values":list(range(1000))})=="done"
+    with pytest.raises(RenderingLimit):
+        render("{% for value in values * 2 %}{% endfor %}",{"values":list(range(1000))})
+    # The injected iterator is the only trusted callable; user calls remain blocked.
+    with pytest.raises(SecurityError):
+        render("{{ function() }}",{"function":"not callable"})
