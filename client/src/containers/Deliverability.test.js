@@ -145,4 +145,14 @@ describe('plain-language monitoring results',()=>{
     expect(deferred.action).toContain('deferred');
     expect(findingCopy(finding({key:'spamhaus:zen:1.2.3.4',status:'failure'})).action).not.toContain('deferred');
   });
+  it('maps the live host key to plain language and uses singular report wording',()=>{
+    const host=findingCopy(finding({key:'host:edcom',title:'Scheduled host health',recommendation:'Do not replay queued work.'}));
+    expect(host.title).toBe('Server health');
+    expect(host.why).toContain('disk space');
+    expect(host.action).not.toContain('replay');
+    const key='managed-dmarc-receiver';
+    expect(findingCopy(finding({key,evidence:{spool:{quarantine:{messages:1}}}})).title).toBe('1 incoming report message is held for review');
+    expect(findingCopy(finding({key,evidence:{spool:{quarantine:{messages:2}}}})).title).toBe('2 incoming report messages are held for review');
+  });
+
 });

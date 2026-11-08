@@ -154,4 +154,28 @@ describe('customer DMARC reporting',()=>{
     mount();await flush();
     expect(div.querySelector('option[value="managed"]').disabled).toBe(true);
   });
+  it('shows a stopped managed receiver without an inbox error or an overdue schedule',async()=>{
+    const view=config();view.mailbox.mode='managed';view.mailbox.enabled=false;view.mailbox.password_configured=false;
+    view.mailbox.state.status='disconnected';view.mailbox.next_due_at='2026-11-01T00:00:00Z';view.collector_stale=true;
+    view.managed={available:true};
+    axios.get.mockReturnValueOnce(Promise.resolve({data:view}));mount();await flush();
+    expect(div.textContent).toContain('Report collection stopped');
+    expect(div.textContent).toContain('Next check due: Not scheduled');
+    expect(div.textContent).toContain('will not accept messages');
+    expect(div.textContent).not.toContain('Inbox disconnected');
+    expect(div.textContent).not.toContain('Report checks are overdue');
+    expect(button('Stop collection').disabled).toBe(true);
+    expect(button('Check for reports now').disabled).toBe(true);
+    TestUtils.Simulate.change(div.querySelector('#mode'),{target:{id:'mode',value:'imap'}});
+    expect(div.textContent).toContain('Report collection stopped');
+  });
+  it('keeps a paused inbox separate from a disconnected inbox',async()=>{
+    const view=config();view.mailbox.enabled=false;view.mailbox.next_due_at='2026-11-01T00:00:00Z';view.collector_stale=true;
+    axios.get.mockReturnValueOnce(Promise.resolve({data:view}));mount();await flush();
+    expect(div.textContent).toContain('Checks are paused');
+    expect(div.textContent).toContain('Next check due: Not scheduled');
+    expect(button('Disconnect mailbox').disabled).toBe(false);
+    expect(button('Check mailbox now').disabled).toBe(true);
+  });
+
 });

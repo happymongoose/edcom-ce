@@ -34,7 +34,7 @@ export const findingCopy=row=>{
     'tracking-tls':['Tracking link security','Checks that email tracking links have a valid HTTPS security certificate.','Ask the server administrator to check or renew the tracking link certificate.'],
     spamhaus:['Blocklist checks need setup','Checks are not active until access to the blocklist provider is configured.','This provider connection is deferred. The server administrator can set it up when suitable access is available.']
   };
-  const item=definitions[kind];
+  const item=definitions[kind==='host'?'host-health':kind];
   const copy=item?{title:item[0],why:item[1],action:row.status==='pass'?'':item[2]}:
     {title:row.title,why:'This check reports on one part of email delivery. Open the details for its exact scope.',action:row.recommendation};
   if(kind==='dkim' && row.status==='warning' && e.key_bits && e.key_bits<2048)
@@ -42,7 +42,7 @@ export const findingCopy=row=>{
   if((kind==='spf' || kind==='spf-baseline') && (e.all_authoritative_correct || e.evaluation_result==='pass') && row.status!=='pass')
     copy.action='The published permissions are correct, but some DNS caches still have an older copy. Allow those caches to expire before editing the record again.';
   if(kind==='managed-dmarc-receiver' && e.spool && e.spool.quarantine && e.spool.quarantine.messages)
-    copy.title=e.spool.quarantine.messages+' incoming report messages are held for review';
+    copy.title=e.spool.quarantine.messages+(e.spool.quarantine.messages===1?' incoming report message is':' incoming report messages are')+' held for review';
   if(kind==='spamhaus' && row.status!=='not configured') {
     copy.title='Blocklist check';
     copy.why='Checks whether the configured provider reports this server address or domain on a blocklist.';

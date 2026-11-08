@@ -78,6 +78,8 @@ export default class DmarcReporting extends Component {
     const state=(mailbox && mailbox.state) || {};
     const managed=!!(mailbox && mailbox.mode==='managed');
     const switching=!!(mailbox && !managed && form.mode==='managed');
+    const collecting=!!(mailbox && mailbox.enabled && (managed || mailbox.password_configured));
+    const overdue=collecting && view.collector_stale;
     const overlap=!!(mailbox && mailbox.handover && mailbox.handover.enabled);
     const statusLabel=value=>({connected:'Checks are running',catching_up:'Processing waiting reports',queued:'Waiting for the next check',paused:'Checks are paused',disconnected:'Inbox disconnected',domain_verification_required:'Prove domain ownership to start',warning:'Some reports need review',error:'The last check failed'}[value] || 'Not checked yet');
     const field=(id,label,props={})=><FormControlLabel key={id} id={id} label={label} aria-label={label}
@@ -94,18 +96,19 @@ export default class DmarcReporting extends Component {
         {view && !view.installed && <Alert bsStyle="warning">The operator must install the DMARC reporting migration.</Alert>}
         {view && view.installed && <div>
           {mailbox && <div className="deliverability-finding">
-            <h3>{view.collector_stale?'Report checks are overdue':statusLabel(state.status)}</h3>
-            <p>Last check: {date(state.last_checked_at)} · Last completed check: {date(state.last_success_at)} · Last new report: {date(state.last_new_report_at)} · Next check due: {date(mailbox.next_due_at)} · Times shown in Europe/London.</p>
-            {view.collector_stale && <Alert bsStyle="warning">Scheduled mailbox checks are overdue. Results may be stale; ask the operator to check the reporting scheduler.</Alert>}
-            {state.error_code && <Alert bsStyle="warning">We could not check the inbox. Check its connection settings and try again. <details><summary>Technical details</summary><code>{state.error_code}</code></details></Alert>}
+            <h3>{overdue?'Report checks are overdue':managed && !mailbox.enabled?'Report collection stopped':!managed && !mailbox.enabled && mailbox.password_configured?'Checks are paused':statusLabel(state.status)}</h3>
+            <p>Last check: {date(state.last_checked_at)} · Last completed check: {date(state.last_success_at)} · Last new report: {date(state.last_new_report_at)} · Next check due: {collecting?date(mailbox.next_due_at):'Not scheduled'} · Times shown in Europe/London.</p>
+            {overdue && <Alert bsStyle="warning">Scheduled mailbox checks are overdue. Results may be stale; ask the operator to check the reporting scheduler.</Alert>}
+            {managed && !mailbox.enabled && <p>These reporting addresses are stopped and will not accept messages until scheduled collection is enabled again.</p>}
+            {state.error_code && <Alert bsStyle="warning">{managed?'The last report check failed. Ask the operator to check the receiving service.':'The last inbox check failed. Check its connection settings and try again.'}  <details><summary>Technical details</summary><code>{state.error_code}</code></details></Alert>}
             {view.receipt_capacity_reached && <Alert bsStyle="warning">Processing history is full. Ask the operator to archive older processing history. New messages are retained and imports are paused.</Alert>}
             {(managed || overlap) && !!view.managed_review_messages && <Alert bsStyle="warning">{view.managed_review_messages} incoming {view.managed_review_messages===1?'message could':'messages could'} not be fully imported. Ask the operator to review them. Messages held for review are kept for up to seven days. Pending messages are retained until processed.</Alert>}
             {!!view.quota_messages && <Alert bsStyle="warning">Report storage limit reached for {view.quota_messages} {view.quota_messages===1?'message':'messages'}. Those messages remain in the mailbox; ask the operator to review storage and reprocessing.</Alert>}
             {!!view.unresolved_conflicts && <Alert bsStyle="warning">{view.unresolved_conflicts} conflicting report messages need operator review. Existing reports were preserved.</Alert>}
-            {state.last_counts && <p>Last check: {state.last_counts.imported} new reports, {state.last_counts.duplicate} duplicates,
-              {' '}{state.last_counts.outside_scope || 0} reports for other domains, and {state.last_counts.unrecognised} messages that were not recognised as reports {managed?'held for review':'left in the inbox'}.</p>}
+            {state.last_counts && <p>Last check: {state.last_counts.imported} new {state.last_counts.imported===1?'report':'reports'}, {state.last_counts.duplicate} {state.last_counts.duplicate===1?'duplicate':'duplicates'},
+              {' '}{state.last_counts.outside_scope || 0} {state.last_counts.outside_scope===1?'report':'reports'} for other domains, and {state.last_counts.unrecognised} {state.last_counts.unrecognised===1?'message that was':'messages that were'} not recognised as reports {managed?'held for review':'left in the inbox'}.</p>}
             <Button disabled={busy || !mailbox.enabled || (!managed && !mailbox.password_configured)} onClick={()=>this.action('collect')}>{managed?'Check for reports now':'Check mailbox now'}</Button>
-            {' '}<Button disabled={busy || (!managed && !mailbox.password_configured)} onClick={()=>this.setState({confirmDisconnect:true})}>{managed?'Stop collection':'Disconnect mailbox'}</Button>
+            {' '}<Button disabled={busy || (managed?!mailbox.enabled:!mailbox.password_configured)} onClick={()=>this.setState({confirmDisconnect:true})}>{managed?'Stop collection':'Disconnect mailbox'}</Button>
             {this.state.confirmDisconnect && <Alert bsStyle="warning">{managed?'Stop collection and deactivate managed reporting addresses? Saved reports will be retained.':'Stop collection and remove the stored password? Saved reports will be retained.'}
               {' '}<Button disabled={busy} onClick={()=>{this.setState({confirmDisconnect:false});this.action('disconnect');}}>{managed?'Stop managed collection':'Disconnect and remove password'}</Button>
               {' '}<Button onClick={()=>this.setState({confirmDisconnect:false})}>Cancel</Button></Alert>}
