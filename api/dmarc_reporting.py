@@ -142,7 +142,10 @@ def overview(db,owner):
                    or (due and datetime.fromisoformat(due)<now()-timedelta(minutes=5))))
     managed_review=0
     if data.get('mode')=='managed' or data.get('handover',{}).get('enabled'):
-        managed_review=db.single("select count(*) from dmarc_mail_receipts where owner_cid=%s and mailbox_id=%s and (data->>'status' in ('unrecognised','conflict','quota_exceeded') or coalesce((data->'counts'->>'outside_scope')::int,0)>0)",owner,identity)
+        # An overlap retains ordinary IMAP receipts on the same mailbox identity.
+        # Only managed-receiver messages can be held in its quarantine. The
+        # UID namespace also recognises receipts written before managed_domain.
+        managed_review=db.single("select count(*) from dmarc_mail_receipts where owner_cid=%s and mailbox_id=%s and (data->>'managed_domain' is not null or uidvalidity like %s) and (data->>'status' in ('unrecognised','conflict','quota_exceeded') or coalesce((data->'counts'->>'outside_scope')::int,0)>0)",owner,identity,'managed-%')
     receipt_capacity=db.single('select count(*) from dmarc_mail_receipts where owner_cid=%s',owner)>=MAX_MAIL_RECEIPTS
     return {'installed':True,'configured':True,'receipt_capacity_reached':receipt_capacity,'managed_review_messages':managed_review,'managed':managed.availability(db),'collector_stale':stale,'mailbox':public,'domains':domain_view(db,owner,data['report_address']),
             'reports':reports,'quota_messages':db.single("select count(*) from dmarc_mail_receipts where owner_cid=%s and data->>'status'='quota_exceeded'",owner),'unresolved_conflicts':db.single("select count(*) from dmarc_mail_receipts where owner_cid=%s and data->>'status'='conflict'",owner),'message':'Read-only aggregate reports. Unrelated messages remain in the mailbox. Reports do not establish Inbox placement.'}

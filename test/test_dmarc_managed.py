@@ -224,3 +224,20 @@ class TestManagedDmarc(test_base.TestBase):
         self.assertEqual(s.metrics(self.path)['pending']['messages'],1)
         g.collect(self.db)
         self.assertEqual(m.current(self.db,self.owner)[2]['state']['pending_messages'],0)
+
+
+    def test_overlap_review_counts_only_managed_messages_and_keeps_legacy_receipts(self):
+        m.save(self.db,self.owner,'fixture',self.config())
+        self.verify();self.prepare()
+        identity,revision,_,_=m.current(self.db,self.owner)
+        ordinary=b'Subject: Ordinary owned inbox message\r\n\r\nNot a DMARC report'
+        m.ingest(self.db,self.owner,identity,revision,'123',1,ordinary)
+        m.ingest(self.db,self.owner,identity,revision,'123',2,
+                 mail(xml().replace(b'<domain>example.test</domain>',b'<domain>other.example.test</domain>')))
+        g.collect(self.db);s.accept(self.path,self.alias(),ordinary);g.collect(self.db)
+        self.assertEqual(m.overview(self.db,self.owner)['managed_review_messages'],1)
+        self.db.execute('insert into dmarc_mail_receipts(owner_cid,mailbox_id,uidvalidity,uid,data) values(%s,%s,%s,%s,%s)',
+                        self.owner,identity,'managed-legacy',90,{'status':'unrecognised','counts':{}})
+        self.assertEqual(m.overview(self.db,self.owner)['managed_review_messages'],2)
+        self.assertEqual(self.db.single('select count(*) from dmarc_mail_receipts where owner_cid=%s',self.owner),4)
+        self.assertIsNotNone(m.current(self.db,self.owner)[3])
