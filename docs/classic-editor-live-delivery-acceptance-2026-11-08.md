@@ -1,0 +1,57 @@
+# Classic editor and live delivery acceptance — 8 November 2026
+
+## Current checkpoint
+
+Candidate `d3fe503823c370e450d1eef100f4a3fad20c29da` passed code, browser and hardened-runtime gates, and its encrypted pre-update checkpoint was independently restored. Activation then refused the new migration because the release configuration omitted its explicit allowance. The guard ran before any schema change or container replacement. The unchanged original release `664193bf` was deliberately recovered after checking container identities/policies, configuration digests, absence of both new tables and migration row, the reserved worker pair and public HTTPS. No database restore or delivery replay was performed. Production acceptance remains pending a corrected release.
+
+## Implemented
+
+- A customer-owned image library is the default image insertion dialog in the classic editor. Customers can search, filter by category/tag, rename, tag, archive and restore images, or upload a new image.
+- Duplicate bytes reuse the existing physical image. Archived images remain available to previously sent emails. No bulk deletion or merging of visually similar signature files is performed.
+- Existing locally hosted images are indexed in bounded batches from that customer's saved email documents into **Legacy images**. The importer does not expose another customer's files or enumerate the shared image bucket.
+- The toolbar remains visible while the body of a long email scrolls.
+- Read-only review also loads correctly when its page supplies no personalization fields.
+- Prepared 2048-bit DKIM keys have DNS/drift/ownership guards for coordinated activation. Activation and received-message verification remain pending at this checkpoint.
+
+## Executed automated checks
+
+- Full local backend: **2,835 passed, 23 guarded skips**.
+- Final full frontend: **613 passed in 39 suites**.
+- Final focused image-library/editor security tests after the browser-discovered correction: **27 passed**.
+- Exact baked backend image: **2,560 passed, 6 skipped**; all imported API modules were independently asserted to come from the baked `/api` image, with source digests checked. This is a separate environment from the local run; counts are not combined.
+- Hardened worker-policy rehearsal passed against the candidate image and actual production restrictions. Isolated services used disposable data and could not send externally.
+
+## Actual Chrome journeys completed before deployment
+
+An ordinary customer opened a previous long email with 64 numbered paragraphs, deliberate blank spacing, a signature and an unsubscribe link.
+
+- Imported the two independently expected owned images, edited a signature's name/category/tags, searched and combined category/tag filters.
+- Archived and restored the image; verified the archive did not remove its existing URL.
+- Used the actual native file picker to upload that same PNG. The library reused its URL and preserved its metadata.
+- Inserted an existing library image with alternative text and added separate paragraphs in two places. All 64 original paragraphs, document styling, body attributes and unsubscribe markup survived. The deliberate empty-paragraph count remained one.
+- Saved, reopened and saved without edits. Independently persisted HTML was byte-identical on the no-op save.
+- Scrolled to the end of the long email with its toolbar visible.
+- Opened the read-only broadcast review and verified the saved content and disabled editing controls.
+- Reproduced a genuine Summernote tooltip exception on the custom library button. The first candidate was stopped while waiting for browser approval, before maintenance. Giving that button an explicit connected tooltip container fixed the same real click.
+- Recorded a fresh review-page Network trace: **49 requests, zero outside HTTP 200/304**. The exact filter text was independently read back. The editor sandbox intentionally blocks DevTools' optional DOMPurify source-map fetch under `connect-src 'none'`; its policy was not relaxed. Extension messaging errors are distinguished from application errors.
+
+Private fixture evidence includes the saved HTML audit and digests. It contains synthetic data only. Live admin/customer journeys after activation and actual delivery tests are still required.
+
+## Outlook
+
+The owner authorized only profile and mailbox-read access. A private Graph probe independently rechecked the exact intended account, Inbox and Junk access, token refresh, and an empty unique-nonce search without changing messages. No sending or mailbox-write OAuth scope was granted. Received test mail and authentication remain pending.
+
+## Remaining acceptance gates
+
+1. Finish verified pre-update recovery and activate the guarded release.
+2. Repeat live admin and impersonated-customer image-library journeys.
+3. Activate the published DKIM keys with a fresh exact DNS check and unchanged-source guard; verify native persisted settings.
+4. Send small controlled messages to the owned IMAP/Outlook accounts, inspect actual received MIME and signed links, and reconcile delivery/suppression history. Restore any temporarily changed test-only route/consent state.
+5. Capture and independently restore the accepted current state, then reclaim only obsolete unmounted installation/build data to restore at least 150 GiB free.
+6. Genuine managed DMARC arrival still gates Beacon's handover. Its original two-hour IMAP connection remains enabled. Spamhaus is deferred; provider enrolments, long-term Inbox-placement evidence and coordinated incoming SMTP TLS configuration remain separate open items.
+
+## Deployment preflight correction
+
+The standalone deployment tool now reads the applied migration inventory in a read-only transaction during staging and compares it with the candidate's known/approved migrations, before any maintenance stop. The original in-migration guard remains in place. Three new cases cover missing approval, explicitly approved pending work and unknown approvals; the focused deployment suite passed 68 tests. The failed activation journal and deliberate recovery evidence are retained.
+
+The complete private deployment/recovery-tool suite passed **291 tests** after this correction. The tested guard is installed in the live operator toolkit; only `add_image_library` is explicitly approved for the next build. Previous tools/configuration are preserved.
