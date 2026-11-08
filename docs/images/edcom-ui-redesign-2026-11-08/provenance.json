@@ -1,0 +1,89 @@
+{
+  "created": "2026-11-08",
+  "purpose": "EDCOM UI proposal concept mockups; illustrative data only",
+  "generator": "OpenAI built-in image generation",
+  "initialPrompts": [
+    {
+      "key": "overview",
+      "name": "01-overview.png",
+      "prompt": "Use case: precise-object-edit. Preserve this entire EDCOM overview mockup exactly, but correct the two informational states in the Sending health card. 'DMARC reports — Awaiting reports' should use a neutral gray clock icon and gray text. 'Blocklist monitoring — Not connected' should use a neutral gray dash/info icon and gray text, with no red cross. Keep the separate amber 'One email needs a link' action unchanged. Change nothing else."
+    },
+    {
+      "key": "composer",
+      "name": "02-email-composer.png",
+      "prompt": "Use case: ui-mockup. Edit this EDCOM desktop-web concept into another screen of the SAME coherent design system. Preserve the exact restrained visual style, wordmark, light sidebar, top workspace switcher, search, SC avatar, typography and proportions. Wide 1536x1024 high fidelity Figma-style screenshot. Inter-like crisp legible type, pale gray canvas, white surfaces, blue #2457D6 actions, dark slate text. Calm, practical, elegant Apple-like clarity; no Apple branding, no glass effects, no heavy gradients. Use fictional sample data only. Status labels always have text, not just colour. 'Not connected', 'Not checked' and 'Awaiting reports' are neutral gray informational states, NEVER red error crosses. Include small footer 'Concept mockup · Illustrative data'.  Main screen is the shared EMAIL COMPOSER. Select 'Emails' in sidebar. Header breadcrumb 'Emails / Family First welcome', status 'All changes saved', secondary 'Send a test', primary 'Review'. Under header compact stage navigation 'Write' selected, 'Preview', 'Review'. Layout: narrow block outline on left of workspace showing 'Heading', 'Text', 'Image', 'Button', 'Footer'; large central email paper preview on gray canvas; right inspector titled 'Email details'. The email paper has heading 'Welcome to Family First', 'Hello Alex,', two short readable paragraphs of parent support welcome copy, a single blue 'Get started' button and a small simple handwritten 'The Beacon team' signature. A compact formatting toolbar stays above the active paragraph: Text style, Bold, Italic, Link, Alignment. Inspector has clearly labelled form fields 'Sender' with 'Beacon School Support', 'Subject' with 'Welcome to Family First', 'Preview text' with 'Practical support for every family', 'Audience' with 'New subscribers', then small 'Change details' action. Keep content the visual focus and avoid giant forms above the email. Make all layout sensible and labels correct."
+    },
+    {
+      "key": "images",
+      "name": "03-image-library.png",
+      "prompt": "Use case: ui-mockup. Edit this EDCOM desktop-web concept into another screen of the SAME coherent design system. Preserve the exact restrained visual style, wordmark, light sidebar, top workspace switcher, search, SC avatar, typography and proportions. Wide 1536x1024 high fidelity Figma-style screenshot. Inter-like crisp legible type, pale gray canvas, white surfaces, blue #2457D6 actions, dark slate text. Calm, practical, elegant Apple-like clarity; no Apple branding, no glass effects, no heavy gradients. Use fictional sample data only. Status labels always have text, not just colour. 'Not connected', 'Not checked' and 'Awaiting reports' are neutral gray informational states, NEVER red error crosses. Include small footer 'Concept mockup · Illustrative data'.  Main route is IMAGE LIBRARY, select 'Images' sidebar. Title 'Images', subtitle 'Upload once. Reuse in any email.' Top-right secondary 'Upload images'. Search field 'Search images or tags', category dropdown 'All categories', sort 'Recently used'. Below use a narrow category list 'All images', 'Signatures' selected, 'Brand', 'Email banners', 'Legacy images'. The main grid shows 4 clear thumbnails with captions and dimensions: 'Team signature' 240 × 60 selected with a blue outline and small check, 'Support team signature' 320 × 80, 'Beacon logo' 400 × 160, 'Family guide cover' 800 × 1100. Use simple tasteful fictional artwork and handwritten signature samples, no real person's signature. Right detail panel for selected Team signature: Name, Category 'Signatures', tags 'signature' and 'footer', 'Used in 12 emails', 'Alternative text is set when inserting'. A fixed bottom selection bar says '1 image selected', secondary 'Cancel', primary blue 'Insert image'. Show that library selection is the default, with upload as an optional alternative."
+    },
+    {
+      "key": "automation",
+      "name": "04-automation-builder.png",
+      "prompt": "Use case: ui-mockup. Edit this EDCOM desktop-web concept into another screen of the SAME coherent design system. Preserve the exact restrained visual style, wordmark, light sidebar, top workspace switcher, search, SC avatar, typography and proportions. Wide 1536x1024 high fidelity Figma-style screenshot. Inter-like crisp legible type, pale gray canvas, white surfaces, blue #2457D6 actions, dark slate text. Calm, practical, elegant Apple-like clarity; no Apple branding, no glass effects, no heavy gradients. Use fictional sample data only. Status labels always have text, not just colour. 'Not connected', 'Not checked' and 'Awaiting reports' are neutral gray informational states, NEVER red error crosses. Include small footer 'Concept mockup · Illustrative data'.  Main route AUTOMATION BUILDER, sidebar 'Automations' selected. Header 'Family First welcome', pill 'Draft changes', secondary 'Test journey', primary 'Review changes'. Local sections 'Build' selected, 'Activity', 'Settings'. Main white/gray workspace is a clean vertical flow with thin connectors: green-accent start card 'Joins New parents'; white email card 'Send welcome email'; wait card 'Wait 2 days'; selected blue-outline email card 'Send helpful resources'; a condition card 'Clicked Get started?' splitting to 'Yes' and 'No', ending in two modest action cards 'Add engaged tag' and 'Send a reminder'. Every connector and branch must be unambiguous, balanced and readable, no looping spaghetti or decorative rainbow. Each insertion position has a small accessible plus button labelled 'Add step'. Right inspector titled 'Send helpful resources', a small email thumbnail, Subject field 'Your next step', a clearly labelled 'Edit email' button, and a separate compact rule section 'When someone unsubscribes' / 'Stop this journey immediately'. Bottom unobtrusive zoom controls and '100%'. The workflow canvas takes most of the space."
+    },
+    {
+      "key": "people",
+      "name": "05-people.png",
+      "prompt": "Use case: ui-mockup. Edit this EDCOM desktop-web concept into another screen of the SAME coherent design system. Preserve the exact restrained visual style, wordmark, light sidebar, top workspace switcher, search, SC avatar, typography and proportions. Wide 1536x1024 high fidelity Figma-style screenshot. Inter-like crisp legible type, pale gray canvas, white surfaces, blue #2457D6 actions, dark slate text. Calm, practical, elegant Apple-like clarity; no Apple branding, no glass effects, no heavy gradients. Use fictional sample data only. Status labels always have text, not just colour. 'Not connected', 'Not checked' and 'Awaiting reports' are neutral gray informational states, NEVER red error crosses. Include small footer 'Concept mockup · Illustrative data'.  Main route PEOPLE, sidebar 'People' selected. Header 'People', subtitle 'Understand who can receive your emails.', primary 'Add people'. Table toolbar search 'Search people', filter 'All statuses', button 'Filters', understated count '1,248 people'. Elegant table, no cards for every row. Columns 'Person', 'Marketing status', 'Tags', 'Last activity'. Four fictional rows: Alex Morgan / alex@example.org / 'Subscribed' green / New parents / Today; Jamie Lee / jamie@example.org / 'Unsubscribed' neutral gray / Family First / Yesterday; Priya Shah / priya@example.org / 'Bounced' dark red / Newsletter / 3 days ago; Sam Green / sam@example.org / 'Complaint' dark red / Newsletter / Last week. Select Jamie Lee row subtly blue. Right detail inspector shows 'Jamie Lee', jamie@example.org, status 'Unsubscribed', clear text 'Excluded from marketing emails.', then 'Consent history' with dated entries 'Unsubscribed via an email link' and 'Previously subscribed using the signup form'. A restrained secondary action 'Record new consent' near bottom, never a one-click override. Table footer '1–25 of 1,248', pagination. Clear distinction between contact consent and address problems."
+    },
+    {
+      "key": "health",
+      "name": "06-admin-sending-health.png",
+      "prompt": "Use case: ui-mockup. Edit this EDCOM desktop-web concept into another screen of the SAME coherent design system. Preserve the exact restrained visual style, wordmark, light sidebar, top workspace switcher, search, SC avatar, typography and proportions. Wide 1536x1024 high fidelity Figma-style screenshot. Inter-like crisp legible type, pale gray canvas, white surfaces, blue #2457D6 actions, dark slate text. Calm, practical, elegant Apple-like clarity; no Apple branding, no glass effects, no heavy gradients. Use fictional sample data only. Status labels always have text, not just colour. 'Not connected', 'Not checked' and 'Awaiting reports' are neutral gray informational states, NEVER red error crosses. Include small footer 'Concept mockup · Illustrative data'.  Main route ADMIN SENDING HEALTH. Top workspace switcher says 'Administration', small 'Admin' badge. Sidebar use same style but labels 'Customers', 'Sending health' selected, 'Domains', 'Backups', 'Activity', 'Settings'. Header 'Sending health', subtitle 'Checked 2 minutes ago · Updates automatically', secondary 'Run checks'. Broad quiet top summary 'Sending is running' with small green check. Three compact aligned metrics: 'Transactional queue' / '0 waiting'; 'Broadcast queue' / '0 waiting'; 'Available storage' / '163 GB'. Large main section 'Checks' is a clean table with rows 'Email identity — Passed', 'SMTP encryption — Passed', 'Queue processing — Running', 'DMARC reporting — Awaiting reports' neutral gray clock, 'Blocklist monitoring — Not connected' neutral gray dash. A plain-English information section below: 'Reporting is still being confirmed' / 'The original inbox remains connected until a real report arrives at the new address.' Link 'View reporting'. Right detail panel titled 'What needs your attention?' shows 'No action needed for reporting yet', explanation 'We will check again automatically.', and a collapsed 'Technical details' disclosure. Do not show unconfigured services as healthy green or as red failures. The result should make technical operations understandable without exposing configuration code or credentials."
+    }
+  ],
+  "corrections": [
+    {
+      "key": "images",
+      "prompt": "Use case: precise-object-edit. Preserve this EDCOM image-library concept exactly with ONLY two corrections. Select 'All images' in the category list, and make 'Signatures' unselected, because this view includes a logo and a guide cover as well as signatures. Keep the top 'All categories' filter consistent. Make 'Upload images' a secondary white outlined button with blue text; keep 'Insert image' as the sole solid blue primary action. Preserve all thumbnails, labels, dimensions, overall design and footer."
+    },
+    {
+      "key": "automation",
+      "prompt": "Use case: precise-object-edit. Preserve this EDCOM automation concept with two specific semantic corrections. Beside 'Family First welcome', show a small green 'Live' status and a separate neutral gray 'Draft changes' status, clearly indicating the saved live workflow has unpublished edits. In the lower right 'When someone unsubscribes' panel, replace the dropdown with read-only explanatory text 'This journey stops immediately.' and a small shield/check icon. Remove the dropdown chevron: unsubscribe protection is mandatory and not user-disableable. Preserve the entire flow, branch connectors, other controls, labels and overall design."
+    },
+    {
+      "key": "people",
+      "prompt": "Use case: precise-object-edit. Preserve this EDCOM People concept with these precise corrections. Change the table column heading 'Marketing status' to 'Sending status'. Keep the four sample rows and their status pills. Replace the information card in the right panel with exactly this clear copy: 'Sending status combines consent and delivery restrictions. New consent does not clear a bounce or complaint.' Replace the two consent history dates with 'Yesterday, 14:20' and 'Last month, 09:15', respectively. In the footer replace the 1–25 count and numeric pagination with a quiet accurate caption '4 example people shown' because this is a four-row illustrative mockup. Preserve the selection, drawer, fonts and shared shell."
+    }
+  ],
+  "assets": [
+    {
+      "file": "01-overview.png",
+      "width": 1536,
+      "height": 1024,
+      "sha256": "5bccf09510045fef4b5ded883705683dabc3359638ecab98ed1476d4ffc99ecf"
+    },
+    {
+      "file": "02-email-composer.png",
+      "width": 1536,
+      "height": 1024,
+      "sha256": "ce8beb0853270601dc3eef20d83afa0594ea4204c66d0dfc574013252b9891ac"
+    },
+    {
+      "file": "03-image-library.png",
+      "width": 1536,
+      "height": 1024,
+      "sha256": "93fe7be84d45b6078326151cac7dad438731cd9119a628407061aa4bc7f1a9c7"
+    },
+    {
+      "file": "04-automation-builder.png",
+      "width": 1536,
+      "height": 1024,
+      "sha256": "fe2382d54fcc7655efe9f397ba50addf5c0dbedd83982968d68c5c0c789d275a"
+    },
+    {
+      "file": "05-people.png",
+      "width": 1536,
+      "height": 1024,
+      "sha256": "d1c231a61df5c7847606c56370777c50bcd11c2f974350a613497eb030e30282"
+    },
+    {
+      "file": "06-admin-sending-health.png",
+      "width": 1536,
+      "height": 1024,
+      "sha256": "e1f5de114cd966a986107a75b16b2993e41919cc10ef596a2bbd4b977dc856d1"
+    }
+  ]
+}

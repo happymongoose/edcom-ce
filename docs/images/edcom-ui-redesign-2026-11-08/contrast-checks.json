@@ -1,0 +1,102 @@
+{
+  "method": "WCAG relative luminance; selected opaque sRGB pairs only",
+  "not_a_full_accessibility_audit": true,
+  "checks": [
+    {
+      "name": "Primary text",
+      "foreground": "#17212B",
+      "background": "#FFFFFF",
+      "ratio": 16.293,
+      "required_for_this_check": 4.5,
+      "passed": true
+    },
+    {
+      "name": "Secondary text",
+      "foreground": "#52606D",
+      "background": "#FFFFFF",
+      "ratio": 6.456,
+      "required_for_this_check": 4.5,
+      "passed": true
+    },
+    {
+      "name": "Secondary on canvas",
+      "foreground": "#52606D",
+      "background": "#F6F7F9",
+      "ratio": 6.023,
+      "required_for_this_check": 4.5,
+      "passed": true
+    },
+    {
+      "name": "Primary button",
+      "foreground": "#FFFFFF",
+      "background": "#2457D6",
+      "ratio": 6.16,
+      "required_for_this_check": 4.5,
+      "passed": true
+    },
+    {
+      "name": "Primary hover",
+      "foreground": "#FFFFFF",
+      "background": "#1B43AB",
+      "ratio": 8.615,
+      "required_for_this_check": 4.5,
+      "passed": true
+    },
+    {
+      "name": "Selected navigation",
+      "foreground": "#2457D6",
+      "background": "#E8EFFF",
+      "ratio": 5.345,
+      "required_for_this_check": 4.5,
+      "passed": true
+    },
+    {
+      "name": "Success label",
+      "foreground": "#166534",
+      "background": "#EFF8F1",
+      "ratio": 6.576,
+      "required_for_this_check": 4.5,
+      "passed": true
+    },
+    {
+      "name": "Attention label",
+      "foreground": "#854D0E",
+      "background": "#FFF7E6",
+      "ratio": 6.427,
+      "required_for_this_check": 4.5,
+      "passed": true
+    },
+    {
+      "name": "Error label",
+      "foreground": "#B42318",
+      "background": "#FFF1F0",
+      "ratio": 5.977,
+      "required_for_this_check": 4.5,
+      "passed": true
+    },
+    {
+      "name": "Control boundary on white",
+      "foreground": "#7D8999",
+      "background": "#FFFFFF",
+      "ratio": 3.553,
+      "required_for_this_check": 3,
+      "passed": true
+    },
+    {
+      "name": "Focus on white",
+      "foreground": "#1D4ED8",
+      "background": "#FFFFFF",
+      "ratio": 6.702,
+      "required_for_this_check": 3,
+      "passed": true
+    },
+    {
+      "name": "Focus on canvas",
+      "foreground": "#1D4ED8",
+      "background": "#F6F7F9",
+      "ratio": 6.252,
+      "required_for_this_check": 3,
+      "passed": true
+    }
+  ]
+}
