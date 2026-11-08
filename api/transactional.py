@@ -11,7 +11,7 @@ import zipfile
 from datetime import datetime, timedelta
 from dateutil.tz import tzutc, tzlocal
 from email.utils import formataddr, parseaddr
-from jinja2 import Template
+from .transactional_rendering import render_raw_transactional
 
 from .shared import config as config_module_side_effects  # noqa: F401
 from .shared.crud import check_noadmin, CRUDCollection, CRUDSingle, get_orig
@@ -39,7 +39,6 @@ from .transactional_search import log_matches_search
 
 log = get_logger()
 
-Template("").environment.autoescape = True
 
 
 class Log(object):
@@ -741,8 +740,8 @@ def send_txn(company: JsonObj, data: JsonObj) -> None:
 
             if variables is not None and bodytemplate.get("type") == "raw":
                 try:
-                    bodytemplate["rawText"] = Template(bodytemplate["rawText"]).render(
-                        **variables
+                    bodytemplate["rawText"] = render_raw_transactional(
+                        bodytemplate["rawText"], variables
                     )
                 except Exception as e:
                     data["error"] = "Template error: %s" % e
@@ -1134,7 +1133,7 @@ class TxnTemplateTest(object):
 
         if jsonvars and t.get("type") == "raw":
             try:
-                t["rawText"] = Template(t["rawText"]).render(**jsonvars)
+                t["rawText"] = render_raw_transactional(t["rawText"], jsonvars)
             except Exception as e:
                 raise falcon.HTTPBadRequest(
                     title="Template error", description="Template error: %s" % e
