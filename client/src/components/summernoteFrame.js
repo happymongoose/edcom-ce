@@ -93,6 +93,7 @@ export function frameRuntime(makeSession) {
         buttons:{library:function(context){
           return window.jQuery.summernote.ui.button({
             contents:'Image library',tooltip:'Insert image from library',
+            container:document.body,
             click:function(){
               if(readOnly)return;
               context.invoke('editor.saveRange');
