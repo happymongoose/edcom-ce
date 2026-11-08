@@ -255,7 +255,8 @@ func compileCmd(cmd *APICmd) {
 }
 
 type DKIMEntry struct {
-	Private string `json:"private"`
+	Selector string `json:"selector,omitempty"`
+	Private  string `json:"private"`
 
 	dkimsign *nativeDKIMSigner
 }
@@ -265,13 +266,40 @@ type DKIMSettings struct {
 	Entries  map[string]*DKIMEntry `json:"entries"`
 }
 
+func validRotationSelector(value string) bool {
+	if len(value) == 0 || len(value) > 253 {
+		return false
+	}
+	for _, label := range strings.Split(value, ".") {
+		if len(label) == 0 || len(label) > 63 {
+			return false
+		}
+		for _, char := range label {
+			if !((char >= 'a' && char <= 'z') || (char >= 'A' && char <= 'Z') || (char >= '0' && char <= '9') || char == '_' || char == '-') {
+				return false
+			}
+		}
+	}
+	return true
+}
+
 func (d *DKIMSettings) compile() {
 	selector := d.Selector
 	if selector == "" {
 		selector = "dkim"
 	}
 	for domain, entry := range d.Entries {
+		if entry == nil {
+			continue
+		}
+		entrySelector := selector
+		if entry.Selector != "" {
+			entrySelector = entry.Selector
+		}
 		entry.dkimsign = nil
+		if entry.Selector != "" && !validRotationSelector(entry.Selector) {
+			continue
+		}
 		if entry.Private == "" {
 			continue
 		}
@@ -296,7 +324,7 @@ func (d *DKIMSettings) compile() {
 			continue
 		}
 		entry.dkimsign = &nativeDKIMSigner{options: &authdkim.SignOptions{
-			Domain: domain, Selector: selector, Signer: key,
+			Domain: domain, Selector: entrySelector, Signer: key,
 			HeaderKeys:             []string{"from", "reply-to", "subject", "date", "message-id", "to", "mime-version", "content-type", "content-transfer-encoding", "list-unsubscribe", "list-unsubscribe-post"},
 			HeaderCanonicalization: authdkim.CanonicalizationRelaxed,
 			BodyCanonicalization:   authdkim.CanonicalizationRelaxed,

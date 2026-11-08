@@ -18,7 +18,7 @@ from urllib.parse import urlsplit
 MAX_RESPONSE = 16384
 ISSUES = {'cancelled','scan_timeout','entry_limit','directory_unavailable',
           'unexpected_entry','changed_during_scan','clock_or_timestamp_invalid',
-          'size_limit','state_unavailable','queue_timestamp_unavailable','runtime_busy'}
+          'size_limit','delivery_class_unavailable','state_unavailable','queue_timestamp_unavailable','runtime_busy'}
 
 class TelemetryError(Exception):
     def __init__(self, code):
@@ -122,7 +122,7 @@ def validate(body, at=None):
                 result[key]=value
             return result
         doc=json.loads(body.decode('utf-8'),object_pairs_hook=unique)
-        if not isinstance(doc,dict) or set(doc)!={'format','scope','observed_at','campaigns','feedback','complete'}:raise ValueError()
+        if not isinstance(doc,dict) or set(doc) not in ({'format','scope','observed_at','campaigns','feedback','complete'},{'format','scope','observed_at','campaigns','feedback','complete','connection_waits'}):raise ValueError()
         if type(doc['format']) is not int or doc['format']!=1 or doc['scope']!='campaign_spools_and_feedback':raise ValueError()
         stamp=doc['observed_at']
         if not isinstance(stamp,str) or len(stamp)>40:raise ValueError()
@@ -133,7 +133,7 @@ def validate(body, at=None):
         if age < -30:raise TelemetryError('clock_skew')
         if age>120:raise TelemetryError('stale')
         campaigns=doc['campaigns']
-        if not isinstance(campaigns,dict) or set(campaigns)!={'spools','active','unknown_age','oldest_age_seconds','complete','issues'}:raise ValueError()
+        if not isinstance(campaigns,dict) or set(campaigns) not in ({'spools','active','unknown_age','oldest_age_seconds','complete','issues'},{'spools','active','unknown_age','oldest_age_seconds','complete','issues','classes'}):raise ValueError()
         if (not _integer(campaigns['spools']) or not _integer(campaigns['unknown_age'])
                 or campaigns['unknown_age']>campaigns['spools']
                 or (campaigns['active'] is not None and not _integer(campaigns['active']))
@@ -143,6 +143,21 @@ def validate(body, at=None):
         if campaigns['spools']==0 and oldest is not None:raise ValueError()
         if campaigns['complete'] and (campaigns['unknown_age'] or campaigns['active'] is None):raise ValueError()
         if campaigns['complete'] and campaigns['spools']>0 and oldest is None:raise ValueError()
+        if 'classes' in campaigns:
+            classes=campaigns['classes']
+            if not isinstance(classes,dict) or set(classes)!={'bulk','transactional','unclassified'}:raise ValueError()
+            for part in classes.values():
+                if not isinstance(part,dict) or set(part)!={'spools','unknown_age','oldest_age_seconds'}:raise ValueError()
+                if not _integer(part['spools']) or not _integer(part['unknown_age']) or part['unknown_age']>part['spools']:raise ValueError()
+                value=part['oldest_age_seconds']
+                if value is not None and not _number(value):raise ValueError()
+                if not part['spools'] and value is not None:raise ValueError()
+                if part['spools']>part['unknown_age'] and value is None:raise ValueError()
+            if sum(x['spools'] for x in classes.values())!=campaigns['spools']:raise ValueError()
+            if sum(x['unknown_age'] for x in classes.values())!=campaigns['unknown_age']:raise ValueError()
+            known=[x['oldest_age_seconds'] for x in classes.values() if x['oldest_age_seconds'] is not None]
+            if (max(known) if known else None)!=oldest:raise ValueError()
+            if campaigns['complete'] and classes['unclassified']['spools']:raise ValueError()
         feedback=doc['feedback']
         if not isinstance(feedback,dict) or set(feedback)!={'records','batches','held'}:raise ValueError()
         for part in feedback.values():
@@ -155,6 +170,23 @@ def validate(body, at=None):
                 if part[count_key]==0 and value is not None:raise ValueError()
                 if part['complete'] and part[count_key]>0 and value is None:raise ValueError()
         complete=campaigns['complete'] and all(v['complete'] for v in feedback.values())
+        if 'connection_waits' in doc:
+            waits=doc['connection_waits']
+            if not isinstance(waits,dict) or set(waits)!={'bulk','transactional','complete','issues'} or not _issues(waits):raise ValueError()
+            for name in ('bulk','transactional'):
+                part=waits[name]
+                if not isinstance(part,dict) or set(part)!={'waiting','oldest_age_seconds','unknown_age'}:raise ValueError()
+                count=part['waiting'];value=part['oldest_age_seconds'];unknown=part['unknown_age']
+                if not _integer(unknown):raise ValueError()
+                if count is None:
+                    if waits['complete'] or value is not None or unknown!=0:raise ValueError()
+                elif not _integer(count) or not _integer(unknown) or unknown>count:raise ValueError()
+                if value is not None and not _number(value):raise ValueError()
+                if count==0 and value is not None:raise ValueError()
+                if count is not None and count>unknown and value is None:raise ValueError()
+                if waits['complete'] and unknown:raise ValueError()
+            complete=complete and waits['complete']
+
         if type(doc['complete']) is not bool or doc['complete']!=complete:raise ValueError()
         return doc
     except TelemetryError:
@@ -184,6 +216,12 @@ def summary(report):
     for data in feedback.values():
         if (data['oldest_temporary_age_seconds'] or 0)>300:
             return 'warning','Sender has retained temporary feedback files'
+    connection=report.get('connection_waits',{}).get('transactional',{})
+    if (connection.get('oldest_age_seconds') or 0)>=300:
+        return 'warning','Transactional recipients have waited over five minutes for a sending connection'
+    urgent=campaigns.get('classes',{}).get('transactional',{})
+    if (urgent.get('oldest_age_seconds') or 0)>=300:
+        return 'warning','Sender has retained transactional work over five minutes old'
     if (campaigns['oldest_age_seconds'] or 0)>3600:
         return 'warning','Sender has retained campaign work over one hour old'
     return 'pass','Native sender campaign and feedback telemetry'

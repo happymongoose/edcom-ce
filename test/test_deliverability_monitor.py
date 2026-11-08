@@ -60,7 +60,13 @@ class TestDeliverabilityMonitor(test_base.TestBase):
             finally:lock.execute('select pg_advisory_unlock(%s)',m.LOCK)
         result=self.run_tick([self.finding('pass')])
         self.assertEqual(result['status'],'completed')
-        self.assertEqual(self.run_tick([],self.at+timedelta(minutes=5))['status'],'not_due')
+        self.assertEqual(self.run_tick([],self.at+timedelta(seconds=299))['status'],'not_due')
+        seen=[]
+        with patch('api.deliverability_monitor.now',return_value=self.at+timedelta(minutes=5)):
+            result=m.tick(self.config,lambda conf,groups:seen.extend(groups) or [self.finding('pass')],self.at+timedelta(minutes=5))
+        self.assertEqual(result['status'],'completed')
+        self.assertEqual(seen,['operations'])
+        self.assertEqual(self.run_tick([],self.at+timedelta(seconds=301))['status'],'not_due')
         self.assertEqual(self.run_tick([self.finding('pass')],self.at+timedelta(minutes=16))['status'],'completed')
     def test_acknowledgement_does_not_hide_failure_fresh_pass_resolves_and_recurrence_reopens(self):
         self.run_tick([self.finding()])
@@ -84,7 +90,7 @@ class TestDeliverabilityMonitor(test_base.TestBase):
         view=m.overview(self.db,self.owner,self.at)
         self.assertTrue(any(x['key']=='good-dns' and x['status']=='pass' for x in view['observations']))
         self.assertIsNone(view['state'].get('last_successful_run_at'))
-        self.assertEqual(self.run_tick([],self.at+timedelta(minutes=5))['status'],'not_due')
+        self.assertEqual(self.run_tick([],self.at+timedelta(seconds=299))['status'],'not_due')
         seen=[]
         m.tick(self.config,lambda conf,groups:seen.extend(groups) or [],self.at+timedelta(minutes=16))
         self.assertIn('dns',seen)

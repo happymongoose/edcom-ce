@@ -346,9 +346,10 @@ def write_txn(
 
         if ct in ("open", "complaint", "unsub", "click"):
             db.execute(
-                """update txnsends set data = data || jsonb_build_object(%s, true) where msgid = %s""",
+                """update txnsends set data = data || jsonb_build_object(%s, true) where msgid = %s and cid = %s""",
                 ct,
                 msgid,
+                campcid,
             )
 
             opens, clicks, complaints, unsubs = 0, 0, 0, 0
@@ -886,7 +887,7 @@ def write_automation_engagement_event(
 
 def write_txnsend(db: DB, campcid: str, msgid: str, t: str, msg: str) -> None:
     last = db.single(
-        "select data from txnsends where msgid = %s order by ts desc limit 1", msgid
+        "select data from txnsends where msgid = %s and cid = %s order by ts desc limit 1", msgid, campcid
     )
     if last is None:
         return

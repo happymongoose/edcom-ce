@@ -1,5 +1,7 @@
 package sender
 
+import "time"
+
 // Connection selection is protected by Sender.lock. Priority controls which
 // eligible waiter gets an existing slot; it never raises limits or preempts SMTP.
 type connectionScope struct {
@@ -7,6 +9,7 @@ type connectionScope struct {
 	key ConnKey
 }
 type connectionWaiter struct {
+	queuedAt      time.Time
 	sequence      uint64
 	transactional bool
 	scopes        map[connectionScope]bool
@@ -27,7 +30,7 @@ func (p *connectionPriority) add(transactional bool) *connectionWaiter {
 		p.streaks = make(map[connectionScope]int)
 	}
 	p.next++
-	w := &connectionWaiter{sequence: p.next, transactional: transactional, scopes: make(map[connectionScope]bool)}
+	w := &connectionWaiter{queuedAt: time.Now(), sequence: p.next, transactional: transactional, scopes: make(map[connectionScope]bool)}
 	p.waiters[w] = struct{}{}
 	return w
 }

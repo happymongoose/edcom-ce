@@ -1840,7 +1840,7 @@ class IPPauses(object):
 def dkim_generate(cid: str, domain: str, gatherid: str) -> None:
     try:
         with open_db() as db:
-            key = RSA.generate(1024)
+            key = RSA.generate(2048)
             public = "v=DKIM1; p=%s" % "".join(
                 key.publickey().exportKey().decode("ascii").split("\n")[1:-1]
             )
@@ -2117,7 +2117,7 @@ class ClientDKIMEntries(object):
 
         has_local_mta = db.single("select count(id) from sinks where cid = %s", db.get_cid())
         if has_local_mta or mgtarget is None:
-            key = RSA.generate(1024)
+            key = RSA.generate(2048)
             public = "v=DKIM1; p=%s" % "".join(
                 key.publickey().exportKey().decode("ascii").split("\n")[1:-1]
             )

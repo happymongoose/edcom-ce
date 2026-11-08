@@ -28,7 +28,7 @@ from . import native_telemetry,host_health,dmarc_managed
 
 CONFIG = Path('/config/deliverability-monitoring.json')
 ACCEPTANCE = Path('/config/deliverability-acceptance.json')
-CADENCE = {'operations': 900, 'dns': 86400, 'blocklists': 3600}
+CADENCE = {'operations': 300, 'dns': 86400, 'blocklists': 3600}
 GUIDANCE = {
  'spf': 'https://www.rfc-editor.org/rfc/rfc7208',
  'dkim': 'https://www.rfc-editor.org/rfc/rfc6376',
@@ -402,8 +402,9 @@ def operational_checks(db,config):
             report=native_telemetry.fetch(data,config)
             status,title=native_telemetry.summary(report)
             rows.append(observation('sender-queue:'+sid,'Native Velocity','operations',status,title,
-                {'scope':'Campaign spools after audience download and durable feedback; direct-send memory queues and per-recipient delivery age are not covered.',
+                {'scope':'Campaign spools after audience download, current recipient connection waits and durable feedback. Connection wait ages start at the latest request and reset after retry/restart; total per-recipient delivery age is not fully covered.',
                  'sender_observed_at':report['observed_at'],'complete':report['complete'],
+                 'connection_waits':report.get('connection_waits'),
                  'campaigns':report['campaigns'],'feedback':report['feedback']},
                 'Review exact retained work, pauses and rate limits; never replay or clear records solely because of age.' if status!='pass' else ''))
         except native_telemetry.TelemetryError as error:
@@ -428,6 +429,12 @@ def collect(config,groups):
             # Provider prose, secrets and recipient data must not reach reports.
             rows.append(observation(key,asset,'dns','unknown','Check could not be completed',{},
                 'Retry and review bounded server diagnostics; this result is not a pass.'))
+    if 'dns' in groups or ('operations' in groups and Path('/config/dkim-rotation.json').is_file()):
+        def rotation():
+            from . import dkim_rotation
+            row=dkim_rotation.observation(config,lookup,observation)
+            return row or observation('dkim-rotation','Email signing upgrade','dns','not applicable','No signing-key change is staged',{})
+        probe('dkim-rotation','Email signing upgrade',rotation)
     if 'dns' in groups:
         for host,expected in config.get('spf_baselines',{}).items():
             def baseline(host=host,expected=expected):
@@ -471,6 +478,21 @@ def collect(config,groups):
         except Exception:
             rows.append(observation('operations-health','EDCOM/Velocity','operations','unknown','Operational audit unavailable',{},
                 'Review the bounded read-only audit; no delivery or contact changes were attempted.'))
+    if 'operations' in groups:
+        try:
+            from . import delivery_delays
+            from .shared.db import open_db
+            with open_db() as db:
+                with db.transaction():
+                    db.execute('SET TRANSACTION ISOLATION LEVEL REPEATABLE READ READ ONLY')
+                    db.execute("SET LOCAL statement_timeout='5s'")
+                    delays=delivery_delays.collect(db,config['owner_cid'])
+            rows.append(observation('transactional-delays','Transactional mail','operations',delivery_delays.status(delays),
+                'Transactional queue and recorded result delays',delays,
+                'Check workers, rate limits and recipient-provider deferrals. Reconcile recorded outcomes before considering any retry; monitoring never resends messages.'))
+        except Exception:
+            rows.append(observation('transactional-delays','Transactional mail','operations','unavailable',
+                'Transactional delay evidence could not be collected',{},'Check bounded read-only collection. Missing evidence does not establish an empty queue.'))
     if 'operations' in groups:
         try:
             from .delivery_trends import collect as delivery_trends

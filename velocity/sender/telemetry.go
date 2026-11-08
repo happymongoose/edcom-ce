@@ -33,21 +33,72 @@ type telemetryFiles struct {
 	Complete           bool     `json:"complete"`
 	Issues             []string `json:"issues"`
 }
-type telemetryCampaigns struct {
+type telemetryClass struct {
 	Spools     int      `json:"spools"`
-	Active     *int     `json:"active"`
 	UnknownAge int      `json:"unknown_age"`
 	OldestAge  *float64 `json:"oldest_age_seconds"`
-	Complete   bool     `json:"complete"`
-	Issues     []string `json:"issues"`
 }
+type telemetryCampaigns struct {
+	Classes    map[string]*telemetryClass `json:"classes"`
+	Spools     int                        `json:"spools"`
+	Active     *int                       `json:"active"`
+	UnknownAge int                        `json:"unknown_age"`
+	OldestAge  *float64                   `json:"oldest_age_seconds"`
+	Complete   bool                       `json:"complete"`
+	Issues     []string                   `json:"issues"`
+}
+type telemetryConnectionPart struct {
+	Waiting    *int     `json:"waiting"`
+	OldestAge  *float64 `json:"oldest_age_seconds"`
+	UnknownAge int      `json:"unknown_age"`
+}
+type telemetryConnectionWaits struct {
+	Bulk          telemetryConnectionPart `json:"bulk"`
+	Transactional telemetryConnectionPart `json:"transactional"`
+	Complete      bool                    `json:"complete"`
+	Issues        []string                `json:"issues"`
+}
+
+func connectionWaitTelemetry(sender *Sender, at time.Time, budget *telemetryBudget) telemetryConnectionWaits {
+	result := telemetryConnectionWaits{Complete: true, Issues: []string{}}
+	fail := func(reason string) { result.Complete = false; telemetryIssue(&result.Issues, reason) }
+	if sender == nil || !sender.lock.TryLock() {
+		fail("runtime_busy")
+		return result
+	}
+	defer sender.lock.Unlock()
+	bulk, urgent := 0, 0
+	result.Bulk.Waiting = &bulk
+	result.Transactional.Waiting = &urgent
+	for waiter := range sender.connectionPriority.waiters {
+		if reason := budget.take(); reason != "" {
+			fail(reason)
+			break
+		}
+		part := &result.Bulk
+		if waiter.transactional {
+			part = &result.Transactional
+		}
+		*part.Waiting++
+		age, valid := telemetryAge(at, waiter.queuedAt)
+		if !valid {
+			part.UnknownAge++
+			fail("queue_timestamp_unavailable")
+		} else {
+			telemetryOldest(&part.OldestAge, age)
+		}
+	}
+	return result
+}
+
 type telemetryReport struct {
-	Format     int                       `json:"format"`
-	Scope      string                    `json:"scope"`
-	ObservedAt string                    `json:"observed_at"`
-	Campaigns  telemetryCampaigns        `json:"campaigns"`
-	Feedback   map[string]telemetryFiles `json:"feedback"`
-	Complete   bool                      `json:"complete"`
+	ConnectionWaits *telemetryConnectionWaits `json:"connection_waits,omitempty"`
+	Format          int                       `json:"format"`
+	Scope           string                    `json:"scope"`
+	ObservedAt      string                    `json:"observed_at"`
+	Campaigns       telemetryCampaigns        `json:"campaigns"`
+	Feedback        map[string]telemetryFiles `json:"feedback"`
+	Complete        bool                      `json:"complete"`
 }
 type telemetryBudget struct {
 	remaining int
@@ -180,7 +231,7 @@ func telemetryFileScan(base, part string, at time.Time, b *telemetryBudget) tele
 	}
 }
 func telemetryCampaignScan(base string, at time.Time, b *telemetryBudget) telemetryCampaigns {
-	stats := telemetryCampaigns{Complete: true, Issues: []string{}}
+	stats := telemetryCampaigns{Complete: true, Issues: []string{}, Classes: map[string]*telemetryClass{"bulk": {}, "transactional": {}, "unclassified": {}}}
 	fail := func(reason string) { stats.Complete = false; telemetryIssue(&stats.Issues, reason) }
 	if reason := b.take(); reason != "" {
 		fail(reason)
@@ -222,16 +273,20 @@ func telemetryCampaignScan(base string, at time.Time, b *telemetryBudget) teleme
 				continue
 			}
 			stats.Spools++
+			classStats := stats.Classes["unclassified"]
+			classStats.Spools++
 			path := filepath.Join(entry.Name(), "state.json")
 			stateInfo, err := root.Lstat(path)
 			if err != nil || !stateInfo.Mode().IsRegular() || stateInfo.Size() > telemetryMaxStateBytes {
 				stats.UnknownAge++
+				classStats.UnknownAge++
 				fail("state_unavailable")
 				continue
 			}
 			file, err := root.Open(path)
 			if err != nil {
 				stats.UnknownAge++
+				classStats.UnknownAge++
 				fail("changed_during_scan")
 				continue
 			}
@@ -239,20 +294,37 @@ func telemetryCampaignScan(base string, at time.Time, b *telemetryBudget) teleme
 			file.Close()
 			var header struct {
 				QueuedAt string `json:"queued_at"`
+				Cmd      *struct {
+					DeliveryClass string `json:"deliveryclass"`
+				} `json:"cmd"`
 			}
 			if err != nil || len(raw) > telemetryMaxStateBytes || json.Unmarshal(raw, &header) != nil {
 				stats.UnknownAge++
+				classStats.UnknownAge++
 				fail("state_unavailable")
 				continue
+			}
+			if header.Cmd != nil && (header.Cmd.DeliveryClass == "" || header.Cmd.DeliveryClass == "bulk" || header.Cmd.DeliveryClass == "transactional") {
+				name := header.Cmd.DeliveryClass
+				if name == "" {
+					name = "bulk"
+				}
+				classStats.Spools--
+				classStats = stats.Classes[name]
+				classStats.Spools++
+			} else {
+				fail("delivery_class_unavailable")
 			}
 			created, err := time.Parse(time.RFC3339Nano, header.QueuedAt)
 			age, valid := telemetryAge(at, created)
 			if err != nil || !valid {
 				stats.UnknownAge++
+				classStats.UnknownAge++
 				fail("queue_timestamp_unavailable")
 				continue
 			}
 			telemetryOldest(&stats.OldestAge, age)
+			telemetryOldest(&classStats.OldestAge, age)
 		}
 		if readErr == io.EOF || len(entries) == 0 {
 			break
@@ -286,6 +358,11 @@ func collectTelemetry(ctx context.Context, conf, outbox string, at time.Time, li
 		telemetryIssue(&report.Campaigns.Issues, "runtime_busy")
 	}
 	report.Complete = report.Campaigns.Complete
+	if mainSender != nil {
+		value := connectionWaitTelemetry(mainSender, at, &budget)
+		report.ConnectionWaits = &value
+		report.Complete = report.Complete && value.Complete
+	}
 	for _, part := range []string{"records", "batches", "held"} {
 		stats := telemetryFileScan(outbox, part, at, &budget)
 		report.Feedback[part] = stats

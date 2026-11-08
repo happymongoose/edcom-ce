@@ -81,7 +81,7 @@ export default class DmarcReporting extends Component {
     const collecting=!!(mailbox && mailbox.enabled && (managed || mailbox.password_configured));
     const overdue=collecting && view.collector_stale;
     const overlap=!!(mailbox && mailbox.handover && mailbox.handover.enabled);
-    const statusLabel=value=>({connected:'Checks are running',catching_up:'Processing waiting reports',queued:'Waiting for the next check',paused:'Checks are paused',disconnected:'Inbox disconnected',domain_verification_required:'Prove domain ownership to start',warning:'Some reports need review',error:'The last check failed'}[value] || 'Not checked yet');
+    const statusLabel=value=>({connected:'Last check succeeded',catching_up:'Processing waiting reports',queued:'Waiting for the next check',paused:'Checks are paused',disconnected:'Inbox disconnected',domain_verification_required:'Prove domain ownership to start',warning:'Some reports need review',error:'The last check failed'}[value] || 'Not checked yet');
     const field=(id,label,props={})=><FormControlLabel key={id} id={id} label={label} aria-label={label}
       obj={form} onChange={this.change} disabled={busy} space {...props}/>;
     return <MenuNavbar {...this.props} isAdmin={!!(this.props.user && this.props.user.admin && !this.props.loggedInImpersonate)}>

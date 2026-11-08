@@ -28,17 +28,23 @@ export const findingCopy=row=>{
     dmarc:['Domain email protection (DMARC)','Checks the published instructions for mail that uses your domain but fails its identity checks.','Ask whoever manages DNS to review this record against your legitimate sending services before changing the policy.'],
     spf:['Allowed sending services (SPF)','Checks whether this server is allowed to send email for your domain.','Ask whoever manages DNS to check the authorised sending services. Keep every approved sending service included.'],
     'spf-baseline':['Saved sending permissions','Compares the published sending permissions with the approved record.','Ask whoever manages DNS to compare the published record with the approved sending permissions.'],
+    'dkim-rotation':['Prepared signing-key upgrade','Shows the new public DNS records prepared for stronger email signatures. Existing signing keys remain active.','Add the prepared records alongside the old records. The server administrator must verify publication before switching signing.'],
     dkim:['Email signing key (DKIM)','Checks the public key providers use to verify your email signature. A received test email is needed to check the complete signature.','Ask whoever manages DNS and the sending server to check the signing key.'],
     'smtp-tls':['Incoming mail encryption','Checks whether the sending server’s incoming SMTP listener offers encryption. This does not check encryption for every outgoing email.','Ask the server administrator to review encryption on this incoming mail listener.'],
     https:['Tracking link security','Checks that email tracking links have a valid HTTPS security certificate.','Ask the server administrator to check or renew the tracking link certificate.'],
     'tracking-tls':['Tracking link security','Checks that email tracking links have a valid HTTPS security certificate.','Ask the server administrator to check or renew the tracking link certificate.'],
+    'monitor-execution':['Monitoring completed','Checks whether the monitoring process finished within its time and work limits. Each delivery finding still has its own result.','Ask the server administrator to check the monitoring process.'],
+    'spf-helo':['Sending server permissions','Checks whether this server is allowed to use its public name when contacting other mail servers.','Ask the DNS owner to review the sending permissions for this server name.'],
+    'transactional-delays':['Transactional waiting times','Checks for messages waiting inside EDCOM and injections without a recorded result.','Check workers, sending limits and provider delays. Reconcile delivery updates before considering any retry.'],
     'delivery-trends':['Recorded delivery trends','Compares the last complete 24 hours of recorded feedback with the previous 24 hours.','Review the affected traffic and delivery errors. Missing feedback does not establish success.'],
     spamcop:['SpamCop blocklist check','Checks the configured sending address against SpamCop. This does not check Spamhaus or Inbox placement.','Review the official provider result. Failed control checks leave the listing status unknown.'],
     spamhaus:['Blocklist checks need setup','Checks are not active until access to the blocklist provider is configured.','This provider connection is deferred. The server administrator can set it up when suitable access is available.']
   };
-  const item=definitions[kind==='host'?'host-health':kind];
+  const item=definitions[row.key==='dkim-rotation'?'dkim-rotation':kind==='host'?'host-health':kind==='https-tls'?'https':kind];
   const copy=item?{title:item[0],why:item[1],action:row.status==='pass'?'':item[2]}:
     {title:row.title,why:'This check reports on one part of email delivery. Open the details for its exact scope.',action:row.recommendation};
+  if(row.key==='dkim-rotation' && e.all_published)copy.action='The new records are published. The server administrator can now verify and switch signing using the prepared keys.';
+  if(row.key==='dkim-rotation' && e.source_current===false)copy.action='The active signing settings changed after these keys were prepared. Ask the server administrator to review the plan before editing DNS.';
   if(kind==='dkim' && row.status==='warning' && e.key_bits && e.key_bits<2048)
     copy.action='Upgrade the security key used to sign your emails. The server administrator and DNS owner need to coordinate this change.';
   if((kind==='spf' || kind==='spf-baseline') && (e.all_authoritative_correct || e.evaluation_result==='pass') && row.status!=='pass')
@@ -50,6 +56,7 @@ export const findingCopy=row=>{
     copy.why='Checks whether the configured provider reports this server address or domain on a blocklist.';
     copy.action=row.status==='pass'?'':'Ask the server administrator to review the provider result and its official guidance. A failed lookup does not prove that the address is listed.';
   }
+  if(kind==='sender-queue' && row.status==='unknown' && e.connection_waits && (e.connection_waits.issues || []).indexOf('runtime_busy')!==-1)copy.action='The sending service was busy during this check. EDCOM will try again automatically. Review it if this keeps happening.';
   copy.status=labels[row.status] || (row.status==='not applicable'?'Not applicable':'Could not check');
   if(kind==='delivery-trends' && row.status==='pass')copy.status='Data available';
   return copy;
@@ -83,6 +90,47 @@ export const DeliveryTrends = ({ value }) => !value.checked_at ? <p>Delivery tre
     <tbody>{value.blocklist_references.map((row,i)=><tr key={i}><td>{row.provider}</td><td>{row.channel}</td><td>{row.current}</td><td>{row.previous}</td></tr>)}</tbody></Table>
     : <p>No matching references recorded. This does not establish that every blocklist is clear.</p>}
 </section>;
+
+export const waitAge = (value,count) => value===null || value===undefined ? (count?'Not available':'No waiting work') :
+  value<60?'Less than a minute':Math.floor(value/60)+' min';
+
+export const TransactionalDelays = ({value}) => !value.checked_at ? <p>Delay evidence is unavailable. This does not establish an empty queue.</p> : <section aria-label="Transactional waiting times">
+  <p>Checks run automatically about every five minutes with server monitoring. Messages waiting for a recorded result may be delayed by a worker, the receiving provider or missing delivery updates.</p>
+  {!value.complete && <Alert bsStyle="warning">Some ages or records could not be verified. These counts may be incomplete.</Alert>}
+  <Table striped condensed><thead><tr><th>Stage</th><th>Messages</th><th>Oldest wait</th><th>Waiting at least five minutes</th><th>Age not known</th></tr></thead>
+    <tbody>{[['application_queue','Waiting inside EDCOM'],['awaiting_recorded_result','No result recorded yet']].map(([key,label])=>{
+      const part=value[key] || {};return <tr key={key}><td>{label}</td><td>{part.count}</td><td>{waitAge(part.oldest_age_seconds,part.count)}</td><td>{part.over_five_minutes}</td><td>{part.unknown_age}</td></tr>;
+    })}</tbody></Table>
+  <p>Result history covers the last seven days. These figures do not prove inbox delivery. Check what happened before retrying a message; EDCOM does not resend it from this screen.</p>
+</section>;
+
+export const NativeQueueClasses = ({value}) => !value.classes ? <p>This sender version does not report separate transactional and bulk job ages.</p> : <section aria-label="Sending server waiting jobs">
+  <p>Retained send jobs, counted separately by traffic type. A job can contain many recipients; its age starts after its audience has downloaded. This does not measure every recipient's waiting time.</p>
+  <Table striped condensed><thead><tr><th>Traffic</th><th>Send jobs</th><th>Oldest job</th><th>Age not known</th></tr></thead>
+    <tbody>{[['transactional','Transactional'],['bulk','Bulk'],['unclassified','Type not known']].map(([key,label])=>{
+      const part=value.classes[key] || {};return <tr key={key}><td>{label}</td><td>{part.spools}</td><td>{waitAge(part.oldest_age_seconds,part.spools)}</td><td>{part.unknown_age}</td></tr>;
+    })}</tbody></Table>
+</section>;
+
+export const NativeConnectionWaits = ({value}) => !value ? <p>Recipient connection-wait information is not available from this sender.</p> : <section aria-label="Recipient connection waits">
+  <p>Current requests waiting for a sending connection. Ages start at each connection request and reset on retry or restart; they do not show total delivery time.</p>
+  {!value.complete && <Alert bsStyle="warning">Connection-wait information is incomplete or the sending service is busy. Missing counts do not mean no waiting work.</Alert>}
+  <Table striped condensed><thead><tr><th>Traffic</th><th>Observed waiting requests</th><th>Oldest current wait</th><th>Age not known</th></tr></thead>
+  <tbody>{[['transactional','Transactional'],['bulk','Bulk and previews']].map(([key,label])=>{const part=value[key] || {};return <tr key={key}><td>{label}</td><td>{part.waiting===null || part.waiting===undefined?'Not available':part.waiting}</td><td>{part.waiting===null || part.waiting===undefined?'Not available':waitAge(part.oldest_age_seconds,part.waiting)}</td><td>{part.unknown_age}</td></tr>;})}</tbody></Table>
+</section>;
+
+export const RecommendedActions = ({rows,incidents,onSelect}) => {
+  const order={failure:0,unknown:1,unavailable:1,stale:1,warning:2};
+  const pending=rows.filter(row=>order[row.status]!==undefined && findingCopy(row).action &&
+    !incidents.some(x=>x.key===row.key && !x.resolved_at && x.acknowledgement))
+    .sort((a,b)=>order[a.status]-order[b.status] || a.key.localeCompare(b.key));
+  return <section aria-label="Recommended actions"><h3>Recommended actions</h3>
+    <p>Checks and this list update automatically. EDCOM leaves email settings and contact permissions unchanged.</p>
+    {pending.length?<ol>{pending.slice(0,6).map(row=><li key={row.key}><strong>{row.asset}: </strong>{findingCopy(row).action}
+      {' '}<Button bsSize="xsmall" onClick={()=>onSelect(row.key)}>Show finding</Button></li>)}</ol>:<p>No new action from the available findings. Acknowledged issues and services that need setup remain listed below.</p>}
+    {pending.length>6 && <p>{pending.length-6} more findings need review below.</p>}
+  </section>;
+};
 
 export default class Deliverability extends Component {
   state = { view: null, unavailable: false, busy: false, error: '', message: '', group: 'all', reasons: {}, detail: null };
@@ -145,12 +193,17 @@ export default class Deliverability extends Component {
     return <div className="deliverability-findings">{rows.length ? rows.map(row => {
       const copy=findingCopy(row);
       const incident = incidents.find(x => x.key === row.key && !x.resolved_at);
-      return <article key={row.key} className={'deliverability-finding status-' + row.status.replace(/ /g, '-')}>
+      return <article key={row.key} id={(historical?'history-':'finding-')+encodeURIComponent(row.key)} tabIndex={-1} className={'deliverability-finding status-' + row.status.replace(/ /g, '-')}>
         <div className="deliverability-finding-heading"><h3>{copy.title}</h3><span className="deliverability-status">{copy.status}</span></div>
         <p><strong>{row.asset}</strong> · {groups[row.category] || row.category} · Observed {londonDate(row.observed_at)}</p>
         {row.stale && <Alert bsStyle="warning">This observation is stale. Last observed result: {row.last_observed_status}. Request a fresh check.</Alert>}
         <p>{copy.why}</p>
         {row.key==='delivery-trends' && <DeliveryTrends value={row.evidence || {}} />}
+        {row.key==='transactional-delays' && <TransactionalDelays value={row.evidence || {}} />}
+        {row.key==='dkim-rotation' && row.evidence && row.evidence.source_current===false && <Alert bsStyle="warning">The prepared records need review because the active signing settings have changed. No keys were switched.</Alert>}
+        {row.key==='dkim-rotation' && row.evidence && row.evidence.source_current!==false && row.evidence.records && <section aria-label="Prepared DNS records"><p>{row.evidence.all_published?'The new records were found in DNS. Keep the old signing records until the changeover has been verified.':'Add each as a new TXT record. Keep the existing records.'}</p>{row.evidence.records.map(record=><div key={record.name}><h4>{record.name}</h4><pre>{record.value}</pre><p>{record.published?'Found in DNS; activation is still pending.':'Not verified in DNS yet.'}</p></div>)}</section>}
+        {row.key.indexOf('sender-queue:')===0 && <NativeQueueClasses value={(row.evidence || {}).campaigns || {}} />}
+        {row.key.indexOf('sender-queue:')===0 && <NativeConnectionWaits value={(row.evidence || {}).connection_waits} />}
         {copy.action && <p><strong>What to do next:</strong> {copy.action}</p>}
         <p>Responsible: {row.responsible_party}</p>
         {safeGuidance(row.guidance_url) && <p><a href={row.guidance_url} target="_blank" rel="noopener noreferrer">Official guidance / provider review</a></p>}
@@ -187,6 +240,7 @@ export default class Deliverability extends Component {
           <dt>Last check completed</dt><dd>{londonDate(state.last_successful_run_at)}</dd>
           <dt>Next checks due</dt><dd>{londonDate(view.next_expected_at)}; picked up by the five-minute scheduler</dd>
         </dl>
+        <RecommendedActions rows={rows} incidents={view.incidents || []} onSelect={key=>this.setState({group:'all'},()=>{const node=document.getElementById('finding-'+encodeURIComponent(key));if(node)node.focus();})} />
         <p>A completed check can still find a problem. If a check could not run, its result is shown as unavailable rather than healthy.</p>
         <p>Sending server addresses: <strong>{view.assets.ips.join(', ')}</strong>. Sender domains: {view.assets.senders.map(s => s.from_domain + ' via ' + s.mailfrom_domain).join('; ')}.</p>
         <Button bsStyle="primary" disabled={this.state.busy || this.state.unavailable || !view.enabled || !!view.pending_run}

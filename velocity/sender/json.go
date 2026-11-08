@@ -369,6 +369,8 @@ func easyjson1d751f33DecodeVelvetSender4(in *jlexer.Lexer, out *DKIMEntry) {
 			continue
 		}
 		switch key {
+		case "selector":
+			out.Selector = string(in.String())
 		case "private":
 			out.Private = string(in.String())
 		default:
@@ -389,6 +391,10 @@ func easyjson1d751f33EncodeVelvetSender4(out *jwriter.Writer, in DKIMEntry) {
 		const prefix string = ",\"private\":"
 		out.RawString(prefix[1:])
 		out.String(string(in.Private))
+	}
+	if in.Selector != "" {
+		out.RawString(",\"selector\":")
+		out.String(in.Selector)
 	}
 	out.RawByte('}')
 }

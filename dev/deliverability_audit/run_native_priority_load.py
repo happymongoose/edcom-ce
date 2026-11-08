@@ -113,6 +113,29 @@ def main():
                     "retryfor": 1, "sendsperconn": 1000, "deferwaitsecs": [1], "connerrwaitsecs": [1],
                     "ipsettings": {"allips": True, "captime": "2026-11-06T00:00:00Z"}}}}
         restart=os.environ.get("EDCOM_PRIORITY_RESTART")=="1"
+        def class_telemetry(label,empty=False):
+            if os.environ.get('EDCOM_FIXTURE_TELEMETRY_CLASSES')!='1':return
+            assert restart,'Class telemetry rehearsal requires held restart mode'
+            import urllib.request
+            from api.native_telemetry import validate
+            deadline=time.monotonic()+60
+            while time.monotonic()<deadline:
+                request=urllib.request.Request('http://127.0.0.1:81/telemetry',headers={'Authorization':'Bearer '+fixture.KEY})
+                with urllib.request.urlopen(request,timeout=5) as response:raw=response.read(16385)
+                value=validate(raw)
+                parts=value['campaigns']['classes'];waits=value['connection_waits']
+                want_bulk,want_urgent=(0,0) if empty else (32,18)
+                if value['complete'] and parts['bulk']['spools']==want_bulk and parts['transactional']['spools']==want_urgent and waits['bulk']['waiting']==want_bulk and waits['transactional']['waiting']==want_urgent:
+                    break
+                time.sleep(.2)
+            else:raise AssertionError('Actual connection-wait counters did not match held/empty fixture requests')
+            assert parts['unclassified']['spools']==0
+            if not empty:
+                assert parts['bulk']['oldest_age_seconds'] is not None and parts['transactional']['oldest_age_seconds'] is not None
+                assert waits['bulk']['oldest_age_seconds'] is not None and waits['transactional']['oldest_age_seconds'] is not None
+            else:assert waits['transactional']['oldest_age_seconds'] is None
+            assert fixture.KEY not in raw.decode() and 'recipient.fixture.invalid' not in raw.decode()
+            Path('/results/edcom-native-classes-'+label+'.json').write_text(json.dumps(value))
         if restart:settings["ippauses"]=[{"settingsid":"fixture","domaingroupid":"recipient.fixture.invalid","ip":"127.0.0.2","discard":False}]
         fixture.request("http://127.0.0.1:81/settings", settings)
         expected = set()
@@ -150,10 +173,12 @@ def main():
                 classes[kind]=classes.get(kind,0)+1
             assert classes=={'bulk':32,'transactional':17+bool(blocked)},classes
             assert not received and not fixture.admissions,'Pause did not keep SMTP idle'
+            class_telemetry('before-restart')
             process.kill();process.wait(timeout=10)
             process=subprocess.Popen([sys.argv[1]],stdout=trace,stderr=trace)
             wait(ready,15)
             assert not received,'Paused queue started SMTP during recovery'
+            class_telemetry('after-restart')
             settings['ippauses']=[]
             fixture.request('http://127.0.0.1:81/settings',settings)
         wait(lambda: set(injected).issubset(received))
@@ -170,6 +195,7 @@ def main():
         assert all(item["outcome"] == "sent" for item in fixture.outcomes)
         assert len({item["attempt_id"] for item in fixture.outcomes}) == len(expected)
         final_check()
+        class_telemetry('drained',empty=True)
         result = {"status": "passed", "actual_native_binary": True, "queued_restart_verified": restart, "actual_send_lists": True,
                   "actual_smtp_data": len(received), "bulk_recipients": 640,
                   "transactional_recipients": 17, "lost": 0, "duplicates": 0,
