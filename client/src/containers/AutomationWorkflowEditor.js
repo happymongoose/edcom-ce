@@ -844,7 +844,7 @@ class AutomationWorkflowEditor extends Component {
     emailLinksById: {},
     emailLinksLoading: {},
     emailLinksError: {},
-    workflowView: 'preview',
+    workflowView: this.props.workspacePreview && typeof window!=='undefined' && window.innerWidth<900?'edit':'preview',
     nodeEdit: null,
     nodeEditError: '',
     nodeSaving: false,
@@ -857,12 +857,25 @@ class AutomationWorkflowEditor extends Component {
 
   componentDidMount() {
     document.addEventListener('keydown', this.cancelGoToOnEscape);
+    if(this.props.workspacePreview)window.addEventListener('resize',this.narrowLayout);
     this.loadVisibleClickedEmailLinks();
+    if(this.props.workspacePreview && this.props.returnNodeId){
+      const node=(this.props.nodes || []).find(item=>item.id===this.props.returnNodeId);
+      if(node && node.type==='send_email'){
+        if(this.state.workflowView==='preview')this.jumpToPreviewStep(node.id);
+        this.openNodeEditor(node.id,node.type);
+      }
+    }
   }
 
   componentWillUnmount() {
     document.removeEventListener('keydown', this.cancelGoToOnEscape);
+    window.removeEventListener('resize',this.narrowLayout);
   }
+
+  narrowLayout=()=>{
+    if(window.innerWidth<900 && this.state.workflowView==='preview' && !this.state.goToSelection)this.setState({workflowView:'edit'});
+  };
 
   cancelGoToOnEscape = event => {
     if (event.keyCode === 27 && this.state.goToSelection) this.closeGoToSelection();
@@ -980,7 +993,7 @@ class AutomationWorkflowEditor extends Component {
         [emailId]: '',
       },
     });
-    axios.get('/api/automations/' + this.props.automationId + '/emails/' + emailId + '/links')
+    axios.get((this.props.workspacePreview?'/api/studio/automations/':'/api/automations/') + this.props.automationId + '/emails/' + emailId + '/links')
       .then(response => {
         this.setState({
           emailLinksById: {
@@ -1412,6 +1425,7 @@ class AutomationWorkflowEditor extends Component {
               inModal
             />}
             {fieldError && <p id={fieldId + '-error'} className="help-block text-danger" role="alert">{fieldError}</p>}
+            {isEmail && this.props.onEditEmail && <p><button type="button" className="btn btn-default" disabled={!!fieldError || !!targetError || edit.automation_email_id!==(edit.original || {}).automation_email_id || this.state.nodeSaving} onClick={()=>this.props.onEditEmail(edit.automation_email_id,edit.id)}>Edit email draft</button><small style={{display:'block'}}>Save a changed email selection before opening its content. Return here after editing.</small></p>}
             <p className="help-block">Save applies this configuration to the draft. Use the page Save button to persist the automation.</p>
           </div>}
         </Modal.Body>

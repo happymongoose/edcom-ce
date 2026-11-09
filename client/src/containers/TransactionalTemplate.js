@@ -1,4 +1,6 @@
 import PersistentEditorTabs from '../components/PersistentEditorTabs';
+import StudioPreview from '../components/StudioPreview';
+import {getDraft, patchDraft} from '../utils/editRevision';
 import React, { Component } from "react";
 import withLoadSave from "../components/LoadSave";
 import LoaderPanel from "../components/LoaderPanel";
@@ -150,6 +152,8 @@ class TransactionalTemplate extends Component {
           isSaving={this.props.isSaving} onBack={this.goBack} id={this.props.id}>
           <EDFormSection onSubmit={this.handleSubmit} formRef={this.props.formRef} nobottomspace={true}>
             <PersistentEditorTabs ref={tabs=>{this.editorTabs=tabs;}} id="transactional-editor" identity={this.props.id+':'+this.props.loggedInUID+':'+this.props.loggedInImpersonate}
+              studio={this.props.workspacePreview} preview={<StudioPreview data={this.props.data}/>} onPreview={()=>this._saveCB ? this._saveCB() : Promise.resolve()}
+              saveStatus={this.props.saveStatus}
               initialTab="content" tabs={[{key:'details',label:'Email details'},{key:'content',label:'Email content'}]}>
             <div>
             <EDFormBox>
@@ -226,7 +230,7 @@ class TransactionalTemplate extends Component {
                 :
                   this.props.data.type === 'beefree' ?
                   <TemplateBeefreeEditor data={this.props.data} update={this.update}
-                    onChange={() => this.setState({changed: true})}
+                    onChange={() => {this.setState({changed:true});if(this.props.markDirty)this.props.markDirty();}}
                     setSaveCB={cb => this._saveCB = cb}
                     loggedInImpersonate={this.props.loggedInImpersonate}
                     user={this.props.user} transactional={true} />
@@ -250,8 +254,8 @@ class TransactionalTemplate extends Component {
 export default withLoadSave({
   extend: TransactionalTemplate,
   initial: [],
-  get: async ({id}) => (await axios.get('/api/transactional/templates/' + id)).data,
-  patch: ({id, data}) => axios.patch('/api/transactional/templates/' + id, data),
+  get: ({id,workspacePreview}) => getDraft((workspacePreview?'/api/studio/transactional/':'/api/transactional/templates/') + id),
+  patch: ({id, data, revision,workspacePreview}) => patchDraft((workspacePreview?'/api/studio/transactional/':'/api/transactional/templates/') + id, data, revision),
   extra: {
     testemails: async () => (await axios.get('/api/testemails')).data,
     routes: async () => (await axios.get('/api/userroutes')).data,

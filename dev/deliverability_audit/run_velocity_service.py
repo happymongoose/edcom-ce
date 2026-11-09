@@ -206,12 +206,16 @@ def main():
                 assert old in raw and not dkim.verify(raw.replace(old,new,1),dnsfunc=dns),'One-click header not covered by signature'
         link=parsed['List-Unsubscribe'].strip().strip('<>')
         assert link.startswith('http://127.0.0.2/l?')
-        assert request(link)[0]==200 and request(link,method='HEAD')[0]==200
+        confirmation=request(link)
+        assert confirmation[0]==200 and request(link,method='HEAD')[0]==200
+        public_pages=Path('/results/edcom-ui-public-pages');public_pages.mkdir(exist_ok=True)
+        (public_pages/'confirmation.html').write_bytes(confirmation[2])
         assert not blocked
         try:request(link,b'')
         except urllib.error.HTTPError as exc:assert exc.code==400
         else:raise AssertionError('Empty POST succeeded')
-        status,headers,_=request(link,b'List-Unsubscribe=One-Click')
+        status,headers,success_page=request(link,b'List-Unsubscribe=One-Click')
+        (public_pages/'success.html').write_bytes(success_page)
         assert status==200 and headers['X-EDCOM-Unsubscribe-Applied']=='1'
         assert blocked=={'owned@recipient.fixture.invalid'}
         send('owned@recipient.fixture.invalid');wait_for(lambda:len(admissions)>=2)

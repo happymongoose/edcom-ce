@@ -12,7 +12,7 @@ const errorText=error=>(error.response && error.response.data && (error.response
 const initial=()=>({view:null,form:blank(),busy:false,error:'',message:'',dirty:false,detail:null,confirmDisconnect:false,confirmComplete:false,confirmCancelHandover:false});
 export default class DmarcReporting extends Component {
   state=initial();
-  componentDidMount(){this.alive=true;this.generation=0;this.load(true);this.timer=setInterval(()=>this.load(),15000);}
+  componentDidMount(){this.alive=true;this.generation=0;this.load(true);this.timer=setInterval(()=>{if(document.visibilityState!=='hidden')this.load();},15000);}
   componentWillReceiveProps(next){
     if(['loggedInUID','loggedInCookie','loggedInImpersonate'].some(key=>next[key]!==this.props[key])){
       this.generation+=1;this.loading=false;this.posting=false;this.setState(initial());

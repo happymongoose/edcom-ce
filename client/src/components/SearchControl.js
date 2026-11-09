@@ -29,7 +29,7 @@ export default class SearchControl extends Component {
 
   render() {
     return (
-      <div style={{position: 'relative', display: 'inline-block'}}>
+      <div className="ed-search-control" style={{position: 'relative', display: 'inline-block'}}>
         <FormControl id="search" value={this.state.value} placeholder="Search" onChange={this.onChange}>
         </FormControl>
         { this.state.value !== '' && 

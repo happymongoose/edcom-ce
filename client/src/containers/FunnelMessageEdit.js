@@ -1,4 +1,5 @@
 import { sendGA4Event } from "../utils/tracking";
+import {getDraft, patchDraft} from '../utils/editRevision';
 import React, { Component } from "react";
 import { Row, Col, Nav, NavItem, FormGroup, Checkbox, ControlLabel, FormControl, HelpBlock } from "react-bootstrap";
 import withLoadSave from "../components/LoadSave";
@@ -339,7 +340,7 @@ class FunnelMessageEdit extends Component {
                     :
                     this.props.data.type === 'beefree' ?
                       <TemplateBeefreeEditor data={this.props.data} update={this.update}
-                        onChange={() => this.setState({changed: true})}
+                        onChange={() => {this.setState({changed:true});if(this.props.markDirty)this.props.markDirty();}}
                         setSaveCB={cb => this._saveCB = cb}
                         fields={this.props.allfields} loggedInImpersonate={this.props.loggedInImpersonate}
                         user={this.props.user} />
@@ -599,7 +600,7 @@ class FunnelMessageEdit extends Component {
                 </EDFormBox>
               </Col>
             </Row>
-            <Row className="space50 text-left" style={{display:this.state.activeKey==='4'?'block':'none'}}>
+            <Row className="space50 text-left ed-legacy-suppression" style={{display:this.state.activeKey==='4'?'block':'none'}}>
               <div className="suppression" style={{paddingTop: 0}}>
                 <h2>Suppression and Exclusion</h2>
               </div>
@@ -731,8 +732,8 @@ class FunnelMessageEdit extends Component {
 export default withLoadSave({
   initial: [],
   extend: FunnelMessageEdit,
-  get: async ({id}) => (await axios.get('/api/messages/' + id)).data,
-  patch: async ({id, data}) => (await axios.patch('/api/messages/' + id, data)).data,
+  get: ({id,workspacePreview}) => getDraft((workspacePreview?'/api/studio/messages/':'/api/messages/') + id),
+  patch: ({id, data, revision,workspacePreview}) => patchDraft((workspacePreview?'/api/studio/messages/':'/api/messages/') + id, data, revision),
   extra: {
     funnel: async ({funnelid}) => (await axios.get('/api/funnels/' + funnelid)).data,
     supplists: async () => _.sortBy((await axios.get('/api/supplists')).data, l => l.name.toLowerCase()),

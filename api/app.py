@@ -57,6 +57,10 @@ from . import campaigns
 from . import funnels
 from . import events
 from . import image_library
+from .workspace import Emails as WorkspaceEmails
+from . import studio
+from .workspace import Overview as WorkspaceOverview, Search as WorkspaceSearch, Identity as WorkspaceIdentity
+from .contact_status import ConsentHistory
 from . import transactional
 from . import automations
 from .delivery_admission import Admission, FinishAdmission
@@ -4067,7 +4071,11 @@ app.add_route("/api/uploadlogfile", UploadLogFile())
 app.add_route("/api/imageimport", ImageImport())
 app.add_route("/api/imageupload", ImageUpload())
 app.add_route("/api/image-library", image_library.Collection())
+app.add_route("/api/workspace/overview", WorkspaceOverview())
+app.add_route("/api/workspace/search", WorkspaceSearch())
+app.add_route("/api/workspace/identity", WorkspaceIdentity())
 app.add_route("/api/image-library/import", image_library.Import())
+app.add_route("/api/image-library/prepare-previews", image_library.PreparePreviews())
 app.add_route("/api/image-library/{object_key}", image_library.Single())
 app.add_route("/api/htmlpreviewimage", HTMLPreviewImage())
 app.add_route("/api/beefreeauth", BeeFreeAuth())
@@ -4092,6 +4100,7 @@ app.add_route("/api/contacts", lists.ContactsAll())
 app.add_route("/api/contactdata/{email}/email-history", lists.ContactEmailHistory())
 app.add_route("/api/contactdata/{email}/automation-enrolments", lists.ContactAutomationEnrolments())
 app.add_route("/api/contactdata/{email}/memberships", lists.ContactMemberships())
+app.add_route("/api/contactdata/{email}/consent-history", ConsentHistory())
 app.add_route("/api/contactdata/{email}/reconsent", lists.ContactReconsent())
 app.add_route("/api/contactdata/{email}", lists.ContactData())
 app.add_route("/api/recenttags", lists.RecentTags())
@@ -4230,3 +4239,20 @@ def ready() -> None:
 
 
 ready()
+
+# Separate editor protocol fails closed when a candidate is rolled back.
+app.add_route('/api/studio/broadcasts/{id}', studio.Record(campaigns.Campaign()))
+app.add_route('/api/studio/broadcasts/{id}/calculate', campaigns.CampaignCalculate())
+app.add_route('/api/studio/broadcastcalculate/{id}', campaigns.CampaignCalculateStatus())
+app.add_route('/api/studio/broadcasts/{id}/start', studio.ReviewedStart(campaigns.CampaignStart()))
+app.add_route('/api/studio/transactional/{id}', studio.Record(transactional.TxnTemplate()))
+app.add_route('/api/studio/messages/{id}', studio.Record(funnels.Message()))
+app.add_route('/api/studio/automations/{id}/emails', automations.AutomationEmails(draft=True))
+app.add_route('/api/studio/automations/{id}/emails/{email_id}', automations.AutomationEmail(draft=True))
+app.add_route('/api/studio/automations/{id}/emails/{email_id}/test', automations.AutomationEmailTest(draft=True))
+
+app.add_route('/api/workspace/emails', WorkspaceEmails())
+
+app.add_route('/api/studio/automations/{id}/emails/{email_id}/links', automations.AutomationEmailLinks(draft=True))
+app.add_route('/api/studio/automations/{id}/emails/{email_id}/duplicate', automations.AutomationEmailDuplicate(draft=True))
+app.add_route('/api/studio/automations/{id}/emails/from-source', automations.AutomationEmailFromSource(draft=True))

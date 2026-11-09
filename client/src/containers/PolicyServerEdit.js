@@ -208,7 +208,7 @@ class PolicyServerEdit extends Component {
                   <option value="custom">Customize Delivery</option>
                 </SelectLabel>
               </div>
-              <table className="table ip2-table table-responsive">
+              <div className="table-responsive ed-policy-ip-grid" role="region" aria-label="IP delivery limits; scroll for all columns" tabIndex="0"><table className="table ip2-table">
                 <thead>
                   <tr>
                     <th style={{width: '30px', paddingTop: '32px'}}>
@@ -316,7 +316,7 @@ class PolicyServerEdit extends Component {
                     ))
                   }
                 </tbody>
-              </table>
+              </table></div>
             </EDFormBox>
           </EDFormSection>
         </SaveNavbar>

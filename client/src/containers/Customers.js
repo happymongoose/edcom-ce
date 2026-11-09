@@ -539,6 +539,7 @@ class Customers extends Component {
       accessor: 'complaint',
       className: 'text-right',
       hidden: this.state.filter === 'nosubmit' || this.state.filter === 'waiting',
+      width: 120,
     }, {
       Header: 'Volume',
       headerClassName: 'text-right',
@@ -685,7 +686,7 @@ class Customers extends Component {
               </Modal>
               {
                 this.state.data !== null &&
-                <div className="space20 row">
+                <div className="space20 row ed-customer-toolbar">
                   <div className="col-xs-6">
                     <FormControl id="filter" componentClass="select" value={this.state.filter} onChange={this.handleChange} style={{width: 'auto'}}>
                       <option value="all">All</option>
@@ -703,13 +704,13 @@ class Customers extends Component {
                     <Button
                       bsStyle="primary"
                       onClick={this.createClicked}
-                      style={{ marginRight: '5px', marginLeft: '10px', background: '#2dcca1', color: '#fff', fontWeight: '600', border: '1px solid #2dcca1' }}>
+                      style={{ marginRight: '5px', marginLeft: '10px', fontWeight: '600' }}>
                       Add Customer
                     </Button>
                     <Button
                       bsStyle="default"
                       onClick={() => this.props.history.push("/frontends")}
-                      style={{ marginLeft: '5px', marginRight: '10px', background: '#7A9BAC', color: '#fff', fontWeight: '600', border: '1px solid #A9A9A9' }}>
+                      style={{ marginLeft: '5px', marginRight: '10px', fontWeight: '600' }}>
                       Advanced Configuration
                     </Button>
                   </div>

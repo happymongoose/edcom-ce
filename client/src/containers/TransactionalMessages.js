@@ -10,7 +10,7 @@ import parse from "../utils/parse";
 import _ from "underscore";
 import qs from "qs";
 
-class TransactionalMessages extends Component {
+export class TransactionalMessages extends Component {
   goBack = () => {
     var p = parse(this);
     delete(p.type);
@@ -21,6 +21,9 @@ class TransactionalMessages extends Component {
   render() {
     var p = parse(this);
 
+    if(!['hard','soft'].includes(p.type) || typeof p.domain!=='string' || !p.domain || p.domain.length>512){
+      return <SaveNavbar title="Delivery details" onBack={this.goBack} hideSave user={this.props.user}><div className="ed-surface" role="alert"><p>Choose a bounce type and domain from the transactional report to view delivery details.</p></div></SaveNavbar>;
+    }
     let title = p.type.charAt().toUpperCase() + p.type.substring(1) + ' Bounces for ' + this.props.id;
 
     return (
@@ -66,5 +69,8 @@ class TransactionalMessages extends Component {
 export default withLoadSave({
   initial: [],
   extend: TransactionalMessages,
-  get: async ({id, type, domain, start, end}) => _.sortBy((await axios.get('/api/transactional/tag/' + id + '/msgs?type=' + type + '&domain=' + domain + '&start=' + encodeURIComponent(start) + '&end=' + encodeURIComponent(end))).data, 'count').reverse(),
+  get: async ({id,type,domain,start,end}) => {
+    if(!['hard','soft'].includes(type) || typeof domain!=='string' || !domain || domain.length>512)return [];
+    return _.sortBy((await axios.get('/api/transactional/tag/'+id+'/msgs?type='+type+'&domain='+encodeURIComponent(domain)+'&start='+encodeURIComponent(start)+'&end='+encodeURIComponent(end))).data,'count').reverse();
+  },
 });

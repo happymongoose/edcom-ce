@@ -5,7 +5,7 @@ import axios from 'axios';
 export default class ImageLibrary extends Component {
   constructor(props){
     super(props);this.requests=[];this.generation=0;this.alive=true;
-    this.state={images:[],categories:[],tags:[],q:'',category:'',tag:'',archived:false,offset:0,hasMore:false,busy:true,error:null,selected:null,name:'',editCategory:'',editTags:'',alt:'',importing:true};
+    this.state={images:[],categories:[],tags:[],q:'',category:'',tag:'',archived:false,offset:0,hasMore:false,busy:true,error:null,selected:null,name:'',editCategory:'',editTags:'',alt:'',decorative:false,importing:true};
   }
   componentDidMount(){this.load();this.importOlder();}
   componentWillUnmount(){this.alive=false;clearTimeout(this.searchTimer);clearTimeout(this.importTimer);this.requests.forEach(x=>x.abort());}
@@ -41,8 +41,15 @@ export default class ImageLibrary extends Component {
       if(!this.alive)return;
       if(result.added)this.load();
       if(!result.complete){this.importTimer=setTimeout(()=>{if(this.alive)this.importOlder();},150);return;}
-      this.setState({importing:false});this.load();
+      this.setState({importing:false});this.preparePreviews();this.load();
     }).catch(()=>{if(this.alive)this.setState({importing:false,error:'Some older images could not be organized. You can still use the library. Close and reopen it to retry.'});});
+  };
+  preparePreviews=()=>{
+    this.request('POST','/api/image-library/prepare-previews',{}).then(result=>{
+      if(!this.alive)return;
+      this.load(this.state.offset);
+      if(!result.complete)this.importTimer=setTimeout(()=>{if(this.alive)this.preparePreviews();},250);
+    }).catch(()=>{if(this.alive)this.setState({error:'Some image previews are unavailable. You can still inspect the original when inserting.'});});
   };
   load=(offset=0)=>{
     const generation=++this.generation;
@@ -52,6 +59,7 @@ export default class ImageLibrary extends Component {
     return this.request('GET','/api/image-library?'+query).then(result=>{
       if(!this.alive || generation!==this.generation)return;
       this.setState({images:result.images,categories:result.categories,tags:result.tags,hasMore:result.has_more,busy:false});
+      return result.images;
     }).catch(error=>{if(this.alive && generation===this.generation)this.setState({busy:false,error:error.message});});
   };
   filter=(field,value)=>{
@@ -62,7 +70,7 @@ export default class ImageLibrary extends Component {
       else this.load();
     });
   };
-  select=image=>{if(this.state.saving)return;this.setState({selected:image,name:image.name,editCategory:image.category,editTags:image.tags.join(', '),alt:''});};
+  select=image=>{if(this.state.saving)return;this.setState({selected:image,name:image.name,editCategory:image.category,editTags:image.tags.join(', '),alt:'',decorative:false});};
   save=()=>{
     const image=this.state.selected;
     if(!image)return;
@@ -90,23 +98,25 @@ export default class ImageLibrary extends Component {
     this.setState({uploading:true,error:null});
     this.request('POST','/api/imageupload',form).then(result=>{
       if(!this.alive)return;
-      this.setState({uploading:false,q:'',category:'',tag:'',archived:false,selected:null},()=>this.load().then(()=>{
+      this.setState({uploading:false,q:'',category:'',tag:'',archived:false,selected:null},()=>this.load().then(images=>{
         if(!this.alive)return;
-        const image=this.state.images.find(x=>x.url===result.link);if(image)this.select(image);
+        const image=(images || []).find(x=>x.url===result.link);if(image)this.select(image);
       }));
     }).catch(error=>{if(this.alive)this.setState({uploading:false,error:error.message});});
   };
   render(){
     const s=this.state,selected=s.selected;
-    return <Modal show onHide={this.props.onClose} bsSize="large" aria-labelledby="image-library-title">
-      <Modal.Header closeButton><Modal.Title id="image-library-title">Image library</Modal.Title></Modal.Header>
-      <Modal.Body>
+    const standalone=this.props.standalone;
+    const Container=standalone?'section':Modal, Body=standalone?'div':Modal.Body, Footer=standalone?'div':Modal.Footer;
+    return <Container {...(standalone?{className:'ed-surface image-library-page','aria-label':'Image library'}:{show:true,onHide:this.props.onClose,bsSize:'large','aria-labelledby':'image-library-title'})}>
+      {!standalone && <Modal.Header closeButton><Modal.Title id="image-library-title">Image library</Modal.Title></Modal.Header>}
+      <Body>
         <p>Reuse an image or upload a new one. Archiving keeps images in previously sent emails working.</p>
         <div style={{display:'flex',gap:10,flexWrap:'wrap',marginBottom:15}}>
           <label>Search images<input className="form-control" type="search" value={s.q} maxLength={160} onChange={e=>this.filter('q',e.target.value)} /></label>
           <label>Category<select className="form-control" value={s.category} onChange={e=>this.filter('category',e.target.value)}><option value="">All categories</option>{s.categories.map(c=><option key={c} value={c}>{c}</option>)}</select></label>
           <label>Tag<select className="form-control" value={s.tag} onChange={e=>this.filter('tag',e.target.value)}><option value="">All tags</option>{s.tags.map(t=><option key={t} value={t}>{t}</option>)}</select></label>
-          <label style={{alignSelf:'center'}}><input type="checkbox" checked={s.archived} onChange={e=>this.filter('archived',e.target.checked)} /> Archived images</label>
+          <label style={{alignSelf:'center',display:'inline-flex',alignItems:'center',gap:8}}><input type="checkbox" checked={s.archived} onChange={e=>this.filter('archived',e.target.checked)} /> Archived images</label>
           <label className="btn btn-default" style={{alignSelf:'center'}}>{s.uploading?'Uploading…':'Upload new image'}<input aria-label="Upload new image" type="file" accept="image/png,image/jpeg,image/gif,image/webp" disabled={s.uploading} style={{display:'block',maxWidth:210}} onChange={this.upload} /></label>
         </div>
         {s.error && <div className="alert alert-danger" role="alert">{s.error}<button className="btn btn-link" onClick={()=>this.load()}>Retry</button></div>}
@@ -115,12 +125,14 @@ export default class ImageLibrary extends Component {
         {!s.busy && !s.images.length && <p>No images match these filters. Try another search or upload an image.</p>}
         <div style={{display:'grid',gridTemplateColumns:'repeat(auto-fill,minmax(140px,1fr))',gap:12,maxHeight:330,overflowY:'auto'}} aria-label="Library images">
           {s.images.map(image=><button type="button" key={image.key} className={'btn '+(selected && selected.key===image.key?'btn-primary':'btn-default')} onClick={()=>this.select(image)} style={{whiteSpace:'normal',padding:8}} aria-pressed={!!selected && selected.key===image.key}>
-            <img src={image.url} alt="" style={{display:'block',width:'100%',height:95,objectFit:'contain',background:'#f5f5f5'}} />
+            {image.thumbnail_url?<img src={image.thumbnail_url} alt="" style={{display:'block',width:'100%',height:95,objectFit:'contain',background:'#f5f5f5'}} />:<span aria-hidden="true" style={{display:'grid',placeItems:'center',height:95,background:'#f5f5f5'}}>Image</span>}
             <span style={{display:'block',overflowWrap:'anywhere'}}>{image.name}</span><small>{image.category}</small>
+            {image.width && <small style={{display:'block'}}>{image.width} × {image.height} · {Math.ceil(image.bytes/1024)} KB</small>}
           </button>)}
         </div>
         <div style={{marginTop:10}}><button className="btn btn-default" disabled={s.busy || !s.offset} onClick={()=>this.load(Math.max(0,s.offset-48))}>Previous</button> <button className="btn btn-default" disabled={s.busy || !s.hasMore} onClick={()=>this.load(s.offset+48)}>Next</button></div>
         {selected && <div style={{marginTop:15,borderTop:'1px solid #ddd',paddingTop:12}}>
+          <p>{selected.filename || selected.name}{selected.width?' · '+selected.width+' × '+selected.height+' · '+Math.ceil(selected.bytes/1024)+' KB':''}</p>
           <div style={{display:'flex',gap:10,flexWrap:'wrap'}}>
             <label>Name<input className="form-control" value={s.name} maxLength={160} onChange={e=>this.setState({name:e.target.value})}/></label>
             <label>Category<input className="form-control" value={s.editCategory} maxLength={80} onChange={e=>this.setState({editCategory:e.target.value})}/></label>
@@ -128,11 +140,12 @@ export default class ImageLibrary extends Component {
           </div>
           <button className="btn btn-default" disabled={s.saving || !s.name.trim() || !s.editCategory.trim()} onClick={this.save}>Save image details</button>{' '}
           <button className="btn btn-link" disabled={s.saving} onClick={this.archive}>{selected.archived?'Restore to library':'Archive image'}</button>
-          <label style={{display:'block',marginTop:10}}>Alternative text for this email<input className="form-control" value={s.alt} maxLength={500} onChange={e=>this.setState({alt:e.target.value})}/></label>
-          <small>Describe meaningful images. Leave blank for decoration. Save image details before inserting if you changed them.</small>
+          {!standalone && <label style={{display:'block',marginTop:10}}>Alternative text for this email<input className="form-control" value={s.alt} disabled={s.decorative} maxLength={500} onChange={e=>this.setState({alt:e.target.value})}/></label>}
+          {!standalone && <label style={{display:'block',marginTop:10}}><input type="checkbox" checked={s.decorative} onChange={e=>this.setState({decorative:e.target.checked})}/> This image is decorative</label>}
+          {!standalone && <small>Describe meaningful images, or explicitly mark decoration. Save image details before inserting if you changed them.</small>}
         </div>}
-      </Modal.Body>
-      <Modal.Footer><button className="btn btn-default" onClick={this.props.onClose}>Cancel</button><button className="btn btn-primary" disabled={!selected || selected.archived || s.saving || s.uploading} onClick={()=>this.props.onSelect(selected,s.alt)}>Insert image</button></Modal.Footer>
-    </Modal>;
+      </Body>
+      {!standalone && <Footer><button className="btn btn-default" onClick={this.props.onClose}>Cancel</button><button className="btn btn-primary" disabled={!selected || selected.archived || s.saving || s.uploading || (!s.decorative && !s.alt.trim())} onClick={()=>this.props.onSelect(selected,s.decorative?'':s.alt.trim())}>Insert image</button></Footer>}
+    </Container>;
   }
 }

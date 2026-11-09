@@ -10,7 +10,7 @@ import parse from "../utils/parse";
 import _ from "underscore";
 import qs from "qs";
 
-class BroadcastMessages extends Component {
+export class BroadcastMessages extends Component {
   goBack = () => {
     var p = parse(this);
     var funnel = p.funnel;
@@ -29,6 +29,9 @@ class BroadcastMessages extends Component {
   render() {
     var p = parse(this);
 
+    if(!['hard','soft'].includes(p.type) || typeof p.domain!=='string' || !p.domain || p.domain.length>512){
+      return <SaveNavbar title="Delivery details" onBack={this.goBack} hideSave user={this.props.user}><div className="ed-surface" role="alert"><p>Choose a bounce type and domain from the broadcast report to view delivery details.</p></div></SaveNavbar>;
+    }
     let title = p.type.charAt().toUpperCase() + p.type.substring(1) + ' Bounces for ' + (this.props.data.name?this.props.data.name:this.props.data.subject);
 
     return (
@@ -83,6 +86,7 @@ export default withLoadSave({
   },
   extra: {
     msgs: async ({id, type, domain, funnel}) => {
+      if(!['hard','soft'].includes(type) || typeof domain!=='string' || !domain || domain.length>512)return [];
       if (funnel) {
         return _.sortBy((await axios.get('/api/messages/' + id + '/msgs?type=' + type + '&domain=' + domain)).data, 'count').reverse();
       } else {

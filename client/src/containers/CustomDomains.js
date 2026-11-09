@@ -139,7 +139,7 @@ class CustomDomains extends Component {
           <LoaderPanel isLoading={this.props.isLoading}>
           {
             this.props.data.length ?
-              <div style={{minWidth: minWidth}}>
+              <div className="ed-domain-list">
                 <div>
                   <h5>In order to mail from a custom domain, you must enter the listed DNS entries into the interface provided by your registrar.</h5>
                   <h5>Here are instructions for editing DNS records at some popular registrars:</h5>
@@ -208,7 +208,7 @@ class CustomDomains extends Component {
                         </span>
                       </h4>
                       <h5><strong>Required DNS Entries:</strong></h5>
-                      <table className="table">
+                      <div className="table-responsive"><table className="table" style={{minWidth}}>
                         <thead>
                           <tr>
                             <th>Type</th>
@@ -238,7 +238,7 @@ class CustomDomains extends Component {
                             <EntryRow entry={b.mx2entry} />
                           }
                         </tbody>
-                      </table>
+                      </table></div>
                     </div>
                   )
                 }

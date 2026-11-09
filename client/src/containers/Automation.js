@@ -1,4 +1,5 @@
 import PersistentEditorTabs from '../components/PersistentEditorTabs';
+import parse from '../utils/parse';
 import React, { Component } from "react";
 import { Button, DropdownButton, FormControl, MenuItem, Modal, Panel, PanelGroup } from "react-bootstrap";
 import axios from "axios";
@@ -946,7 +947,7 @@ class Automation extends Component {
   createEmailFromSource = async source => {
     this.setState({copyingEmailSourceId: source.source_id});
     try {
-      const email = (await axios.post('/api/automations/' + this.props.id + '/emails/from-source', {
+      const email = (await axios.post((this.props.workspacePreview?'/api/studio/automations/':'/api/automations/') + this.props.id + '/emails/from-source', {
         source_type: source.source_type,
         source_id: source.source_id,
       })).data;
@@ -964,10 +965,15 @@ class Automation extends Component {
     this.props.history.push('/automations/' + this.props.id + '/emails/' + email.id);
   }
 
+  editStepEmail=async(emailId,nodeId)=>{
+    if(!(this.props.emails || []).some(email=>email.id===emailId))return;
+    if(await this.save())this.props.history.push('/automations/'+this.props.id+'/emails/'+emailId+'?step='+encodeURIComponent(nodeId));
+  };
+
   duplicateEmail = async email => {
     this.setState({duplicatingEmailId: email.id});
     try {
-      await axios.post('/api/automations/' + this.props.id + '/emails/' + email.id + '/duplicate');
+      await axios.post((this.props.workspacePreview?'/api/studio/automations/':'/api/automations/') + this.props.id + '/emails/' + email.id + '/duplicate');
       notify.show('Automation email duplicated', 'success');
       await this.props.reloadExtra();
     } catch (error) {
@@ -2001,13 +2007,7 @@ class Automation extends Component {
     const data = this.props.data;
     const nodes = (data.draft && data.draft.nodes) || [];
 
-    return (
-      <SaveNavbar title={'Edit Automation'} user={this.props.user} isSaving={this.props.isSaving}
-        onBack={this.goBack} buttons={this.navbarButtons()} id={this.props.id}
-        loggedInImpersonate={this.props.loggedInImpersonate}>
-        <fieldset disabled={this.state.isPublishing || !!this.state.saveReminder} style={{minWidth: 0, pointerEvents: this.state.isPublishing || this.state.saveReminder ? 'none' : undefined}}>
-        <LoaderPanel isLoading={this.props.isLoading}>
-          <EDFormSection onSubmit={this.handleSubmit} formRef={this.props.formRef}>
+    const identity = <div>
             <EDFormBox>
               <FormControlLabel
                 id="name"
@@ -2036,12 +2036,27 @@ class Automation extends Component {
                   <p>Not published</p>
               }
             </EDFormBox>
+    </div>;
+
+    return (
+      <SaveNavbar title={this.props.workspacePreview?(data.name || 'Automation'):'Edit Automation'} user={this.props.user} isSaving={this.props.isSaving}
+        onBack={this.goBack} buttons={this.navbarButtons()} id={this.props.id}
+        loggedInImpersonate={this.props.loggedInImpersonate}>
+        <fieldset disabled={this.state.isPublishing || !!this.state.saveReminder} style={{minWidth: 0, pointerEvents: this.state.isPublishing || this.state.saveReminder ? 'none' : undefined}}>
+        <LoaderPanel isLoading={this.props.isLoading}>
+          <EDFormSection onSubmit={this.handleSubmit} formRef={this.props.formRef}>
+            {!this.props.workspacePreview && identity}
             <PersistentEditorTabs id="automation-editor" identity={this.props.id+':'+this.props.loggedInUID+':'+this.props.loggedInImpersonate}
-              initialTab="workflow" tabs={[{key:'workflow',label:'Workflow'},{key:'settings',label:'Settings'},{key:'activity',label:'Activity'}]}>
+              tabOrder={this.props.workspacePreview?['workflow','activity','settings']:undefined}
+              initialTab="workflow" tabs={[{key:'workflow',label:this.props.workspacePreview?'Build':'Workflow'},{key:'settings',label:'Settings'},{key:'activity',label:'Activity'}]}>
               <div>
-            {this.renderEmails()}
-            {this.renderPreflight()}
+            {this.props.workspacePreview && <div className="ed-automation-state" role="status"><strong>{data.published_at?(data.status==='paused'?'Paused':'Live')+' · revision '+(data.published_revision || 1):'Draft · not published'}</strong><p>Changes here edit the draft. Review and publish deliberately to update the running journey.</p><p>This journey stops if someone unsubscribes or cannot receive these emails. This safeguard cannot be disabled.</p></div>}
+            {this.props.workspacePreview?<details className="ed-journey-emails"><summary>Journey emails</summary>{this.renderEmails()}</details>:this.renderEmails()}
+            {this.props.workspacePreview?<details className="ed-journey-emails"><summary>Sending readiness and route evidence</summary>{this.renderPreflight()}</details>:this.renderPreflight()}
             <AutomationWorkflowEditor
+              workspacePreview={this.props.workspacePreview}
+              returnNodeId={this.props.workspacePreview?parse(this).step:undefined}
+              onEditEmail={this.props.workspacePreview?this.editStepEmail:undefined}
               automationId={this.props.id}
               automations={this.props.automations || []}
               nodes={nodes}
@@ -2063,6 +2078,7 @@ class Automation extends Component {
             />
               </div>
               <div>
+            {this.props.workspacePreview && identity}
             <EDFormBox space>
               <h4>Entry</h4>
               {_.map(entryTriggers(data.entry), (trigger, index, triggers) => this.renderEntryTrigger(trigger, index, triggers.length))}
@@ -2131,7 +2147,7 @@ export default withLoadSave({
   extra: {
     automations: async () => (await axios.get('/api/automations')).data,
     tags: async () => (await axios.get('/api/recenttags')).data,
-    emails: async ({id}) => (await axios.get('/api/automations/' + id + '/emails')).data,
+    emails: async ({id,workspacePreview}) => (await axios.get((workspacePreview?'/api/studio/automations/':'/api/automations/') + id + '/emails')).data,
     lists: async () => _.sortBy((await axios.get('/api/lists')).data, l => (l.name || '').toLowerCase()),
     segments: async () => _.sortBy((await axios.get('/api/segments')).data, s => (s.name || '').toLowerCase()),
     enrolmentsData: async ({id}) => (await axios.get('/api/automations/' + id + '/enrolments?summary=true')).data,

@@ -3626,10 +3626,13 @@ class Part extends Component {
     const props = this.props;
     const src = props.text === 'HTML' ? '/img/dnd/HTML.svg' : '/img/dnd/' + props.text + '.png';
     return (
+      <span className="ed-part-tile">
       <img className="part" draggable="true" onDragStart={this.onDragStart}
           src={src}
           alt={props.text}
       />
+      <span className="ed-part-caption">{props.text}</span>
+      </span>
     );
   }
 }

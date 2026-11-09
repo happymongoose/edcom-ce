@@ -43,6 +43,7 @@ export default class BroadcastDetails extends Component {
 
   async reload() {
     var p = parse(this);
+    if(typeof p.cmd!=='string' || !Object.prototype.hasOwnProperty.call(eventNames,p.cmd))return;
     this.setState({data: (await axios.get('/api/broadcasts/' + p.id + '/details?cmd=' + p.cmd + (p.domain ? '&domain=' + p.domain : '') + '&page=' + this.state.page)).data});
   }
 
@@ -72,11 +73,12 @@ export default class BroadcastDetails extends Component {
   goBack = () => {
     var p = parse(this);
 
-    this.props.history.push(p.returnto);
+    this.props.history.push(typeof p.returnto==='string' && p.returnto.startsWith('/') && !p.returnto.startsWith('//')?p.returnto:'/broadcasts');
   }
 
   render() {
     var p = parse(this);
+    if(typeof p.cmd!=='string' || !Object.prototype.hasOwnProperty.call(eventNames,p.cmd))return <SaveNavbar title="Message details" onBack={this.goBack} hideSave><div className="ed-surface" role="alert">Choose an event from the broadcast report to view message details.</div></SaveNavbar>;
 
     return (
       <SaveNavbar isAdmin={true} title={`View ${p.isbc === 'true' ? 'Broadcast' : 'Message'} ${eventNames[p.cmd]} ${p.domain ? ' for ' + p.domain : ''}`} onBack={this.goBack} hideSave={true}>

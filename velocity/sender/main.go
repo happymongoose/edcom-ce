@@ -924,7 +924,7 @@ type eventHandler struct {
 }
 
 var GIF []byte = []byte("\x47\x49\x46\x38\x39\x61\x01\x00\x01\x00\x80\x01\x00\x00\x00\x00\xFF\xFF\xFF\x21\xF9\x04\x01\x00\x00\x01\x00\x2C\x00\x00\x00\x00\x01\x00\x01\x00\x00\x02\x02\x4C\x01\x00\x3B")
-var UNSUB []byte = []byte(`<html><head><title>Unsubscribe Successful</title><link href="https://maxcdn.bootstrapcdn.com/bootstrap/3.3.7/css/bootstrap.min.css" rel="stylesheet" integrity="sha384-BVYiiSIFeK1dGmJRAkycuHAHRg32OmUcww7on3RYdg4Va+PmSTsz/K68vbdEjh4u" crossorigin="anonymous"></head><body><div class="container"><div class="row" style="margin-top:25px"><div class="col-xs-4 col-xs-offset-4 text-center"><div class="panel panel-default"><div class="panel-body">You have been unsubscribed from this mailing list. Sorry to see you go!</div></div></div></div></div></body></html>`)
+var UNSUB []byte = []byte(publicPage("You have been unsubscribed", "You have been unsubscribed from this mailing list. No further action is needed.", false))
 var BADMETHOD []byte = []byte("Unknown method")
 var BADPARAM []byte = []byte("Missing parameter")
 var BADCMD []byte = []byte("Unknown command")

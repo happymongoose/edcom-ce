@@ -20,16 +20,20 @@ export default class EmailReset extends Component {
   }
 
   componentDidMount() {
+    this.alive = true;
     this.getFrontend();
   }
+
+  componentWillUnmount() { this.alive = false; if(this._resend && this._resend.cancel)this._resend.cancel(); }
 
   async getFrontend() {
     try {
       const res = await axios.get('/api/loginfrontend');
+      if (!this.alive) return;
       this.props.setFaviconAndCSS(res.data.favicon || '/favicon-ed.ico', res.data.customcss);
       this.setState({loadingFrontend: false, frontend: res.data});
     } catch (e) {
-      this.setState({loadingFrontend: false});
+      if(this.alive)this.setState({loadingFrontend: false});
     }
   }
 
@@ -64,7 +68,7 @@ export default class EmailReset extends Component {
       <MenuNavbar {...this.props}>
         <section id="broadcast" className="title-page">
           <div style={{padding: '10px'}}>
-            <h4>Reset Password</h4>
+            <h1>Reset password</h1>
           </div>
         </section>
         <div className="Login">

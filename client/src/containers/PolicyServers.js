@@ -364,7 +364,7 @@ class PolicyServers extends Component {
 
 export default withLoadSave({
   extend: PolicyServers,
-  initial: [],
+  initial: {sinks: []},
   get: async ({id}) => (await axios.get('/api/policies/' + id)).data,
   patch: ({id, data}) => axios.patch('/api/policies/' + id, data),
   extra: {

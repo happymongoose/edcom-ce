@@ -12,7 +12,7 @@ import (
 	"strings"
 )
 
-const unsubscribeConfirm = "<!doctype html><html><head><meta name=\"referrer\" content=\"no-referrer\"><title>Unsubscribe</title></head><body><main><h1>Unsubscribe from email</h1><p>Confirm that you want to stop marketing emails from this sender.</p><form method=\"post\"><input type=\"hidden\" name=\"confirm\" value=\"1\"><button type=\"submit\">Unsubscribe</button></form></main></body></html>"
+var unsubscribeConfirm = publicPage("Unsubscribe from email", "Confirm that you want to stop marketing emails from this sender.", true)
 
 // GET/HEAD are safe for scanners. POST succeeds only after the authoritative
 // EDCOM endpoint confirms committed suppression; redirects are never followed.
@@ -27,7 +27,7 @@ func handleUnsubscribe(w http.ResponseWriter, r *http.Request, q url.Values) {
 		case "GET", "HEAD", "POST":
 			w.WriteHeader(http.StatusOK)
 			if r.Method != "HEAD" {
-				io.WriteString(w, "<!doctype html><html><head><meta name=\"referrer\" content=\"no-referrer\"><title>Preview email</title></head><body><main><h1>Preview email</h1><p>This is a preview email. Unsubscribe links in previews do not change subscriptions.</p></main></body></html>")
+				io.WriteString(w, publicPage("Preview email", "This is a preview email. Unsubscribe links in previews do not change subscriptions.", false))
 			}
 		default:
 			w.Header().Set("Allow", "GET, HEAD, POST")
@@ -107,7 +107,7 @@ func handleUnsubscribe(w http.ResponseWriter, r *http.Request, q url.Values) {
 		} else {
 			w.WriteHeader(http.StatusServiceUnavailable)
 		}
-		io.WriteString(w, "Unsubscribe could not be confirmed. Please retry or contact the sender.")
+		io.WriteString(w, publicPage("Unsubscribe could not be confirmed", "Please retry or contact the sender. We have not confirmed a change to your subscription.", false))
 		return
 	}
 	w.Header().Set("X-EDCOM-Unsubscribe-Applied", "1")

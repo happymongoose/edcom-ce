@@ -199,7 +199,7 @@ class CustBCs extends Component {
           <EDTableSection>
             {
               this.state.data !== null &&
-                <div className="text-right space20">
+                <div className="text-right space20 ed-report-toolbar">
                   <SearchControl onChange={this.searchChanged} value={this.state.search} />
                   <Button style={{marginLeft: '10px'}} disabled={this.state.reloading} onClick={this.refresh}><Glyphicon className={this.state.reloading?'spinning':''} glyph="refresh"/></Button>
                 </div>

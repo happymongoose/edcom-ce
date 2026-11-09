@@ -28,7 +28,7 @@ export default ({className, value, color, label, otherColors, otherValues, size 
         >
           <Cell fill="#eceef5"/>
           {
-            _.map(otherColors.reverse(), c => <Cell key={c} fill={c} />)
+            _.map(otherColors.slice().reverse(), c => <Cell key={c} fill={c} />)
           }
           <Cell fill={color} />
         </Pie>

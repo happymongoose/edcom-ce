@@ -5,7 +5,7 @@ import { Glyphicon, Modal, DropdownButton, MenuItem, Row, Col, Button, Radio, Co
 import LoaderPanel from "../components/LoaderPanel";
 import LoaderIcon from "../components/LoaderIcon";
 import withLoadSave from "../components/LoadSave";
-import { FormControlLabel, CheckboxLabel } from "../components/FormControls";
+import { FormControlLabel } from "../components/FormControls";
 import getvalue from "../utils/getvalue";
 import notify from "../utils/notify";
 import _ from "underscore";
@@ -41,7 +41,7 @@ class HeadersChoice extends Component {
   }
 }
 
-class ContactsAdd extends Component {
+export class ContactsAdd extends Component {
   constructor(props) {
     super(props);
 
@@ -323,51 +323,36 @@ class ContactsAdd extends Component {
   }
 
   handleSubmit2 = async event => {
-    sendGA4Event('Contacts', 'Uploaded Contact List', 'Added Contact List Data');
     event.preventDefault();
-
-    if (!this.validateUpload()) {
-      return;
-    }
-
-    this.setState({isUploading: true});
-
-    var upload;
+    if(this._importing || !this.validateUpload())return;
+    this._importing=true;
+    this.setState({isUploading:true,importError:null,uploadPercent:0});
     try {
-      upload = (await axios({
-        method: 'post',
-        url: '/api/uploadfile',
-        headers: { "Content-Type": `text/plain` },
-        data: this.state.type === 'manual' ? new Blob([this.dataToCSV()], { type: "text/plain" }) : this.state.file
+      const upload=(await axios({method:'post',url:'/api/uploadfile',headers:{'Content-Type':'text/plain'},
+        data:this.state.type==='manual'?new Blob([this.dataToCSV()],{type:'text/plain'}):this.state.file,
+        onUploadProgress:event=>{if(event.total && !this.disposed)this.setState({uploadPercent:Math.round(event.loaded/event.total*100)});}
       })).data;
-    } catch (e) {
-      this.setState({isUploading: false});
-      throw e;
+      const colmap=this.state.indmap.map(index=>this.state.propmap[index]);
+      let id=this._importListId || this.props.id;
+      if(id==='new'){
+        id=(await this.props.save()).data.id;
+        this._importListId=id; // Retain the created list if a later import request fails.
+      }
+      await axios.post('/api/lists/'+id+'/import',{key:upload.key,colmap,headers:this.state.headers,override:false});
+      const current=(await axios.get('/api/lists/'+id)).data;
+      if(current.processing_error)throw new Error('The import could not be processed. Check the CSV and retry.');
+      if(this.disposed)return;
+      sendGA4Event('Contacts','Uploaded Contact List','Added Contact List Data');
+      this.setState({importAccepted:true,importListId:id,importProcessing:!!current.processing});
+    } catch(error) {
+      if(!this.disposed)this.setState({importError:'The import could not be confirmed. Your file and column mapping are retained. Check the list before retrying.'});
+    } finally {
+      this._importing=false;
+      if(!this.disposed)this.setState({isUploading:false});
     }
-
-    var colmap = [];
-    for (var i = 0; i < this.state.indmap.length; i++) {
-      colmap.push(this.state.propmap[this.state.indmap[i]]);
-    }
-
-    var id;
-    if (this.props.id === 'new') {
-      id = (await this.props.save()).data.id;
-    } else {
-      id = this.props.id;
-    }
-
-    await axios.post('/api/lists/' + id + '/import', {
-      key: upload.key,
-      colmap: colmap,
-      headers: this.state.headers,
-      override: this.state.override,
-    });
-
-    notify.show("Your contacts are importing and will be available shortly", "success", 15000);
-
-    this.goBack();
   }
+
+  componentWillUnmount(){this.disposed=true;}
 
   goBack = () => {
     this.props.history.push("/contacts");
@@ -414,6 +399,11 @@ class ContactsAdd extends Component {
     return (
       <LoaderPanel isLoading={this.props.isLoading}>
         <SaveNavbar title={this.props.id === 'new' ? 'Create Contact List' : `Add Contacts ${dataName ? 'to ' + dataName : ''}`} hideSave={true} onBack={this.goBack} user={this.props.user}>
+          {this.props.workspacePreview && <div className="ed-import-guide"><h2>Add people</h2><p>Choose a file or paste rows → map each column → review and import.</p><p>Existing sending restrictions remain in place. Import completion is separate from upload acceptance.</p></div>}
+          {this.state.importError && <div role="alert" className="alert alert-danger">{this.state.importError}</div>}
+          {this.state.isUploading && <p role="status">Uploading and requesting import… {this.state.uploadPercent || 0}% uploaded</p>}
+          {this.state.importAccepted && <div className="ed-surface" role="status"><h2>{this.state.importProcessing?'Import queued':'Import processed'}</h2><p>{this.state.importProcessing?'The server accepted the file. Processing results and contact totals are available in the list.':'The server reports no import error. Review the list and its contact totals.'}</p><Button onClick={this.goBack}>View lists and import results</Button></div>}
+
           {
             this.state.lightbox &&
             <Lightbox
@@ -444,7 +434,7 @@ class ContactsAdd extends Component {
               <Button onClick={this.createConfirmClicked.bind(this, false)}>Cancel</Button>
             </Modal.Footer>
           </Modal>
-          {this.state.isUploading ?
+          {this.state.importAccepted ? null : this.state.isUploading ?
             <EDFormSection>
               <EDFormBox>
                 <div className="text-center">
@@ -529,7 +519,7 @@ class ContactsAdd extends Component {
                                         <i className="fa fa-upload"/>
                                         <h4>Drag a CSV file here</h4>
                                         <p>Or, if you prefer...</p>
-                                        <input type="file" accept="text/*" onChange={this.onFileChange} />
+                                        <input aria-label="Upload contacts CSV" type="file" accept=".csv,.txt,text/csv,text/plain" onChange={this.onFileChange} />
                                       </div>
                                   }
                                 </div>
@@ -625,12 +615,7 @@ class ContactsAdd extends Component {
                     })
                   }
                   <div className="space20" />
-                  <CheckboxLabel
-                    id="override"
-                    label="Resubscribe any existing contacts who unsubscribed"
-                    obj={this.props.data}
-                    onChange={this.handleChange}
-                  />
+                  <p>Importing adds records to this list. It does not create consent or clear an unsubscribe, complaint or hard bounce.</p>
                   <EDFormGroup className="text-center">
                     <Button bsSize="large" onClick={this.reset} style={{marginRight: '40px'}}>Go Back</Button>
                     <Button bsStyle="primary" bsSize="large" type="submit">Upload</Button>

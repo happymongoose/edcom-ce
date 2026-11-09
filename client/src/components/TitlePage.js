@@ -3,14 +3,14 @@ import { Grid, Row, Col } from "react-bootstrap";
 
 import './TitlePage.css';
 
-export default props => {
+export default function TitlePage(props) {
   return (
     <section id="broadcast" className={`title-page ${props.tabs ? 'with-tabs' : ''} ${props.className}`}>
       <Grid fluid>
         <Row className="row-wrapper flex-items">
           <Col xs={props.leftsize?props.leftsize:6} className="title-and-tabs-container">
             {props.title &&
-              <h3>{props.title}</h3>
+              <h1>{props.title}</h1>
             }
             {props.tabs}
           </Col>

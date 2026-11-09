@@ -4,7 +4,7 @@ import parse from "../utils/parse";
 import update from 'immutability-helper';
 import _ from "underscore";
 
-export default ({extend: ExtendedComponent, initial, get, extra, extramerge, post, patch, merge}) => {
+export default ({extend: ExtendedComponent, initial, get, extra, extramerge, post, patch, merge, autosave=false}) => {
   return class extends Component {
     constructor(props) {
       super(props);
@@ -17,6 +17,9 @@ export default ({extend: ExtendedComponent, initial, get, extra, extramerge, pos
         isLoading: true,
         isSaving: false,
         loadError: null,
+        saveError: null,
+        isDirty: false,
+        saveMessage: 'Draft loaded',
       }
 
       this._hasLoaded = false;
@@ -44,6 +47,28 @@ export default ({extend: ExtendedComponent, initial, get, extra, extramerge, pos
       this.reloadData().catch(() => {});
     }
 
+    componentWillUnmount(){this.disposed=true;clearTimeout(this._autoSaveTimer);}
+
+    setSavePreparation=callback=>{this._prepareSave=callback;};
+
+    scheduleAutoSave=()=>{
+      clearTimeout(this._autoSaveTimer);
+      if(!autosave || !this.props.workspacePreview || this.disposed || !this._hasLoaded ||
+        !this._editRevision || this.state.p.id==='new' || this.state.data.sent_at ||
+        !this.state.isDirty || this.state.isSaving || this.state.saveError || this._autoSaving)return;
+      this._autoSaveTimer=setTimeout(this.autoSaveNow,1800);
+    };
+
+    autoSaveNow=async()=>{
+      if(this.disposed || this.state.isSaving || !this.state.isDirty || this.state.saveError)return;
+      this._autoSaving=true;
+      try{
+        if(this._prepareSave)await this._prepareSave();
+        if(!this.disposed)await this.saveData();
+      }catch(e){if(!this.disposed && !this.state.saveError)this.setState({saveError:'The editor has not confirmed this save. Your changes are still in this window. Check the editor and try saving again.'});}
+      finally{this._autoSaving=false;this.scheduleAutoSave();}
+    };
+
     reloadExtra = async () => {
         if (extra) {
           var s = {
@@ -52,9 +77,10 @@ export default ({extend: ExtendedComponent, initial, get, extra, extramerge, pos
           var promises = [];
           var n;
           for (n in extra) {
-            promises.push(extra[n]({...this.state.p}));
+            promises.push(extra[n]({...this.state.p,...(this.props.workspacePreview?{workspacePreview:true}:{})}));
           }
           var results = await Promise.all(promises);
+          if(this.disposed)return;
           for (n in extra) {
             s.extra[n] = results.shift();
           }
@@ -73,14 +99,15 @@ export default ({extend: ExtendedComponent, initial, get, extra, extramerge, pos
         var n;
         if (extra) {
           for (n in extra) {
-            promises.push(extra[n]({...this.state.p}));
+            promises.push(extra[n]({...this.state.p,...(this.props.workspacePreview?{workspacePreview:true}:{})}));
           }
         }
         if (this.state.p.id !== 'new' && get) {
-          promises.push(get({...this.state.p}));
+          promises.push(get({...this.state.p,...(this.props.workspacePreview?{workspacePreview:true}:{})}));
         }
 
         var results = await Promise.all(promises);
+        if(this.disposed)return;
 
         if (extra) {
           for (n in extra) {
@@ -91,6 +118,7 @@ export default ({extend: ExtendedComponent, initial, get, extra, extramerge, pos
         if (this.state.p.id !== 'new') {
           if (get) {
             s.data = results.shift();
+            this._editRevision = s.data && s.data._editRevision;
             this.mergeParams(s.data);
           }
         } else {
@@ -113,6 +141,7 @@ export default ({extend: ExtendedComponent, initial, get, extra, extramerge, pos
         this._hasLoaded = true;
         this.setState({...s, isLoading: false}, this._loadedCB);
       } catch (error) {
+        if(this.disposed)return;
         const status = error && error.response && error.response.status;
         this.setState({
           isLoading: false,
@@ -130,23 +159,41 @@ export default ({extend: ExtendedComponent, initial, get, extra, extramerge, pos
       this._loadedCB = cb;
     }
 
+    markDirty = () => {
+      this._editSequence=(this._editSequence || 0)+1;
+      this.setState({isDirty:true},this.scheduleAutoSave);
+    };
+
     updateData = (u, cb) => {
-      this.setState({ data: update(this.state.data, u) }, cb);
+      this._editSequence = (this._editSequence || 0) + 1;
+      this.setState({ data: update(this.state.data, u), isDirty:true }, ()=>{if(cb)cb();this.scheduleAutoSave();});
     }
 
     saveData = async m => {
-      this.setState({ isSaving: true });
+      if(this._currentSave){await this._currentSave;return this.saveData(m);}
+      const operation=this.persistData(m);this._currentSave=operation;
+      try{return await operation;}finally{this._currentSave=null;}
+    }
 
-      const d = _.extend(this.state.data, m);
+    persistData = async m => {
+      clearTimeout(this._autoSaveTimer);
+      this.setState({ isSaving: true, saveError:null });
+
+      const d = _.extend({}, this.state.data, m);
+      const sequence = this._editSequence || 0;
 
       try {
-        if (this.state.p.id === 'new') {
-          return await post({data: d, ...this.state.p});
-        } else {
-          return await patch({data: d, ...this.state.p});
-        }
+          const saved = this.state.p.id==='new' ? await post({data:d,...this.state.p}) : await patch({data: d, ...this.state.p, ...(this._editRevision ? {revision:this._editRevision} : {}),...(this.props.workspacePreview?{workspacePreview:true}:{})});
+          if (saved && saved.headers && saved.headers.etag) this._editRevision = saved.headers.etag;
+          if (!this.disposed && sequence === (this._editSequence || 0)) this.setState({isDirty:false,saveMessage:'All changes saved'});
+          return saved;
+      } catch (error) {
+        if(!this.disposed)this.setState({saveError: error && error.response && error.response.status===412 ?
+          'This draft changed in another window. Your changes have not been saved. Keep this window open and copy your changes before opening the latest version in another window.' :
+          'Your changes could not be saved. They are still in this window. Check your connection and try saving again.'});
+        throw error;
       } finally {
-        this.setState({ isSaving: false });
+        if(!this.disposed)this.setState({ isSaving: false },this.scheduleAutoSave);
       }
     }
 
@@ -182,7 +229,7 @@ export default ({extend: ExtendedComponent, initial, get, extra, extramerge, pos
           </Alert>
         </div>;
       }
-      return <ExtendedComponent id={this.state.p.id} data={this.state.data} update={this.updateData} save={this.saveData} reload={this.reloadData} reloadExtra={this.reloadExtra} isLoading={this.state.isLoading} isSaving={this.state.isSaving} setLoadedCB={this.setLoadedCB} formRef={this.formRef} formSubmit={this.formSubmit} formClose={this.formClose} {...this.state.extra} {...this.props} />
+      return <div>{this.state.saveError && <Alert bsStyle="danger" role="alert">{this.state.saveError}</Alert>}<ExtendedComponent id={this.state.p.id} data={this.state.data} update={this.updateData} markDirty={this.markDirty} save={this.saveData} reload={this.reloadData} reloadExtra={this.reloadExtra} isLoading={this.state.isLoading} isSaving={this.state.isSaving} isDirty={this.state.isDirty} setSavePreparation={this.setSavePreparation} saveStatus={this.state.isSaving?'Saving…':this.state.saveError?'Save failed':this.state.isDirty?'Unsaved changes':this.state.saveMessage} setLoadedCB={this.setLoadedCB} formRef={this.formRef} formSubmit={this.formSubmit} formClose={this.formClose} {...this.state.extra} {...this.props} /></div>
     }
   }
 }

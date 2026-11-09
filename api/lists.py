@@ -1,4 +1,5 @@
 import falcon
+from .contact_status import statuses as contact_statuses
 import shortuuid
 import csv
 import re
@@ -792,6 +793,11 @@ class ContactsAll(object):
         search = (req.get_param("search") or "").strip().lower()[:255]
         include_unlisted = req.get_param_as_bool("include_unlisted") or False
 
+        sort = req.get_param('sort') or 'email'
+        restriction = req.get_param('restriction') or 'all'
+        orderings = {'email':'lower(email), contact_id','name':"lower(coalesce(nullif(concat_ws(' ',props->>'First Name',props->>'Last Name'),''),props->>'Full Name',props->>'Name','')), lower(email), contact_id",'added':'added desc nulls last, contact_id'}
+        if sort not in orderings or restriction not in ('all','unsubscribed','complained','bounced','excluded'):
+            raise falcon.HTTPBadRequest(title='Invalid people filters')
         params = []
         filters = []
         if search:
@@ -799,6 +805,13 @@ class ContactsAll(object):
                 props->>'First Name', props->>'Last Name', props->>'Name', props->>'Full Name')) like %s)""")
             pattern = "%%%s%%" % search.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_")
             params.extend([pattern, pattern])
+        if restriction in ('unsubscribed','complained','bounced'):
+            field={'unsubscribed':'Unsubscribed','complained':'Complained','bounced':'Bounced'}[restriction]
+            filters.append("(lower(coalesce(props->%s->>0,props->>%s,'')) in ('true','t','yes','1') or exists(select 1 from unsublogs u where u.cid=%s and u.email=lower(c.email) and u."+restriction+"))")
+            params.extend([field,field,cid])
+        elif restriction=='excluded':
+            filters.append("exists(select 1 from exclusions e where e.cid=%s and e.item in (lower(c.email),split_part(lower(c.email),'@',2)))")
+            params.append(cid)
         filter_clause = ("and " + " and ".join(filters)) if filters else ""
         membership_clause = "true" if include_unlisted else f"""exists (
             select 1 from contacts."contact_lists_{cid}" cl
@@ -832,13 +845,17 @@ class ContactsAll(object):
                 from contacts."contacts_{cid}" c
                 where {membership_clause}
                 {filter_clause}
-                order by lower(email), contact_id
+                order by {orderings[sort]}
                 limit %s offset %s
                 """,
                 *(scope_params + params + [page_size, (page - 1) * page_size]),
             )
         ]
 
+        if req.get_param_as_bool('include_status'):
+            sending_statuses = contact_statuses(db, cid, [row['email'] for row in rows])
+            for row in rows:
+                row['sending_status'] = sending_statuses.get(row['email'].lower())
         req.context["result"] = {
             "contacts": rows,
             "page": page,
@@ -873,6 +890,9 @@ class ContactData(object):
             "delivery_blocked": any(is_true(str(props.get(p, ""))) for p in ("Complained","Bounced","Soft Bounced"))
                 or bool(retained and (retained[1] or retained[2])),
         }
+        detailed = contact_statuses(db, db.get_cid(), [email.strip().lower()])
+        if email.strip().lower() in detailed:
+            data['marketing_status'].update(detailed[email.strip().lower()])
         req.context["result"] = data
 
     def on_delete(self, req: falcon.Request, resp: falcon.Response, email: str) -> None:

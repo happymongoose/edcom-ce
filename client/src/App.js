@@ -9,10 +9,18 @@ import _ from "underscore";
 import parse from "./utils/parse";
 import LoaderPanel from "./components/LoaderPanel";
 import BackupHealthNotice from "./components/BackupHealthNotice";
+import WorkspaceShell, { workspaceEnabled } from "./components/WorkspaceShell";
 
 import './App.css';
 
-class App extends Component {
+export function sessionRequestIsCurrent(config,state) {
+  const headers=config && config.headers;
+  if(!config || !config.url || !config.url.startsWith('/api/') || !headers || !headers['X-Auth-UID'])return true;
+  return headers['X-Auth-UID']===state.loggedInUID && headers['X-Auth-Cookie']===state.loggedInCookie &&
+    (headers['X-Auth-Impersonate'] || '')===(state.loggedInImpersonate || '');
+}
+
+export class App extends Component {
   constructor(props) {
     super(props);
 
@@ -21,19 +29,12 @@ class App extends Component {
     var uid = '', cookie = '', impersonate = '';
     if (p.impersonate) {
       impersonate = p.impersonate;
-      if (window.sessionStorage !== null) {
-          sessionStorage['impersonateid'] = impersonate;
-      }
+      try { if(window.sessionStorage)window.sessionStorage.setItem('impersonateid',impersonate); } catch (e) {}
     }
-    if (window.localStorage !== null &&
-      localStorage['uid'] &&
-      localStorage['cookieid']) {
-      uid = localStorage['uid'];
-      cookie = localStorage['cookieid'];
-      if (window.sessionStorage !== null) {
-        impersonate = sessionStorage['impersonateid'] || '';
-      }
-    }
+    try {
+      if(window.localStorage){const savedUID=window.localStorage.getItem('uid'),savedCookie=window.localStorage.getItem('cookieid');if(savedUID && savedCookie){uid=savedUID;cookie=savedCookie;}}
+    } catch (e) {}
+    try { if(window.sessionStorage)impersonate=window.sessionStorage.getItem('impersonateid') || impersonate; } catch (e) {}
 
     this.state = {
       loggedInUID: uid,
@@ -43,7 +44,9 @@ class App extends Component {
   }
 
   componentWillMount() {
-    axios.interceptors.response.use(null, _.bind(function(r) {
+    this.responseInterceptor = axios.interceptors.response.use(null, _.bind(function(r) {
+      // An old account request must not redirect or notify a newer session.
+      if(!sessionRequestIsCurrent((r.response && r.response.config) || r.config,this.state))return Promise.reject(r);
       if (r.response && r.response.config && r.response.config.url && r.response.config.url.match(/[?&]disablenotify=true/)) {
         return Promise.reject(r);
       }
@@ -79,7 +82,7 @@ class App extends Component {
       }
       return Promise.reject(r);
     }, this));
-    axios.interceptors.request.use(_.bind(function(c) {
+    this.requestInterceptor = axios.interceptors.request.use(_.bind(function(c) {
       if (c.url !== "/api/login") {
         if (this.state.loggedInUID && this.state.loggedInCookie && c.url.startsWith("/api/")) {
           c.headers['X-Auth-UID'] = this.state.loggedInUID;
@@ -91,6 +94,12 @@ class App extends Component {
     }, this));
 
     this.reloadUser(true);
+  }
+
+  componentWillUnmount(){
+    this.disposed=true;
+    axios.interceptors.response.eject(this.responseInterceptor);
+    axios.interceptors.request.eject(this.requestInterceptor);
   }
 
   setFaviconAndCSS(url, customcss) {
@@ -131,7 +140,17 @@ class App extends Component {
 
   reloadUser = async first => {
     if (this.state.loggedInUID) {
-      this.setState({user: (await axios.get('/api/users/' + this.state.loggedInUID)).data}, () => {
+      const uid=this.state.loggedInUID, impersonate=this.state.loggedInImpersonate;
+      let user;
+      try {
+        this.setState({sessionError:false});
+        user=(await axios.get('/api/users/' + uid)).data;
+      } catch (e) {
+        if(!this.disposed && uid===this.state.loggedInUID && impersonate===this.state.loggedInImpersonate && (!e.response || e.response.status!==401))this.setState({sessionError:true});
+        return;
+      }
+      if(this.disposed || uid!==this.state.loggedInUID || impersonate!==this.state.loggedInImpersonate)return;
+      this.setState({user}, () => {
         if (this.state.user) {
           if (this.state.user.frontend) {
             this.setFaviconAndCSS(this.state.user.frontend.favicon || '/favicon-ed.ico', this.state.user.frontend.customcss);
@@ -168,14 +187,18 @@ class App extends Component {
     });
   }
 
+  exitImpersonation = () => {
+    try{window.sessionStorage.removeItem('impersonateid');}catch(e){}
+    this.setState({loggedInImpersonate: '', user: null}, async () => {
+      // Leave the customer route before the administrator identity remounts it.
+      this.props.history.replace('/customers');
+      await this.reloadUser();
+    });
+  }
+
   logout = () => {
-    if (window.localStorage != null) {
-      delete localStorage['uid'];
-      delete localStorage['cookieid'];
-    }
-    if (window.sessionStorage != null) {
-      delete sessionStorage['impersonateid'];
-    }
+    try{window.localStorage.removeItem('uid');window.localStorage.removeItem('cookieid');}catch(e){}
+    try{window.sessionStorage.removeItem('impersonateid');}catch(e){}
     this.setState({
       loggedInUID: '',
       loggedInCookie: '',
@@ -208,13 +231,22 @@ class App extends Component {
       loggedInImpersonate: this.state.loggedInImpersonate,
       reloadUser: this.reloadUser,
       setFaviconAndCSS: this.setFaviconAndCSS,
+      exitImpersonation: this.exitImpersonation,
     };
+    let preview = false;
+    try { preview = workspaceEnabled(window.location.hostname, window.localStorage); } catch (e) {
+      preview = workspaceEnabled(window.location.hostname, null);
+    }
+    const useWorkspace = preview && this.state.user && this.state.loggedInUID &&
+      !['/login', '/reset', '/emailreset', '/activate', '/welcome'].includes(this.props.location.pathname);
+    const routes = <Routes childProps={{...childProps, workspacePreview: useWorkspace}} />;
+    if(this.state.loggedInUID && !this.state.user && this.state.sessionError)return <div className="ed-session-error" role="alert"><h1>Workspace unavailable</h1><p>Your session could not be checked. Check your connection and retry.</p><button className="btn btn-primary" onClick={()=>this.reloadUser()}>Retry</button></div>;
     return (
       <LoaderPanel isLoading={this.state.loggedInUID && !this.state.user}>
         <div className="App">
           <Notifications />
           {this.state.user && this.state.user.admin === true && !this.state.loggedInImpersonate && <BackupHealthNotice />}
-          <Routes childProps={childProps} />
+          {useWorkspace ? <WorkspaceShell {...childProps}>{routes}</WorkspaceShell> : <div className={preview?'ed-public':undefined}>{this.state.user && <div className="alert alert-info"><span>You are using the previous interface. </span><button className="btn btn-default" onClick={()=>{try{window.localStorage.removeItem('edcom.workspace');window.location.reload();}catch(e){notify.show('Browser storage is unavailable. Allow local storage to change the interface preference.','error');}}}>Try new workspace</button></div>}{routes}</div>}
         </div>
       </LoaderPanel>
     );

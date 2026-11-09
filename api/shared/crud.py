@@ -7,6 +7,7 @@ from jsonschema import validate
 from .db import json_iter, JsonObj, DB
 from .utils import user_log
 from .log import get_logger
+from .edit_revision import guard as edit_guard, revision as edit_revision, EDITABLE_TABLES
 
 log = get_logger()
 
@@ -160,6 +161,18 @@ class CRUDSingle(object):
         self._domain = value
 
     def on_patch(self, req: falcon.Request, resp: falcon.Response, id: str) -> None:
+        if getattr(self, 'adminonly', False) and not req.context['admin']:
+            raise falcon.HTTPUnauthorized()
+        if getattr(self, 'useronly', False):
+            check_noadmin(req, getattr(self, 'api', False), getattr(self, 'checkexports', False))
+        with edit_guard(req, self.domain, id):
+            self._patch_with_revision(req, resp, id)
+            if self.domain in EDITABLE_TABLES:
+                saved = req.context['db'][self.domain].get(id)
+                if saved is not None:
+                    resp.set_header('ETag', edit_revision(saved))
+
+    def _patch_with_revision(self, req: falcon.Request, resp: falcon.Response, id: str) -> None:
         if getattr(self, "adminonly", False) and not req.context["admin"]:
             raise falcon.HTTPUnauthorized()
         if getattr(self, "useronly", False):
@@ -243,6 +256,8 @@ class CRUDSingle(object):
             raise falcon.HTTPForbidden()
 
         req.context["result"] = res
+        if self.domain in EDITABLE_TABLES:
+            resp.set_header('ETag', edit_revision(res))
 
         hide = getattr(self, "hide", None)
         if hide:

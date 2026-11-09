@@ -326,6 +326,7 @@ class FunnelMessage extends Component {
     return (
       <div className="funnel-message">
         <LoaderPanel isLoading={this.props.isLoading}>
+          {this.props.workspacePreview && <div className="ed-page-heading"><h1>Legacy sequence emails</h1></div>}
           <WizardNavbar isSaving={this.state.isSaving || this.props.isSaving}
             link="/funnels"
             buttons={this.wizardNavbarButtons()} user={this.props.user} />
@@ -393,9 +394,9 @@ class FunnelMessage extends Component {
             <FunnelProgress active={2} id={this.props.id} onClick={this.onLinkClick} />
             <CardList onSortEnd={this.onSortEnd} useDragHandle={true}>
               <fieldset>
-                <div className="campaign meassage_box" style={{width: '850px', margin: 'auto'}}>
+                <div className="campaign meassage_box ed-sequence-timing" style={{width: '850px', margin: 'auto'}}>
                   <Row className="flex-items">
-                    <Col xs={9}>
+                    <Col xs={12} sm={9}>
                       <div className="frst-msg form-inline">
                         <span style={{marginBottom: '8px', display: 'inline-block'}}>
                           How soon do you want the first message sent when someone enters this funnel?
@@ -418,7 +419,7 @@ class FunnelMessage extends Component {
                         {' '}
                       </div>
                     </Col>
-                    <Col xs={3} className="text-right">
+                    <Col xs={12} sm={3} className="text-right">
                       <div className="space20 visible-xs"/>
                       <SplitButton
                         id="new-message"
@@ -441,13 +442,13 @@ class FunnelMessage extends Component {
                   var msg = this.getMsg(index);
 
                   return (
-                    <div key={m.id} style={{position: 'relative', display: 'flex', justifyContent: 'center'}}>
+                    <div key={m.id} className="ed-sequence-node" style={{position: 'relative', display: 'flex', justifyContent: 'center'}}>
                       <SortableCard index={index}>
                         {
                           index > 0 &&
                           <div className="space30" />
                         }
-                        <div style={{display: 'flex'}}>
+                        <div className="ed-sequence-card-layout" style={{display: 'flex'}}>
                           <EDFormBox className="msg-box" style={{ width: '850px' }}>
                             {
                               index === 0 &&
@@ -634,7 +635,7 @@ class FunnelMessage extends Component {
                               </Col>
                             </Row>
                           </EDFormBox>
-                          <Link to={'/funnels/message/stats?id=' + msg.id + '&funnelid=' + this.props.id}
+                          <Link className="ed-sequence-report" to={'/funnels/message/stats?id=' + msg.id + '&funnelid=' + this.props.id}
                             onClick={this.onStatsClick.bind(null, '/funnels/message/stats?id=' + msg.id + '&funnelid=' + this.props.id)}
                             style={{
                               textAlign: 'center',

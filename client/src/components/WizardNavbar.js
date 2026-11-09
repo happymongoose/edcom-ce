@@ -13,7 +13,7 @@ export default class WizardNavbar extends Component {
         <div className="left-side">
           <Navbar.Brand>
             <Link to={this.props.link} className={props.brandText?'text-nav-link':''}>
-              {props.brandText}
+              {props.brandText && <span role="heading" aria-level="1">{props.brandText}</span>}
               {!props.brandText && props.isAdmin ?
                 <img className="logoimg" src="/img/logo.png" alt="logo" />
                 :

@@ -1,6 +1,7 @@
 .api-box {
   margin: 0 auto;
   width: 700px;
+  max-width: 100%;
 }
 
 .api-link-box {
@@ -13,4 +14,6 @@
 .code-box {
   color: white;
   background: rgb(47,52,64);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
 }

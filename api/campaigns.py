@@ -20,6 +20,8 @@ from io import BytesIO
 
 from .shared import config as config_module_side_effects  # noqa: F401
 from . import broadcast_subject_tests
+from . import audience_review
+from .shared.edit_revision import guard as edit_guard
 from .shared.db import open_db, json_iter, json_obj, JsonObj, DB
 from .shared.crud import (
     CRUDCollection,
@@ -1149,6 +1151,8 @@ class CampaignStart(object):
 
     def on_post(self, req: falcon.Request, resp: falcon.Response, id: str) -> None:
         check_noadmin(req, True)
+        if req.get_header('X-EDCOM-Reviewed')=='true':
+            return self._start_reviewed(req,resp,id)
 
         db = req.context["db"]
 
@@ -1192,6 +1196,28 @@ class CampaignStart(object):
             run_task(campaign_start, id)
 
         req.context["result"] = {"result": "ok"}
+
+    def _start_reviewed(self,req,resp,id):
+        if not req.get_header('If-Match'):
+            raise falcon.HTTPBadRequest(title='A current reviewed draft revision is required')
+        db=req.context['db'];cid=db.get_cid()
+        with db.transaction():
+            with edit_guard(req,'campaigns',id):
+                camp=db.campaigns.get(id)
+                if camp is None:raise falcon.HTTPForbidden()
+                if camp.get('sent_at'):raise falcon.HTTPConflict(title='Broadcast already started')
+                if camp.get('when')!='now':raise falcon.HTTPBadRequest(title='Review Send now before starting this broadcast')
+                audience_review.validate(req,camp)
+                validate_campaign_sender(db,camp)
+                broadcast_subject_tests.preflight(db,camp)
+                db.set_cid(None)
+                if db.companies.get(cid) is None:raise falcon.HTTPForbidden()
+                admitted=db.single("update campaigns set data=data || %s where id=%s and cid=%s and nullif(data->>'sent_at','') is null returning true",{'sent_at':datetime.utcnow().isoformat()+'Z','count':'counting','sinkstatus':{}},id,cid)
+                if admitted and camp.get('subject_test',{}).get('enabled'):
+                    broadcast_subject_tests.prepare(db,camp)
+        # Queue only after the transaction commits; an eager worker must see it.
+        if admitted:run_task(campaign_start,id)
+        req.context['result']={'result':'ok'}
 
 
 class CampaignCancel(object):
@@ -1842,6 +1868,7 @@ class CampaignCalculate(object):
                     listfactors.append(listfactor)
 
         gatherid = gather_init(db, "campaign_calculate_segment", hashlimit)
+        db.taskgather.patch(gatherid, {'owner_cid':camp['cid'],'campaign_id':id,'audience_fingerprint':audience_review.fingerprint(camp)})
 
         suppfactors = [supplist["id"] for supplist in supplists if supplist is not None]
 
@@ -1867,23 +1894,25 @@ class CampaignCalculateStatus(object):
 
         db = req.context["db"]
 
-        db.set_cid(None)
-
-        data = gather_check(db, id)
-        if data is None:
-            req.context["result"] = {}
-        else:
-            for d in data:
-                if d.get("error", None):
-                    req.context["result"] = {"error": d["error"]}
-                    return
-            req.context["result"] = {
-                "complete": True,
-                "suppressed": sum(d["suppressed"] for d in data),
-                "remaining": sum(d["remaining"] for d in data),
-                "unavailable": sum(d["unavailable"] for d in data),
-                "count": sum(d["count"] for d in data),
-            }
+        cid=db.get_cid()
+        with db.transaction():
+            row=db.row("select data from taskgather where id=%s and data->>'owner_cid'=%s for update",id,cid)
+            if row is None:raise falcon.HTTPNotFound(title='Audience calculation not found. Please calculate it again.')
+            state=row[0]
+            if isinstance(state.get('result'),dict):
+                req.context['result']=state['result'];return
+            if state['count']<state['limit']:
+                req.context['result']={};return
+            # Materialise before changing the shared cursor. Retain a receipt so
+            # an interrupted response can be read again without recalculation.
+            data=[row[0] for row in db.execute("select data from taskgatherdata where data->>'gatherid'=%s",id)]
+            if any(item.get('error') for item in data):
+                result={'error':'Audience calculation failed. Please retry.'}
+            else:
+                result={'complete':True,**{name:sum(item[name] for item in data) for name in ('suppressed','remaining','unavailable','count')},'checked_at':datetime.utcnow().isoformat()+'Z'}
+            db.execute('update taskgather set data=data || %s where id=%s',{'result':result},id)
+            db.execute("delete from taskgatherdata where data->>'gatherid'=%s",id)
+            req.context['result']=result
 
 
 class CampaignTest(object):
@@ -2601,6 +2630,8 @@ class Campaign(CRUDSingle):
                 title="Broadcast started",
                 description="This broadcast has already been sent",
             )
+
+        audience_review.validate(req,{**exist,**doc,'id':id,'cid':db.get_cid()})
 
         doc["modified"] = datetime.utcnow().isoformat() + "Z"
         doc.pop("type", None)

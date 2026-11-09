@@ -1,6 +1,8 @@
 import TemplateHeader from '../components/TemplateHeader';
+import {getDraft, patchDraft} from '../utils/editRevision';
 import BroadcastSubjectSettings from '../components/BroadcastSubjectSettings';
 import PersistentEditorTabs from '../components/PersistentEditorTabs';
+import StudioPreview from '../components/StudioPreview';
 import React, { Component } from "react";
 import withLoadSave from "../components/LoadSave";
 import LoaderPanel from "../components/LoaderPanel";
@@ -167,10 +169,11 @@ class BroadcastTemplate extends Component {
       <LoaderPanel isLoading={this.props.isLoading}>
         <ScrollToTop />
         {
-          this.state.changed &&
+          (this.props.workspacePreview?this.props.isDirty:this.state.changed) &&
             <Beforeunload onBeforeunload={() => "Are you sure you want to exit without saving?"} />
         }
-        <Prompt when={this.state.changed} message="Are you sure you want to exit without saving?" />
+        <Prompt when={this.props.workspacePreview?!!this.props.isDirty:this.state.changed} message="Are you sure you want to exit without saving?" />
+        {this.props.workspacePreview && <div className="ed-page-heading"><h1>{this.props.data.name || this.props.data.subject || 'Write email'}</h1></div>}
         <BroadcastNavbar
           black
           fixed
@@ -194,8 +197,10 @@ class BroadcastTemplate extends Component {
 	      lasttest={this.props.lasttest}
 	    />
 	  </span>
-          <div style={{height:'52px'}}/>
+          <div style={{height:this.props.workspacePreview?'8px':'52px'}}/>
           <PersistentEditorTabs ref={tabs=>{this.editorTabs=tabs;}} id="broadcast-editor" identity={this.props.id+':'+this.props.loggedInUID+':'+this.props.loggedInImpersonate}
+            studio={this.props.workspacePreview} preview={<StudioPreview data={this.props.data}/>} onPreview={()=>this._saveCB ? this._saveCB() : Promise.resolve()}
+            saveStatus={this.props.saveStatus}
             initialTab="content" tabs={[{key:'details',label:'Email details'},{key:'content',label:'Email content'}]}>
             <div className="container" style={{maxWidth:1100,textAlign:'left'}}>
               <TemplateHeader user={this.props.user} data={this.props.data} update={this.update} readOnly={ro} fields={this.props.allfields}/>
@@ -209,8 +214,8 @@ class BroadcastTemplate extends Component {
             :
               this.props.data.type === 'beefree' ?
                 <TemplateBeefreeEditor data={this.props.data} update={this.update}
-                  onChange={() => this.setState({changed: true})}
-                  setSaveCB={cb => this._saveCB = cb}
+                  onChange={() => {this.setState({changed:true});if(this.props.markDirty)this.props.markDirty();}}
+                  setSaveCB={cb => {this._saveCB=cb;if(this.props.setSavePreparation)this.props.setSavePreparation(cb);}}
                   fullScreen={false}
                   readOnly={ro} fields={this.props.allfields} loggedInImpersonate={this.props.loggedInImpersonate}
                   user={this.props.user} nospace />
@@ -218,7 +223,7 @@ class BroadcastTemplate extends Component {
                 this.props.data.type === 'raw' ?
                   <TemplateRawEditor data={this.props.data} update={this.update} readOnly={ro} fields={this.props.allfields} />
                 :
-                  <TemplateWYSIWYGEditor setSaveCB={cb => this._saveCB = cb} data={this.props.data} update={this.update} readOnly={ro} fields={this.props.allfields} loggedInUID={this.props.loggedInUID} loggedInCookie={this.props.loggedInCookie} loggedInImpersonate={this.props.loggedInImpersonate} nospace />
+                  <TemplateWYSIWYGEditor setSaveCB={cb => {this._saveCB=cb;if(this.props.setSavePreparation)this.props.setSavePreparation(cb);}} data={this.props.data} update={this.update} readOnly={ro} fields={this.props.allfields} loggedInUID={this.props.loggedInUID} loggedInCookie={this.props.loggedInCookie} loggedInImpersonate={this.props.loggedInImpersonate} nospace />
           }
             </div>
           </PersistentEditorTabs>
@@ -231,8 +236,9 @@ class BroadcastTemplate extends Component {
 export default withLoadSave({
   extend: BroadcastTemplate,
   initial: [],
-  get: async ({id}) => (await axios.get('/api/broadcasts/' + id)).data,
-  patch: ({id, data}) => axios.patch('/api/broadcasts/' + id, data),
+  autosave: true,
+  get: ({id,workspacePreview}) => getDraft((workspacePreview?'/api/studio/broadcasts/':'/api/broadcasts/') + id),
+  patch: ({id, data, revision,workspacePreview}) => patchDraft((workspacePreview?'/api/studio/broadcasts/':'/api/broadcasts/') + id, data, revision),
   extra: {
     testemails: async () => (await axios.get('/api/testemails')).data,
     routes: async () => (await axios.get('/api/userroutes')).data,

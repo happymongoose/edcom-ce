@@ -1,5 +1,6 @@
 from . import automation_subject_tests as subject_tests
 from . import broadcast_subject_tests
+from .shared.public_pages import public_page
 import os
 from contextlib import nullcontext
 import json
@@ -1746,7 +1747,7 @@ class SendLogs(object):
             s3_delete(transferbucket, doc["key"])
 
 
-UNSUB = """<html><head><title>Unsubscribe Successful</title><link href="https://maxcdn.bootstrapcdn.com/bootstrap/3.3.7/css/bootstrap.min.css" rel="stylesheet" integrity="sha384-BVYiiSIFeK1dGmJRAkycuHAHRg32OmUcww7on3RYdg4Va+PmSTsz/K68vbdEjh4u" crossorigin="anonymous"></head><body><div class="container"><div class="row" style="margin-top:25px"><div class="col-xs-4 col-xs-offset-4 text-center"><div class="panel panel-default"><div class="panel-body">You have been unsubscribed from this mailing list. Sorry to see you go!</div></div></div></div></div></body></html>"""
+UNSUB = public_page("You have been unsubscribed", "You have been unsubscribed from this mailing list. No further action is needed.")
 
 
 def apply_automation_unsubscribe(
@@ -1996,7 +1997,7 @@ class Track(object):
             resp.set_header("Referrer-Policy","no-referrer")
             if req.method in ("GET","HEAD"):
                 resp.content_type = falcon.MEDIA_HTML
-                resp.text = """<!doctype html><html><head><meta name="referrer" content="no-referrer"><title>Unsubscribe</title></head><body><main><h1>Unsubscribe from email</h1><p>Confirm that you want to stop marketing emails from this sender.</p><form method="post"><input type="hidden" name="confirm" value="1"><button type="submit">Unsubscribe</button></form></main></body></html>"""
+                resp.text = public_page("Unsubscribe from email", "Confirm that you want to stop marketing emails from this sender.", confirm=True)
                 return
             from urllib.parse import parse_qs
             body=req.bounded_stream.read(2049)

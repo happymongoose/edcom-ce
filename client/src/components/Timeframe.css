@@ -1,0 +1,15 @@
+.ed-timeframe { display:inline-block; width:480px; max-width:100%; vertical-align:middle; }
+.ed-timeframe > div { width:100%; }
+.ed-timeframe-trigger { display:flex; align-items:center; justify-content:space-between; gap:12px; width:100%; min-height:44px; padding:10px 12px; border:1px solid #7d8999; border-radius:8px; background:#fff; color:#17212b; text-align:left; font:inherit; line-height:1.5; white-space:normal; }
+.ed-timeframe-trigger > span { min-width:0; overflow-wrap:anywhere; }
+.ed-timeframe-trigger > .fa { position:static; flex:0 0 20px; width:20px; height:auto; background:transparent; line-height:inherit; text-align:center; }
+.ed-timeframe-trigger:focus-visible { outline:3px solid #1d4ed8; outline-offset:2px; }
+.daterangepicker { max-height:calc(100vh - 96px); overflow-y:auto; }
+.daterangepicker .applyBtn { background:#2457d6; border-color:#2457d6; color:#fff; }
+.daterangepicker .applyBtn:hover,.daterangepicker .applyBtn:focus { background:#1b43ab; border-color:#1b43ab; color:#fff; }
+@media(max-width:800px){ .daterangepicker { max-width:calc(100vw - 16px); } .daterangepicker .ranges { float:none; } }
+@media(max-width:800px){
+ .daterangepicker { position:fixed; left:8px !important; right:8px !important; top:80px !important; bottom:auto; width:auto !important; max-height:calc(100vh - 96px); overflow-y:auto; }
+ .daterangepicker .drp-calendar { width:100%; max-width:none; float:none; }
+ .daterangepicker .drp-buttons { position:sticky; bottom:0; background:white; white-space:normal; }
+}

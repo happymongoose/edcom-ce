@@ -1,3 +1,4 @@
+import WorkspaceEmails from "./containers/WorkspaceEmails";
 import React from "react";
 import { Route, Switch } from "react-router-dom";
 import AppliedRoute from "./components/AppliedRoute";
@@ -126,10 +127,17 @@ import FormName from "./containers/FormName";
 import NotFound from "./containers/NotFound";
 import ContactEdit from "./containers/ContactEdit";
 import SignupSettings from "./containers/SignupSettings";
+import WorkspaceDirectory from './containers/WorkspaceDirectory';
+import Images from './containers/Images';
+import WorkspaceSearch from './containers/WorkspaceSearch';
 
 export default ({ childProps }) => {
   return (
   <Switch>
+    <AppliedRoute path="/images" exact component={Images} props={childProps} />
+    <AppliedRoute path="/workspace/emails" exact component={WorkspaceEmails} props={childProps} />
+    <AppliedRoute path="/workspace/search" exact component={WorkspaceSearch} props={childProps} />
+    <AppliedRoute path="/workspace/:view" exact component={WorkspaceDirectory} props={childProps} />
     <AppliedRoute path="/" exact component={Home} props={childProps} />
     <AppliedRoute path="/emaildelivery" exact component={EmailDelivery} props={childProps} />
     <AppliedRoute path="/login" exact component={Login} props={childProps} />

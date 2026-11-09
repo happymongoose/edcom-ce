@@ -2,9 +2,9 @@ import React, { Component } from "react";
 import { Controlled as CodeMirror } from "react-codemirror2";
 import { Row, Col, ButtonToolbar, ButtonGroup, DropdownButton, MenuItem, FormControl, Button } from "react-bootstrap";
 import axios from "axios";
-import LoaderIcon from "./LoaderIcon";
 import Split from "split.js";
 import _ from "underscore";
+import ImageLibraryButton from './ImageLibraryButton';
 
 import "codemirror/mode/javascript/javascript";
 import "codemirror/mode/xml/xml";
@@ -24,16 +24,30 @@ export default class TemplateRawEditor extends Component {
     this.state = {
       isUploading: false,
       isFocused: false,
+      editorReady: false,
     };
 
     this.componentWillReceiveProps(props);
   }
 
   componentDidMount() {
-    Split(['#left', '#right'], {
+    this.split = Split(['#left', '#right'], {
       sizes: [50, 50],
     });
   }
+
+  componentWillUnmount() {
+    if(this.split)this.split.destroy();
+    this.editorRef=null;
+  }
+
+  insertLibraryImage = image => {
+    if(!this.editorRef || this.props.readOnly)return;
+    const escape=value=>String(value).replace(/&/g,'&amp;').replace(/"/g,'&quot;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+    if(this.imageSelection)this.editorRef.setSelections(this.imageSelection);
+    this.editorRef.replaceSelection('<img src="'+escape(image.url)+'" alt="'+escape(image.alt || '')+'" width="'+image.width+'" height="'+image.height+'">');
+    this.editorRef.focus();
+  };
 
   componentWillReceiveProps(props) {
     if (props.data && props.data.initialize) {
@@ -62,6 +76,7 @@ export default class TemplateRawEditor extends Component {
 
   setEditorRef = ref => {
     this.editorRef = ref;
+    this.setState({editorReady:!!ref});
   }
 
   insertText = txt => {
@@ -117,20 +132,15 @@ export default class TemplateRawEditor extends Component {
     const {readOnly, transactional} = this.props;
 
     return (
-      <div style={{textAlign: 'left', marginTop: this.props.noMargin ? undefined : '5px', marginLeft: this.props.noMargin ? undefined : '15px', marginRight: this.props.noMargin ? undefined : '15px'}}>
+      <div className="ed-raw-editor" style={{textAlign: 'left', marginTop: this.props.noMargin ? undefined : '5px', marginLeft: this.props.noMargin ? undefined : '15px', marginRight: this.props.noMargin ? undefined : '15px'}}>
         <Row>
           <Col xs={12}>
             <ButtonToolbar style={{marginBottom: '5px'}}>
               <FormControl id="file" type="file" onChange={this.handleImage} accept="image/*" style={{display: 'none'}}/>
               <ButtonGroup>
-                <Button onClick={this.uploadClick} disabled={!this.editorRef || !this.state.isFocused || this.state.isUploading}>
-                  {
-                    this.state.isUploading ?
-                      <LoaderIcon />
-                    :
-                      <i className="fa fa-image"></i>
-                  }
-                </Button>
+                <ImageLibraryButton disabled={readOnly || !this.state.editorReady || this.state.isUploading}
+                  onOpen={()=>{if(this.editorRef)this.imageSelection=this.editorRef.listSelections();}}
+                  onSelect={this.insertLibraryImage} />
               </ButtonGroup>
               {
                 !this.props.hidePersonalize &&
@@ -164,7 +174,7 @@ export default class TemplateRawEditor extends Component {
             </ButtonToolbar>
           </Col>
         </Row>
-        <div>
+        <div className="ed-raw-panes">
           <div style={{display:'inline-block'}} id="left">
             <div style={{border: '1px solid #ddd', borderRadius: '4px', opacity: readOnly || this.state.isUploading ? 0.5 : 1.0}}>
               <CodeMirror

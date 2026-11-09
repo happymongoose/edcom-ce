@@ -208,7 +208,7 @@ class BroadcastUpdate extends Component {
                         <TemplateEditor user={this.props.user} data={this.props.data} update={this.props.update} fields={this.props.allfields} />
                       :
                       this.props.data.type === 'beefree' ?
-                        <TemplateBeefreeEditor data={this.props.data} update={this.update}
+                        <TemplateBeefreeEditor data={this.props.data} update={this.props.update}
                           onChange={() => {}}
                           setSaveCB={cb => this._saveCB = cb}
                           fields={this.props.allfields} loggedInImpersonate={this.props.loggedInImpersonate}

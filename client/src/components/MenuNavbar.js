@@ -239,11 +239,11 @@ export default class MenuNavbar extends Component {
                     {
                        !this.props.noLogin ?
                         <Link to="/login">
-                          <img className="logoimg" src={props.image || '/img/logo.png'} alt="logo" />
+                          {props.image?<img className="logoimg" src={props.image} alt="EDCOM" />:<span className="ed-public-brand">EDCOM</span>}
                         </Link>
                        :
                         <a href="#logo" onClick={e => e.preventDefault()} style={{pointerEvents: 'none'}}>
-                          <img className="logoimg" src={props.image || '/img/logo.png'} alt="logo" />
+                          {props.image?<img className="logoimg" src={props.image} alt="EDCOM" />:<span className="ed-public-brand">EDCOM</span>}
                         </a>
                     }
                   </Navbar.Brand>
@@ -510,7 +510,7 @@ export default class MenuNavbar extends Component {
                           {props.user.photo ?
                             <img src={props.user.photo} alt={props.user.fullname} />
                             :
-                            <span className="user-initials">{props.user.fullname.trim()[0]}</span>
+                            <span className="user-initials">{(props.user.fullname || 'Account').trim()[0] || 'A'}</span>
                           }
                         </span>
                         <div>

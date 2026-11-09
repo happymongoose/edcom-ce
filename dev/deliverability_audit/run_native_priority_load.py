@@ -64,6 +64,7 @@ class SlowSMTP(fixture.socketserver.StreamRequestHandler):
 
 
 final_check=lambda:None
+submit_command=lambda command:fixture.request("http://127.0.0.1:81/send-lists",command)
 received = {}
 order = []
 
@@ -152,7 +153,7 @@ def main():
                        "from": "sender@sender.fixture.invalid", "returnpath": "bounce@sender.fixture.invalid",
                        "subject": "Isolated SMTP priority load", "bodydomain": "127.0.0.2",
                        "template": "<p>Isolated full native priority fixture</p>"}
-            assert fixture.request("http://127.0.0.1:81/send-lists", command)[0] == 200
+            assert submit_command(command)[0] == 200
         for batch in range(32):
             send("bulk-%d" % batch, ["bulk-%d-%d@recipient.fixture.invalid" % (batch, n) for n in range(20)], "bulk")
         if not restart:wait(lambda: len(received) >= 20)

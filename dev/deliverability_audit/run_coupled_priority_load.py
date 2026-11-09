@@ -13,6 +13,7 @@ import run_velocity_service as fixture
 
 
 def main():
+    print("Starting isolated coupled priority fixture",flush=True)
     if os.environ.get('EDCOM_REAL_COUPLED_FIXTURE')!='1' or os.environ.get('EDCOM_DISPOSABLE_VOLUME_CHECK')!='1':
         raise SystemExit('Explicit disposable real-coupled fixture required')
     import psycopg2.extensions
@@ -92,8 +93,37 @@ def main():
                 return
             time.sleep(.1)
         raise AssertionError('Real database admissions/feedback did not reconcile')
+    if os.environ.get('EDCOM_UI_REAL_NATIVE_CALLER')=='1':
+        import base64
+        from api.shared.utils import MPDictReader, MPDictWriter
+        from api.shared.segments import get_segment_rows
+        from api.shared.send import send_backend_mail
+        with open_db() as db:
+            company=db.companies.get(cid)
+            db.execute('update frontends set data=data||%s where id=%s',{'bodydomain':'127.0.0.2','usedkim':False},company['frontend'])
+            db.execute('update sinks set data=data||%s where id=%s',{'url':'http://127.0.0.1:81','failed_update':False},'fixture-sink')
+            db.execute('insert into policies(id,cid,data) values(%s,%s,%s)','fixture',cid,{'published':{'domains':'*','sinks':[{'sink':'fixture-sink','pct':100}]}})
+        route={'id':'ui-isolated-native-route','cid':cid,'published':{'rules':[{'domaingroup':'','splits':[{'policy':'fixture','pct':100}]}]}}
+        def real_caller(command):
+            recipients=[row['Email'] for row in MPDictReader(io.BytesIO(base64.b64decode(command['listdata'])))]
+            with open_db() as db:
+                assert db.get_cid() is None, "Mirror the worker/native caller database scope"
+                selected=get_segment_rows(db,cid,0,[lid],1,rowset=set(recipients))
+                assert {row['Email'][0] for row in selected}==set(recipients),'Real audience selector differs from independent fixture'
+                if command['deliveryclass']=='bulk':
+                    encoded=io.BytesIO();writer=MPDictWriter(encoded,['Email']);writer.writeheader()
+                    for row in selected:writer.writerow({'Email':row['Email'][0]})
+                    command={**command,'listdata':base64.b64encode(encoded.getvalue()).decode()}
+                    return fixture.request('http://127.0.0.1:81/send-lists',command)
+                for row in selected:
+                    assert send_backend_mail(db,cid,route,command['template'],command['from'],command['returnpath'],
+                        'sender.fixture.invalid','',row['Email'][0],row['Email'][0],command['subject'],campid='fixture-send',
+                        delivery_class=command['deliveryclass'],raise_err=True) is False
+            return 200,b''
+        load.submit_command=real_caller
     load.final_check=final_check
     load.main()
+    assert Path('/results/edcom-native-priority-load.json').is_file(),'Missing durable load receipt'
 
 
 if __name__=='__main__':

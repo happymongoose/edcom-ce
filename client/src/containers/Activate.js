@@ -37,6 +37,7 @@ export default class Activate extends Component {
   }
 
   componentDidMount() {
+    this.alive = true;
     if (this.state.skip) {
       this.handleSubmit();
     } else {
@@ -44,13 +45,16 @@ export default class Activate extends Component {
     }
   }
 
+  componentWillUnmount() { this.alive = false; if(this._resend && this._resend.cancel)this._resend.cancel(); }
+
   async getFrontend() {
     try {
       const res = await axios.get('/api/loginfrontend');
+      if (!this.alive) return;
       this.props.setFaviconAndCSS(res.data.favicon || '/favicon-ed.ico', res.data.customcss);
       this.setState({loadingFrontend: false, frontend: res.data});
     } catch (e) {
-      this.setState({loadingFrontend: false});
+      if(this.alive)this.setState({loadingFrontend: false});
     }
   }
 
@@ -87,7 +91,7 @@ export default class Activate extends Component {
 
       this.props.login(data.uid, data.cookie, true);
     } finally {
-      this.setState({isLoading: false});
+      if(this.alive)this.setState({isLoading: false});
     }
 
     if (window.localStorage !== null) {

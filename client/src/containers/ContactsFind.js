@@ -451,7 +451,7 @@ class ContactsFind extends Component {
                     <Button onClick={() => this.setState({tagModal: null})}>Cancel</Button>
                   </Modal.Footer>
                 </Modal>
-                <div style={{display: 'flex', justifyContent: 'space-between'}}>
+                <div className="ed-contact-search-toolbar" style={{display: 'flex', justifyContent: 'space-between'}}>
                   <ConfirmDropdown
                     id={'actions-split'}
                     menu="Delete"
@@ -466,7 +466,7 @@ class ContactsFind extends Component {
                     <MenuItem disabled={!sa && !selcount} onClick={this.untagModalClicked}>Untag...</MenuItem>
                     <MenuItem disabled={sa || selcount !== 1} onClick={this.editContact}>Edit...</MenuItem>
                   </ConfirmDropdown>
-                  <div style={{display: 'flex', gap: '12px'}}>
+                  <div className="ed-contact-search-filters" style={{display: 'flex', gap: '12px', flexWrap:'wrap', minWidth:0}}>
                     <FormControl id="filter" componentClass="select" value={this.state.filter} onChange={this.filterChanged} style={{width: 'auto'}}>
                       <option>Active</option>
                       <option>Unsubscribed</option>

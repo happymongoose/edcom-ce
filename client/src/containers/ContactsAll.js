@@ -2,6 +2,8 @@ import React, { Component } from "react";
 import { Button, FormControl, Table } from "react-bootstrap";
 import axios from "axios";
 import moment from "moment";
+import qs from 'qs';
+import {Link} from 'react-router-dom';
 import LoaderPanel from "../components/LoaderPanel";
 import LoaderButton from "../components/LoaderButton";
 import MenuNavbar from "../components/MenuNavbar";
@@ -19,7 +21,19 @@ function errorMessage(error, fallback) {
 }
 
 export default class ContactsAll extends Component {
+  constructor(props){
+    super(props);
+    if(props.workspacePreview && props.location){
+      const query=qs.parse((props.location.search || '').replace(/^\?/,''));
+      const page=Math.max(1,Math.min(100000,parseInt(query.page,10) || 1));
+      const search=typeof query.search==='string'?query.search.slice(0,255):'';
+      this.restoreScroll=Math.max(0,Math.min(100000,parseInt(query.scroll,10)||0));
+      this.state={...this.state,page,search,appliedSearch:search,sort:['email','name','added'].includes(query.sort)?query.sort:'email',restriction:['all','unsubscribed','complained','bounced','excluded'].includes(query.restriction)?query.restriction:'all'};
+    }
+  }
   state = {
+    sort:"email",
+    restriction:"all",
     contacts: [],
     page: 1,
     pageSize: 50,
@@ -33,6 +47,21 @@ export default class ContactsAll extends Component {
 
   componentDidMount() {
     if (!this.props.embedded) this.reload();
+  }
+
+  rememberList = () => {
+    if(this.props.workspacePreview && this.props.history){
+      this.props.history.replace('/contacts/all?'+qs.stringify({page:this.state.page,search:this.state.appliedSearch,sort:this.state.sort,restriction:this.state.restriction}));
+    }
+  };
+
+  componentWillReceiveProps(next){
+    if(next.workspacePreview && next.location && next.location.search!==this.props.location.search){
+      const query=qs.parse((next.location.search || '').replace(/^\?/,''));
+      const search=typeof query.search==='string'?query.search.slice(0,255):'';
+      const values={page:Math.max(1,Math.min(100000,parseInt(query.page,10)||1)),search,appliedSearch:search,sort:['email','name','added'].includes(query.sort)?query.sort:'email',restriction:['all','unsubscribed','complained','bounced','excluded'].includes(query.restriction)?query.restriction:'all'};
+      if(['page','appliedSearch','sort','restriction'].some(key=>values[key]!==this.state[key]))this.setState(values,this.reload);
+    }
   }
 
   componentWillUnmount() { this.request = (this.request || 0) + 1; }
@@ -50,8 +79,9 @@ export default class ContactsAll extends Component {
   }
 
   contactHref(email) {
+    const returnPath=this.props.workspacePreview?'/contacts/all?'+qs.stringify({page:this.state.page,search:this.state.appliedSearch,sort:this.state.sort,restriction:this.state.restriction,scroll:Math.round(window.scrollY || 0)}):'';
     return automationImpersonatedHref(
-      "/contacts/editcontact?id=" + encodeURIComponent(email),
+      "/contacts/editcontact?id=" + encodeURIComponent(email)+(returnPath?'&return='+encodeURIComponent(returnPath):''),
       this.props.loggedInImpersonate
     );
   }
@@ -65,7 +95,8 @@ export default class ContactsAll extends Component {
           page: this.state.page,
           page_size: this.state.pageSize,
           search: this.state.appliedSearch,
-          ...(this.props.embedded ? {include_unlisted: true} : {}),
+          ...((this.props.embedded || this.props.workspacePreview) ? {include_unlisted: true} : {}),
+          ...(this.props.workspacePreview ? {include_status:true,sort:this.state.sort,restriction:this.state.restriction} : {}),
         },
       })).data;
       if (request !== this.request) return;
@@ -76,7 +107,7 @@ export default class ContactsAll extends Component {
         pageSize: data.page_size || 50,
         total: data.total || 0,
         totalPages: data.total_pages || 1,
-      });
+      },()=>{if(this.restoreScroll){window.scrollTo(0,this.restoreScroll);this.restoreScroll=0;}});
     } catch (error) {
       if (request !== this.request) return;
       this.setState({hasSearched: false});
@@ -93,28 +124,29 @@ export default class ContactsAll extends Component {
   submitSearch = event => {
     event.preventDefault();
     if (this.props.embedded && !this.state.search.trim()) return;
-    this.setState({appliedSearch: this.state.search.trim(), page: 1}, this.reload);
+    this.setState({appliedSearch: this.state.search.trim(), page: 1}, ()=>{this.rememberList();this.reload();});
   }
 
   pageChange = page => {
-    this.setState({page: page}, this.reload);
+    this.setState({page: page}, ()=>{this.rememberList();this.reload();});
   }
 
   renderRows() {
     if (!this.state.contacts.length) {
       return (
         <tr>
-          <td colSpan="4" className="text-center">No contacts match this search.</td>
+          <td colSpan={4} className="text-center">No contacts match this search.</td>
         </tr>
       );
     }
     return this.state.contacts.map(contact => (
       <tr key={contact.contact_id || contact.email}>
         <td>
-          <a href={this.contactHref(contact.email)}>{contact.email}</a>
+          {this.props.workspacePreview?<Link to={this.contactHref(contact.email)}>{contact.email}</Link>:<a href={this.contactHref(contact.email)}>{contact.email}</a>}
         </td>
         <td>{contact.name || ''}</td>
-        <td>{contact.contact_id}</td>
+        {this.props.workspacePreview && <td>{contact.sending_status ? contact.sending_status.label : 'Status unavailable'}</td>}
+        {!this.props.workspacePreview && <td>{contact.contact_id}</td>}
         <td>{contact.added ? moment(contact.added).format("lll") : ""}</td>
       </tr>
     ));
@@ -125,7 +157,7 @@ export default class ContactsAll extends Component {
         <EDTableSection className="white-table-section">
           <LoaderPanel isLoading={this.state.isLoading}>
             {this.props.embedded && <h4>Find a contact across all lists</h4>}
-            <form className="form-inline" onSubmit={this.submitSearch} style={{marginBottom: "14px"}}>
+            <form className={this.props.workspacePreview?"ed-list-toolbar":"form-inline"} onSubmit={this.submitSearch} style={{marginBottom: "14px"}}>
               <FormControl
                 type="search"
                 aria-label="Search contacts by email or name"
@@ -134,6 +166,8 @@ export default class ContactsAll extends Component {
                 placeholder="Search by email or name"
                 style={{width: "280px"}}
               />
+              {this.props.workspacePreview && <label>Sending restriction<select aria-label="Sending restriction" className="form-control" value={this.state.restriction} onChange={e=>this.setState({restriction:e.target.value,page:1},()=>{this.rememberList();this.reload();})}>{[['all','All people'],['unsubscribed','Unsubscribed'],['complained','Complaint recorded'],['bounced','Hard bounce recorded'],['excluded','Excluded from sending']].map(([id,name])=><option key={id} value={id}>{name}</option>)}</select></label>}
+              {this.props.workspacePreview && <label>Sort<select aria-label="Sort" className="form-control" value={this.state.sort} onChange={e=>this.setState({sort:e.target.value,page:1},()=>{this.rememberList();this.reload();})}><option value="email">Email A–Z</option><option value="name">Name A–Z</option><option value="added">Recently added</option></select></label>}
               {" "}
               <LoaderButton
                 type="submit"
@@ -157,7 +191,8 @@ export default class ContactsAll extends Component {
                 <tr>
                   <th>Email</th>
                   <th>Name</th>
-                  <th>Contact ID</th>
+                  {this.props.workspacePreview && <th>Sending status</th>}
+                  {!this.props.workspacePreview && <th>Contact ID</th>}
                   <th>Added</th>
                 </tr>
               </thead>
@@ -193,7 +228,7 @@ export default class ContactsAll extends Component {
     if (this.props.embedded) return this.renderSearch();
     return (
       <MenuNavbar {...this.props}>
-        <TitlePage title="All Contacts" />
+        <TitlePage title={this.props.workspacePreview?'People':'All Contacts'} />
         {this.renderSearch()}
       </MenuNavbar>
     );

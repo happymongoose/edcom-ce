@@ -1,5 +1,7 @@
 """Reusable customer image metadata. No public bucket enumeration or file deletion."""
-import json,os,re,hashlib
+import json,os,re,hashlib,warnings
+from io import BytesIO
+from PIL import Image
 from pathlib import Path
 from urllib.parse import urlsplit
 import falcon
@@ -20,14 +22,16 @@ def clean(value,limit,label):
 def register(db,cid,object_key,name,legacy=False):
     key(object_key)
     name=clean(name.replace('\\','/').rsplit('/',1)[-1][:160] or 'Image',160,'image name')
-    db.execute("""insert into image_library(cid,key,name,category) values(%s,%s,%s,%s)
-        on conflict(cid,key) do update set archived=false,updated_at=now()""",
-        cid,object_key,name,'Legacy images' if legacy else 'Uncategorized')
+    db.execute("""insert into image_library(cid,key,name,category,filename) values(%s,%s,%s,%s,%s)
+        on conflict(cid,key) do update set archived=false,updated_at=now(),filename=coalesce(image_library.filename,excluded.filename)""",
+        cid,object_key,name,'Legacy images' if legacy else 'Uncategorized',name)
 def store(db,cid,data,extension,name):
     name=clean(name.replace('\\','/').rsplit('/',1)[-1][:160] or 'Image',160,'image name')
     bucket=os.environ['s3_imagebucket']
     old=hashlib.md5(data).hexdigest()+extension
     chosen=hashlib.sha256(data).hexdigest()+extension
+    key(chosen)  # Reject unsupported library formats before publishing any bytes.
+    prepared=preview_bytes(data,chosen)  # Complete decoding before any public write.
     try:
         if s3_size(bucket,old)==len(data) and s3_read(bucket,old)==data:chosen=old
     except FileNotFoundError:pass
@@ -36,11 +40,45 @@ def store(db,cid,data,extension,name):
             raise falcon.HTTPConflict(title='Stored image does not match its content identifier')
     except FileNotFoundError:s3_write(bucket,chosen,data)
     register(db,cid,chosen,name)
+    prepare_preview(db,cid,chosen,data,prepared)
     return chosen
 def present(row):
-    object_key,name,category,tags,archived=row
+    object_key,name,category,tags,archived,*details=row
+    width,height,size,thumbnail,filename=details if details else (None,None,None,None,None)
     return dict(key=object_key,name=name,category=category,tags=tags,archived=archived,
-                url=get_webroot().rstrip('/')+'/i/'+object_key)
+                url=get_webroot().rstrip('/')+'/i/'+object_key,width=width,height=height,bytes=size,
+                filename=filename or name,thumbnail_url=get_webroot().rstrip('/')+'/i/'+thumbnail if thumbnail else None)
+
+def preview_bytes(data,object_key):
+    from .shared.image_upload import validate_image
+    validate_image(data,object_key)
+    try:
+        with warnings.catch_warnings():
+            warnings.simplefilter('error',Image.DecompressionBombWarning)
+            with Image.open(BytesIO(data)) as image:
+                width,height=image.size
+                image.thumbnail((320,240))
+                preview=image.convert('RGBA' if 'A' in image.getbands() else 'RGB')
+                output=BytesIO();preview.save(output,format='WEBP',quality=78,method=2)
+        content=output.getvalue()
+    except (OSError,ValueError,Image.DecompressionBombError,Image.DecompressionBombWarning):
+        raise falcon.HTTPBadRequest(title='Image could not be decoded')
+    return width,height,content
+
+def prepare_preview(db,cid,object_key,data=None,prepared=None):
+    """Create a bounded first-frame preview; preserve the original byte for byte."""
+    key(object_key)
+    bucket=os.environ['s3_imagebucket']
+    from .shared.image_upload import MAX_IMAGE_BYTES
+    if data is None:
+        if s3_size(bucket,object_key)>MAX_IMAGE_BYTES:raise falcon.HTTPPayloadTooLarge(title='Image is too large')
+        data=s3_read(bucket,object_key)
+    width,height,content=prepared if prepared is not None else preview_bytes(data,object_key)
+    thumbnail='thumbnails/'+hashlib.sha256(content).hexdigest()+'.webp'
+    try:
+        if s3_read(bucket,thumbnail)!=content:raise falcon.HTTPConflict(title='Preview content identifier collision')
+    except FileNotFoundError:s3_write(bucket,thumbnail,content)
+    db.execute('update image_library set width=%s,height=%s,bytes=%s,thumbnail=%s where cid=%s and key=%s',width,height,len(data),thumbnail,cid,object_key)
 def import_batch(db,cid,batch=25):
     # Source identifiers are fixed application tables, never request parameters.
     # Missing optional legacy tables are skipped, not guessed or globally searched.
@@ -99,10 +137,10 @@ class Collection:
         offset=req.get_param_as_int('offset') or 0
         if not 0<=offset<=100000:raise falcon.HTTPBadRequest(title='Invalid page')
         archived=req.get_param('archived')=='true'
-        where="""cid=%s and archived=%s and (%s='' or strpos(lower(name||' '||category||' '||array_to_string(tags,' ')),lower(%s))>0)
+        where="""cid=%s and archived=%s and (%s='' or strpos(lower(name||' '||coalesce(filename,'')||' '||category||' '||array_to_string(tags,' ')),lower(%s))>0)
             and (%s='' or category=%s) and (%s='' or %s=any(tags))"""
         params=(cid,archived,query,query,category,category,tag,tag)
-        rows=list(db.execute('select key,name,category,tags,archived from image_library where '+where+' order by updated_at desc,key limit 49 offset %s',*params,offset))
+        rows=list(db.execute('select key,name,category,tags,archived,width,height,bytes,thumbnail,filename from image_library where '+where+' order by updated_at desc,key limit 49 offset %s',*params,offset))
         categories=[r[0] for r in db.execute('select distinct category from image_library where cid=%s order by category limit 200',cid)]
         tags=[r[0] for r in db.execute('select distinct unnest(tags) as tag from image_library where cid=%s order by tag limit 200',cid)]
         req.context['result']={'images':[present(r) for r in rows[:48]],'has_more':len(rows)>48,'categories':categories,'tags':tags}
@@ -120,10 +158,21 @@ class Single:
         if 'archived' in doc:
             if not isinstance(doc['archived'],bool):raise falcon.HTTPBadRequest(title='Invalid archive setting')
             values['archived']=doc['archived']
-        row=db.row('update image_library set '+','.join(f+'=%s' for f in values)+',updated_at=now() where cid=%s and key=%s returning key,name,category,tags,archived',*values.values(),cid,object_key)
+        row=db.row('update image_library set '+','.join(f+'=%s' for f in values)+',updated_at=now() where cid=%s and key=%s returning key,name,category,tags,archived,width,height,bytes,thumbnail,filename',*values.values(),cid,object_key)
         if not row:raise falcon.HTTPNotFound(title='Image not found')
         req.context['result']=present(row)
 class Import:
     def on_post(self,req,resp):
         check_noadmin(req,True);db=req.context['db']
         req.context['result']=import_batch(db,db.get_cid())
+
+class PreparePreviews:
+    def on_post(self,req,resp):
+        check_noadmin(req,True);db=req.context['db'];cid=db.get_cid()
+        rows=list(db.execute('select key from image_library where cid=%s and thumbnail is null order by key limit 8',cid))
+        for (object_key,) in rows:
+            try:prepare_preview(db,cid,object_key)
+            except (FileNotFoundError,InvalidObjectKey,falcon.HTTPBadRequest,falcon.HTTPPayloadTooLarge):
+                # Unavailable legacy originals remain referenced but are not decoded forever.
+                db.execute("update image_library set thumbnail='' where cid=%s and key=%s",cid,object_key)
+        req.context['result']={'processed':len(rows),'complete':not bool(db.single('select 1 from image_library where cid=%s and thumbnail is null limit 1',cid))}

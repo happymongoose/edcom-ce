@@ -10,6 +10,8 @@ import parse from "../utils/parse";
 import { EDFormSection, EDFormBox } from "../components/EDDOM";
 import LoaderButton from "../components/LoaderButton";
 
+export const validExclusionContext=p=>typeof p.id==='string' && p.id!=='new' && !!p.id && typeof p.name==='string' && !!p.name && ['emails','domains'].includes(p.type);
+
 export default class ExclusionAdd extends Component {
   constructor(props) {
     super(props);
@@ -29,6 +31,7 @@ export default class ExclusionAdd extends Component {
 
   handleSubmit = event => {
     event.preventDefault();
+    if(!validExclusionContext(parse(this)))return;
 
     this.setState({showConfirm: true});
   }
@@ -38,6 +41,7 @@ export default class ExclusionAdd extends Component {
     if (!yes) {
       return;
     }
+    if(!validExclusionContext(parse(this)))return;
 
     this.setState({isUploading: true});
 
@@ -83,6 +87,7 @@ export default class ExclusionAdd extends Component {
 
   render() {
     var p = parse(this);
+    if(!validExclusionContext(p))return <SaveNavbar title="Add exclusions" onBack={this.goBack} hideSave user={this.props.user}><div className="ed-surface" role="alert">Choose an email or domain exclusion list before adding entries.</div></SaveNavbar>;
 
     return (
       <SaveNavbar title={`Add ${p.type} to ${p.name}`} onBack={this.goBack} saveText="Add" user={this.props.user}

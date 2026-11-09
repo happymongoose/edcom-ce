@@ -1,10 +1,13 @@
 import PersistentEditorTabs from '../components/PersistentEditorTabs';
+import StudioPreview from '../components/StudioPreview';
+import {getDraft, patchDraft} from '../utils/editRevision';
 import AutomationSubjectTests from './AutomationSubjectTests';
 import React, { Component } from "react";
 import { Button, Row, Col } from "react-bootstrap";
 import axios from "axios";
 import Beforeunload from "react-beforeunload";
 import { Prompt } from "react-router-dom";
+import parse from '../utils/parse';
 import TemplateEditor from "../components/TemplateEditor";
 import TemplateRawEditor from "../components/TemplateRawEditor";
 import TemplateWYSIWYGEditor from "../components/TemplateWYSIWYGEditor";
@@ -93,8 +96,9 @@ class AutomationEmail extends Component {
   }
 
   goBack = () => {
+    const step=this.props.workspacePreview?parse(this).step:undefined;
     this.setState({changed: false}, () => {
-      this.props.history.push('/automations/' + this.props.data.automation_id);
+      this.props.history.push('/automations/' + this.props.data.automation_id+(typeof step==='string'?'?step='+encodeURIComponent(step):''));
     });
   }
 
@@ -195,7 +199,7 @@ class AutomationEmail extends Component {
     }
 
     try {
-      await axios.post('/api/automations/' + encodeURIComponent(automationId) + '/emails/' + encodeURIComponent(emailId) + '/test', {
+      await axios.post((this.props.workspacePreview?'/api/studio/automations/':'/api/automations/') + encodeURIComponent(automationId) + '/emails/' + encodeURIComponent(emailId) + '/test', {
         to: to,
         route: route,
         include_in_log: includeInLog,
@@ -263,8 +267,8 @@ class AutomationEmail extends Component {
         <TemplateBeefreeEditor
           data={data}
           update={this.update}
-          onChange={() => this.setState({changed: true})}
-          setSaveCB={cb => this._saveCB = cb}
+          onChange={() => {this.setState({changed:true});if(this.props.markDirty)this.props.markDirty();}}
+          setSaveCB={cb => {this._saveCB=cb;if(this.props.setSavePreparation)this.props.setSavePreparation(cb);}}
           fullScreen={false}
           fields={this.props.allfields}
           loggedInImpersonate={this.props.loggedInImpersonate}
@@ -285,7 +289,7 @@ class AutomationEmail extends Component {
     }
 
     return (
-      <TemplateWYSIWYGEditor setSaveCB={cb => this._saveCB = cb}
+      <TemplateWYSIWYGEditor setSaveCB={cb => {this._saveCB=cb;if(this.props.setSavePreparation)this.props.setSavePreparation(cb);}}
         data={data}
         update={this.update}
         fields={this.props.allfields}
@@ -307,7 +311,7 @@ class AutomationEmail extends Component {
         <LoaderPanel isLoading={this.props.isLoading}>
           <div className="automation-email-editor-page">
           {
-            this.state.changed &&
+            (this.props.workspacePreview?this.props.isDirty:this.state.changed) &&
               <Beforeunload onBeforeunload={() => "Are you sure you want to exit without saving?"} />
           }
           <span style={{display: 'none'}}>
@@ -323,9 +327,11 @@ class AutomationEmail extends Component {
               showIncludeInLogCheckbox={true}
             />
           </span>
-          <Prompt when={this.state.changed} message="Are you sure you want to exit without saving?" />
+          <Prompt when={this.props.workspacePreview?!!this.props.isDirty:this.state.changed} message="Are you sure you want to exit without saving?" />
           <EDFormSection onSubmit={this.handleSubmit} formRef={this.props.formRef}>
             <PersistentEditorTabs ref={tabs=>{this.editorTabs=tabs;}} id="automation-email-editor"
+              studio={this.props.workspacePreview} preview={<StudioPreview data={this.props.data}/>} onPreview={()=>this._saveCB ? this._saveCB() : Promise.resolve()}
+              saveStatus={this.props.saveStatus}
               identity={this.props.data.id+':'+this.props.loggedInUID+':'+this.props.loggedInImpersonate}
               initialTab="content" tabs={[{key:'details',label:'Email details'},{key:'content',label:'Email content'}]}>
               <div>
@@ -423,6 +429,7 @@ class AutomationEmail extends Component {
 
 export default withLoadSave({
   extend: AutomationEmail,
+  autosave:true,
   initial: {
     name: '',
     subject: '',
@@ -436,8 +443,8 @@ export default withLoadSave({
     parts: [],
     bodyStyle: {},
   },
-  get: async ({automation_id, email_id}) => normalizeEmail((await axios.get('/api/automations/' + automation_id + '/emails/' + email_id)).data),
-  patch: ({automation_id, email_id, data}) => axios.patch('/api/automations/' + automation_id + '/emails/' + email_id, patchPayload(data)),
+  get: async ({automation_id, email_id,workspacePreview}) => normalizeEmail(await getDraft((workspacePreview?'/api/studio/automations/':'/api/automations/') + automation_id + '/emails/' + email_id)),
+  patch: ({automation_id, email_id, data, revision, workspacePreview}) => patchDraft((workspacePreview?'/api/studio/automations/':'/api/automations/') + automation_id + '/emails/' + email_id, patchPayload(data), revision, !!workspacePreview),
   extra: {
     allfields: async () => (await axios.get('/api/allfields')).data,
     testemails: async () => (await axios.get('/api/testemails')).data,

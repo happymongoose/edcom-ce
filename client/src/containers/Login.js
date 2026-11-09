@@ -29,18 +29,22 @@ export default class Login extends Component {
   }
 
   componentDidMount() {
+    this.alive = true;
     this.props.logout();
 
     this.getFrontend();
   }
 
+  componentWillUnmount() { this.alive = false; }
+
   async getFrontend() {
     try {
       const res = await axios.get('/api/loginfrontend');
+      if (!this.alive) return;
       this.props.setFaviconAndCSS(res.data.favicon || '/favicon-ed.ico', res.data.customcss);
       this.setState({loadingFrontend: false, frontend: res.data});
     } catch (e) {
-      this.setState({loadingFrontend: false});
+      if (this.alive) this.setState({loadingFrontend: false});
     }
   }
 
@@ -66,13 +70,12 @@ export default class Login extends Component {
 
       this.props.login(data.uid, data.cookie, true);
     } finally {
-      this.setState({isLoading: false});
+      if (this.alive) this.setState({isLoading: false});
     }
 
-    if (window.localStorage !== null) {
-      localStorage['uid'] = data.uid;
-      localStorage['cookieid'] = data.cookie;
-    }
+    try {
+      if(window.localStorage){window.localStorage.setItem('uid',data.uid);window.localStorage.setItem('cookieid',data.cookie);}
+    } catch (e) { /* Continue with the authenticated in-memory session. */ }
 
     if (data.changepass) {
       this.props.history.push("/welcome");
@@ -96,6 +99,7 @@ export default class Login extends Component {
         <MenuNavbar {...this.props} noLogin={true} image={image}>
           <div className="Login">
             <form onSubmit={this.handleSubmit}>
+              <h1>Sign in to EDCOM</h1>
               <FormGroup controlId="email" bsSize="large">
                 <ControlLabel>Email Address</ControlLabel>
                 <FormControl

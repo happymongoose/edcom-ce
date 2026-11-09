@@ -1,4 +1,5 @@
 import React, { Component } from "react";
+import ChartDataTable from '../components/ChartDataTable';
 import { Link } from "react-router-dom";
 import axios from "axios";
 import _ from "underscore";
@@ -232,7 +233,7 @@ class Transactional extends Component {
             }
             {
               this.state.stats !== null &&
-                <div style={{background: '#fff', paddingTop: '30px', marginLeft: '-44px', paddingLeft: '44px', marginRight: '-44px', paddingRight: '44px'}}>
+                <div className="ed-transactional-chart" style={{background: '#fff', paddingTop: '30px'}}>
                   <ResponsiveContainer width="100%" minHeight={300}>
                     <LineChart height={300} data={stats}>
                       <XAxis dataKey="dt"/>
@@ -252,6 +253,8 @@ class Transactional extends Component {
                       }
                     </LineChart>
                   </ResponsiveContainer>
+                  <ChartDataTable data={this.state.stats} labelKey="dt" series={['Delivered','Hard Bounces','Soft Bounces','Opens']}/>
+                  <p>Receiving-server acceptance is separate from inbox placement. Opens are engagement signals with measurement limitations.</p>
                 </div>
             }
             <div className="space30" />

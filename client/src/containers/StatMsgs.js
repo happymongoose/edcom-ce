@@ -9,19 +9,29 @@ import { EDTableSection, EDTable, EDTableRow } from "../components/EDDOM";
 
 const special = ['ses', 'mailgun', 'sparkpost', 'easylink', 'smtprelay'];
 
-class StatMsgs extends Component {
+export function validMessageFilters(p) {
+  return ['err','defer','hard','soft'].indexOf(p.type)!==-1 &&
+    typeof p.start==='string' && typeof p.end==='string' &&
+    Number.isFinite(Date.parse(p.start)) && Number.isFinite(Date.parse(p.end)) &&
+    Date.parse(p.start)<=Date.parse(p.end);
+}
+
+export class StatMsgs extends Component {
   constructor(props) {
     super(props);
 
     this.state = {
       data: null,
       reloading: false,
+      error: false,
     };
   }
 
   componentWillMount() {
     this.reload();
   }
+
+  componentWillUnmount() { this.disposed=true; }
 
   refresh = async () => {
     this.setState({reloading: true});
@@ -34,23 +44,29 @@ class StatMsgs extends Component {
 
   async reload() {
     var p = parse(this);
+    if(!validMessageFilters(p))return;
+    this.setState({error:false});
+    try {
+    let response;
     if (p.bcid) {
-      this.setState({data: (await axios.get('/api/ipmsgs?start=' + encodeURIComponent(p.start) + '&end=' + encodeURIComponent(p.end) +
-        '&bcid=' + p.bcid + '&type=' + p.type)).data});
+      response=await axios.get('/api/ipmsgs?start=' + encodeURIComponent(p.start) + '&end=' + encodeURIComponent(p.end) +
+        '&bcid=' + encodeURIComponent(p.bcid) + '&type=' + p.type);
     } else if (p.cid) {
-      this.setState({data: (await axios.get('/api/ipmsgs?start=' + encodeURIComponent(p.start) + '&end=' + encodeURIComponent(p.end) +
-        '&cid=' + p.cid + '&type=' + p.type)).data});
+      response=await axios.get('/api/ipmsgs?start=' + encodeURIComponent(p.start) + '&end=' + encodeURIComponent(p.end) +
+        '&cid=' + encodeURIComponent(p.cid) + '&type=' + p.type);
     } else {
-      this.setState({data: (await axios.get('/api/ipmsgs?start=' + encodeURIComponent(p.start) + '&end=' + encodeURIComponent(p.end) +
-        '&domaingroupid=' + p.domaingroupid + '&ip=' + p.ip + '&settingsid=' + p.settingsid +
-        '&sinkid=' + p.sinkid + '&type=' + p.type)).data});
+      response=await axios.get('/api/ipmsgs?start=' + encodeURIComponent(p.start) + '&end=' + encodeURIComponent(p.end) +
+        '&domaingroupid=' + encodeURIComponent(p.domaingroupid) + '&ip=' + encodeURIComponent(p.ip) + '&settingsid=' + encodeURIComponent(p.settingsid) +
+        '&sinkid=' + encodeURIComponent(p.sinkid) + '&type=' + p.type);
     }
+    if(!this.disposed)this.setState({data:response.data});
+    }catch(error){if(!this.disposed)this.setState({error:true});}
   }
 
   goBack = () => {
     var p = parse(this);
 
-    this.props.history.push(p.returnto);
+    this.props.history.push(typeof p.returnto==='string' && p.returnto.startsWith('/') && !p.returnto.startsWith('//') ? p.returnto : '/ipdelivery');
   }
 
   typeDesc() {
@@ -69,6 +85,8 @@ class StatMsgs extends Component {
 
   render() {
     var p = parse(this);
+    if(!validMessageFilters(p))return <section><h1>Delivery messages</h1><p role="alert">Choose a message type and date range from the delivery report to view these details.</p><button onClick={this.goBack}>Back to report</button></section>;
+    if(this.state.error)return <section><h1>Delivery messages</h1><p role="alert">Messages could not be loaded. Please retry.</p><button onClick={()=>this.reload()}>Retry</button><button onClick={this.goBack}>Back to report</button></section>;
 
     var sinknames = {};
     _.each(this.props.sinks, s => {
@@ -87,7 +105,7 @@ class StatMsgs extends Component {
                   <table className="table text-left" style={{backgroundColor: '#fff', fontSize:'16px', border: '1px solid #ddd', display: 'inline-block', width: 'auto'}}>
                     <tbody>
                       <tr>
-                        <td style={{border:'none', padding: '5px'}}><b>Customer</b></td><td style={{padding: '5px', border:'none'}} className="text-right">{this.props.customer}</td>
+                        <td style={{border:'none', padding: '5px', whiteSpace:'nowrap'}}><b>Customer</b></td><td style={{padding: '5px', border:'none'}} className="text-right">{this.props.customer}</td>
                       </tr>
                       {
                         p.bcid && 

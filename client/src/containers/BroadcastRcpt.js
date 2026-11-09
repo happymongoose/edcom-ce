@@ -207,6 +207,7 @@ class BroadcastRcpt extends Component {
     return (
       <LoaderPanel isLoading={this.props.isLoading}>
         <ScrollToTop />
+        {this.props.workspacePreview && <div className="ed-page-heading"><h1>Choose recipients</h1></div>}
         <BroadcastNavbar green={!ro} user={this.props.user} isSaving={this.props.isSaving}
           link={'/broadcasts/template?id=' + this.props.id}
           onLinkClick={this.onLinkClick}

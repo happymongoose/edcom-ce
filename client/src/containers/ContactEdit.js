@@ -1,4 +1,5 @@
 import React, { Component } from "react";
+import ContactConsent from '../components/ContactConsent';
 import axios from "axios";
 import LoaderPanel from "../components/LoaderPanel";
 import LoaderButton from "../components/LoaderButton";
@@ -90,6 +91,9 @@ export class ContactEdit extends Component {
 
   goBack = () => {
     var p = parse(this);
+    if(typeof p.return==='string' && /^\/contacts\/all(?:\?|$)/.test(p.return)){
+      this.props.history.push(p.return);return;
+    }
     this.props.history.push(p.listid ? "/contacts/find?id=" + encodeURIComponent(p.listid) : "/contacts");
   }
 
@@ -655,6 +659,7 @@ export class ContactEdit extends Component {
             </EDFormBox>
             <EDFormBox space>
               <h4>List and Segment Memberships</h4>
+              {this.props.workspacePreview && <ContactConsent email={this.props.data.email} status={this.props.data.marketing_status}/>}
               {this.renderMemberships()}
             </EDFormBox>
             <EDFormBox space>

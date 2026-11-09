@@ -21,16 +21,20 @@ export default class Reset extends Component {
   }
 
   componentDidMount() {
+    this.alive = true;
     this.getFrontend();
   }
+
+  componentWillUnmount() { this.alive = false; if(this._resend && this._resend.cancel)this._resend.cancel(); }
 
   async getFrontend() {
     try {
       const res = await axios.get('/api/loginfrontend');
+      if (!this.alive) return;
       this.props.setFaviconAndCSS(res.data.favicon || '/favicon-ed.ico', res.data.customcss);
       this.setState({loadingFrontend: false, frontend: res.data});
     } catch (e) {
-      this.setState({loadingFrontend: false});
+      if(this.alive)this.setState({loadingFrontend: false});
     }
   }
 
@@ -48,9 +52,13 @@ export default class Reset extends Component {
 
     this.setState({isLoading: true});
 
-    await axios.post('/api/reset/sendemail', {
-      email: this.state.email,
-    });
+    try {
+      await axios.post('/api/reset/sendemail', {email:this.state.email});
+    } catch(e) {
+      if(this.alive)this.setState({isLoading:false});
+      return;
+    }
+    if(!this.alive)return;
     
     notify.show("Password reset email sent", "success");
 
@@ -67,7 +75,7 @@ export default class Reset extends Component {
         <MenuNavbar {...this.props} image={image}>
           <section id="broadcast" className="title-page">
             <div style={{padding: '10px'}}>
-              <h4>Reset Password</h4>
+              <h1>Reset password</h1>
             </div>
           </section>
           <div className="Login">

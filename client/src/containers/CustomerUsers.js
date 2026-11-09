@@ -70,8 +70,8 @@ class CustomerUsers extends Component {
   }
 
   render() {
-    let minWidth = '600px';
-    let maxWidth = '1024px';
+    let minWidth = '1040px';
+    let maxWidth = '1200px';
     let dataName = this.props.data && (this.props.data.name || '')
 
     return (
@@ -91,7 +91,7 @@ class CustomerUsers extends Component {
           <EDTableSection>
             {
               this.props.users && this.props.users.length ?
-                <EDTable className="growing-margin-left" minWidth={minWidth} maxWidth={maxWidth}>
+                <EDTable className="growing-margin-left ed-customer-users" minWidth={minWidth} maxWidth={maxWidth}>
                   <thead>
                     <tr>
                       <th>Name</th>

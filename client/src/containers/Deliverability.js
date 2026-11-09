@@ -138,7 +138,7 @@ export default class Deliverability extends Component {
   componentDidMount() {
     this.alive = true; this.generation = 0;
     if (this.allowed()) this.load();
-    this.timer = setInterval(() => { if (this.allowed()) this.load(); }, 10000);
+    this.timer = setInterval(() => { if (document.visibilityState!=='hidden' && this.allowed()) this.load(); }, 10000);
   }
   componentWillReceiveProps(next) {
     if (next.loggedInUID !== this.props.loggedInUID || next.loggedInCookie !== this.props.loggedInCookie ||

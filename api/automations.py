@@ -31,6 +31,8 @@ from .shared.crud import (
     get_orig,
 )
 from .shared.db import DB, JsonObj, json_iter, json_obj, open_db
+from .shared.edit_revision import guard as edit_guard, revision as edit_revision
+from . import automation_email_publications as email_publications
 from .shared.tasks import tasks, HIGH_PRIORITY
 from .shared.utils import user_log
 from .shared.utils import emailre
@@ -1790,6 +1792,8 @@ def _automation_publish_inputs(automation: JsonObj) -> JsonObj:
     # identity of existing workflows; every nonempty/invalid value is included.
     if "exit_rules" in automation and automation["exit_rules"] != []:
         inputs["exit_rules"] = automation["exit_rules"]
+    if automation.get('email_drafts_enabled') is True:
+        inputs['email_draft_revision']=automation.get('email_draft_revision',0)
     return inputs
 
 
@@ -1926,6 +1930,7 @@ def _published_snapshot(db: DB, automation: JsonObj) -> JsonObj:
         "entry": copy.deepcopy(entry),
         "reentry": reentry,
         "nodes": copy.deepcopy(nodes),
+        **({'email_draft_revision':inputs.get('email_draft_revision',0)} if automation.get('email_drafts_enabled') is True else {}),
         **({"exit_rules": _prepare_exit_rules(inputs["exit_rules"])} if inputs.get("exit_rules") else {}),
     }
 
@@ -2020,19 +2025,10 @@ def _get_automation_email(
     cid: str,
     automation_id: str,
     email_id: str,
+    draft: bool = False,
 ) -> JsonObj:
-    email = _automation_email_obj(
-        db.row(
-            """
-            select id, cid, automation_id, data
-            from automation_emails
-            where cid = %s and automation_id = %s and id = %s
-            """,
-            cid,
-            automation_id,
-            email_id,
-        )
-    )
+    row = (email_publications.draft_row if draft else email_publications.live_row)(db, cid, automation_id, email_id)
+    email = _automation_email_obj(row)
     if email is None:
         raise falcon.HTTPForbidden()
     for field in ("fromname", "fromemail", "replyto", "returnpath"):
@@ -3006,6 +3002,7 @@ def _automation_email_preflight(
     automation_id: str,
     node: JsonObj,
     step: int,
+    draft: bool = False,
 ) -> JsonObj:
     node_result: JsonObj = {
         "node_id": node.get("id"),
@@ -3020,18 +3017,7 @@ def _automation_email_preflight(
         "warnings": [],
     }
     automation_email_id = node.get("automation_email_id")
-    email_doc = _automation_email_obj(
-        db.row(
-            """
-            select id, cid, automation_id, data
-            from automation_emails
-            where cid = %s and automation_id = %s and id = %s
-            """,
-            cid,
-            automation_id,
-            automation_email_id,
-        )
-    )
+    email_doc = _automation_email_obj((email_publications.draft_row if draft else email_publications.live_row)(db,cid,automation_id,automation_email_id))
     if email_doc is None:
         node_result["errors"].append(
             _automation_preflight_message(
@@ -3128,7 +3114,7 @@ def _automation_send_email_preflight(db: DB, cid: str, automation: JsonObj, mode
             )
         )
     for index, node in send_nodes:
-        node_result = _automation_email_preflight(db, cid, automation["id"], node, index + 1)
+        node_result = _automation_email_preflight(db, cid, automation["id"], node, index + 1, draft=mode == "draft")
         result["nodes"].append(node_result)
         result["errors"].extend(node_result["errors"])
         result["warnings"].extend(node_result["warnings"])
@@ -3565,6 +3551,9 @@ class Automation(CRUDSingle):
 
 class AutomationEmails(object):
 
+    def __init__(self, draft=False):
+        self.draft = draft
+
     def on_get(self, req: falcon.Request, resp: falcon.Response, id: str) -> None:
         check_noadmin(req)
 
@@ -3572,19 +3561,14 @@ class AutomationEmails(object):
         cid = db.get_cid()
         _automation_for_email_route(db, id)
 
-        req.context["result"] = [
-            _automation_email_obj(row)
-            for row in db.execute(
-                """
-                select id, cid, automation_id, data
-                from automation_emails
-                where cid = %s and automation_id = %s
-                order by lower(data->>'name'), id
-                """,
-                cid,
-                id,
-            )
-        ]
+        rows = db.execute("""select e.id,e.cid,e.automation_id,
+            case when %s then coalesce(d.data,e.data) else e.data end as data
+            from automation_emails e left join automation_email_drafts d
+            on d.cid=e.cid and d.automation_id=e.automation_id and d.email_id=e.id
+            where e.cid=%s and e.automation_id=%s
+            order by lower((case when %s then coalesce(d.data,e.data) else e.data end)->>'name'), e.id""",
+            self.draft, cid, id, self.draft)
+        req.context["result"] = [_automation_email_obj(row) for row in rows]
 
     def on_post(self, req: falcon.Request, resp: falcon.Response, id: str) -> None:
         check_noadmin(req)
@@ -3614,6 +3598,7 @@ class AutomationEmails(object):
 
         resp.status = falcon.HTTP_201
         req.context["result"] = _get_automation_email(db, cid, id, email_id)
+        resp.set_header('ETag', edit_revision(db.single('select data from automation_emails where cid=%s and automation_id=%s and id=%s', cid, id, email_id)))
 
 
 class AutomationEmailCopySources(object):
@@ -3856,6 +3841,9 @@ class AutomationEmailCopySources(object):
 
 class AutomationEmailFromSource(object):
 
+    def __init__(self, draft=False):
+        self.draft = draft
+
     def on_post(self, req: falcon.Request, resp: falcon.Response, id: str) -> None:
         check_noadmin(req)
 
@@ -3867,17 +3855,8 @@ class AutomationEmailFromSource(object):
 
         source_type = doc.get("source_type", "automation_email")
         if source_type == "automation_email":
-            source = _automation_email_obj(
-                db.row(
-                    """
-                    select id, cid, automation_id, data
-                    from automation_emails
-                    where cid = %s and id = %s
-                    """,
-                    cid,
-                    doc["source_id"],
-                )
-            )
+            source_automation = db.single('select automation_id from automation_emails where cid=%s and id=%s',cid,doc['source_id'])
+            source = _automation_email_obj((email_publications.draft_row if self.draft else email_publications.live_row)(db,cid,source_automation,doc['source_id'])) if source_automation else None
         elif source_type == "transactional_template":
             source = _transactional_template_obj(
                 db.row(
@@ -3943,6 +3922,9 @@ class AutomationEmailFromSource(object):
 
 class AutomationEmailLinks(object):
 
+    def __init__(self, draft=False):
+        self.draft = draft
+
     def on_get(
         self,
         req: falcon.Request,
@@ -3955,18 +3937,7 @@ class AutomationEmailLinks(object):
         db = req.context["db"]
         cid = db.get_cid()
         _automation_for_email_route(db, id)
-        email = _automation_email_obj(
-            db.row(
-                """
-                select id, cid, automation_id, data
-                from automation_emails
-                where cid = %s and automation_id = %s and id = %s
-                """,
-                cid,
-                id,
-                email_id,
-            )
-        )
+        email = _automation_email_obj((email_publications.draft_row if self.draft else email_publications.live_row)(db,cid,id,email_id))
         if email is None:
             raise falcon.HTTPNotFound()
 
@@ -3979,6 +3950,9 @@ class AutomationEmailLinks(object):
 
 class AutomationEmail(object):
 
+    def __init__(self, draft=False):
+        self.draft = draft
+
     def on_get(
         self,
         req: falcon.Request,
@@ -3991,7 +3965,12 @@ class AutomationEmail(object):
         db = req.context["db"]
         cid = db.get_cid()
         _automation_for_email_route(db, id)
-        req.context["result"] = _get_automation_email(db, cid, id, email_id)
+        draft = self.draft or req.get_header('X-EDCOM-Draft') == 'true'
+        row = (email_publications.draft_row if draft else email_publications.live_row)(db,cid,id,email_id)
+        if row is None: raise falcon.HTTPForbidden()
+        etag = edit_revision(row[3])
+        req.context["result"] = _get_automation_email(db,cid,id,email_id,draft=draft)
+        resp.set_header('ETag',etag)
 
     @_automation_state_transition
     def on_patch(
@@ -4012,8 +3991,15 @@ class AutomationEmail(object):
 
         db = req.context["db"]
         cid = db.get_cid()
-        _automation_for_email_route(db, id)
-        email = _get_automation_email(db, cid, id, email_id)
+        automation = _automation_for_email_route(db, id)
+        draft = self.draft or req.get_header('X-EDCOM-Draft') == 'true'
+        row = (email_publications.draft_row if draft else email_publications.live_row)(db,cid,id,email_id)
+        if draft:
+            email_publications.check_revision(req,row)
+        else:
+            with edit_guard(req,'automation_emails',email_id):
+                pass  # Parent state-transition lock is retained.
+        email = _get_automation_email(db,cid,id,email_id,draft=draft)
         if "type" in doc:
             existing_type = email["type"] if "type" in email else "raw"
             if doc["type"] != existing_type:
@@ -4028,6 +4014,13 @@ class AutomationEmail(object):
         ):
             subject_tests.error("Choose a winner before changing the shared email content or sender. Subject variants are immutable; add a challenger instead.")
         patch = _prepare_automation_email_patch(doc)
+        email_publications.mark_draft_edit(req,automation,draft=draft)
+        if draft:
+            document = {**row[3], **patch}
+            email_publications.save_draft(db,cid,id,email_id,document)
+            resp.set_header('ETag',edit_revision(document))
+            req.context['result'] = _get_automation_email(db,cid,id,email_id,draft=True)
+            return
 
         db.execute(
             """
@@ -4041,6 +4034,7 @@ class AutomationEmail(object):
             email_id,
         )
         req.context["result"] = _get_automation_email(db, cid, id, email_id)
+        resp.set_header('ETag', edit_revision(db.single('select data from automation_emails where cid=%s and automation_id=%s and id=%s', cid, id, email_id)))
 
     def on_delete(
         self,
@@ -4088,6 +4082,9 @@ class AutomationEmail(object):
 
 class AutomationEmailDuplicate(object):
 
+    def __init__(self, draft=False):
+        self.draft = draft
+
     def on_post(
         self,
         req: falcon.Request,
@@ -4100,7 +4097,7 @@ class AutomationEmailDuplicate(object):
         db = req.context["db"]
         cid = db.get_cid()
         _automation_for_email_route(db, id)
-        email = _get_automation_email(db, cid, id, email_id)
+        email = _get_automation_email(db, cid, id, email_id, draft=self.draft)
 
         data = copy.deepcopy(email)
         for key in ("id", "cid", "automation_id"):
@@ -4157,6 +4154,9 @@ class AutomationPreflight(object):
 
 class AutomationEmailTest(object):
 
+    def __init__(self, draft=False):
+        self.draft = draft
+
     def on_post(
         self,
         req: falcon.Request,
@@ -4178,7 +4178,7 @@ class AutomationEmailTest(object):
         _validate_doc(doc, AUTOMATION_EMAIL_TEST_SCHEMA)
 
         _automation_for_email_route(db, id)
-        automation_email = _get_automation_email(db, cid, id, email_id)
+        automation_email = _get_automation_email(db, cid, id, email_id, draft=self.draft)
 
         db.set_cid(None)
 
@@ -4670,6 +4670,8 @@ class AutomationPublish(object):
         # in-flight tag/list action may hold. Receipt replay above is read-only.
         _reject_publish_claims(_publish_enrolment_counts(db, cid, id))
         contacts.lock_exit_rule_changes(db, cid, publishing=True)
+        if automation.get('email_drafts_enabled') is True:
+            email_publications.promote(db,cid,id)
         published = _published_snapshot(db, automation)
         rule_cohort = exit_rules.cohort(db, cid, automation, published)
         impact = _publish_impact(db, cid, automation, published, rule_cohort)
@@ -4715,6 +4717,8 @@ class AutomationPublish(object):
         }
         if (automation.get("draft") or {}).get("moves"):
             doc["draft"] = {key: value for key, value in automation["draft"].items() if key != "moves"}
+        if automation.get('email_drafts_enabled') is True:
+            email_publications.snapshot(db,cid,id)
         db.automations.patch(id, doc)
         audit = "."
         if receipt is not None:
@@ -6517,18 +6521,7 @@ def _run_next_automation_enrolment(
             }
         elif node_type in ("if_opened_email", "if_clicked_email"):
             automation_email_id = node.get("automation_email_id")
-            automation_email = _automation_email_obj(
-                db.row(
-                    """
-                    select id, cid, automation_id, data
-                    from automation_emails
-                    where cid = %s and automation_id = %s and id = %s
-                    """,
-                    cid,
-                    id,
-                    automation_email_id,
-                )
-            )
+            automation_email = _automation_email_obj(email_publications.live_row(db,cid,id,automation_email_id))
             if automation_email is None:
                 raise falcon.HTTPBadRequest(
                     title="Automation email is missing",
@@ -6649,18 +6642,7 @@ def _run_next_automation_enrolment(
             }
         elif node_type == "send_email":
             automation_email_id = node.get("automation_email_id")
-            automation_email = _automation_email_obj(
-                db.row(
-                    """
-                    select id, cid, automation_id, data
-                    from automation_emails
-                    where cid = %s and automation_id = %s and id = %s
-                    """,
-                    cid,
-                    id,
-                    automation_email_id,
-                )
-            )
+            automation_email = _automation_email_obj(email_publications.live_row(db,cid,id,automation_email_id))
             if automation_email is None:
                 raise falcon.HTTPBadRequest(
                     title="Automation email is missing",

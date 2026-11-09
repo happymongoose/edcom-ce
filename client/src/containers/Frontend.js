@@ -392,7 +392,7 @@ class Frontend extends Component {
                   <Button onClick={this.confirmClicked.bind(null, false)}>Cancel</Button>
                 </Modal.Footer>
               </Modal>
-              <div style={{display: 'flex', flexDirection: 'row', gap: '12px'}}>
+              <div className="ed-css-examples" style={{display: 'flex', flexDirection: 'row', gap: '12px'}}>
                 <div style={{flexGrow: '1'}}>
                   <FormControlLabel
                     id="customcss"
@@ -460,7 +460,7 @@ class Frontend extends Component {
                   />{' '}%
                 </div>
               </EDFormBox>
-              <h4 className="space30" style={{margin: '0 auto', width: '90%'}}>
+              <h4 className="space30 ed-domain-settings-heading" style={{margin: '0 auto', width: '90%'}}>
                 Per-Domain Settings
                 <div className="pull-right">
                   <Button onClick={this.addDomain} disabled={this.props.data.domainrates.length >= 5}>

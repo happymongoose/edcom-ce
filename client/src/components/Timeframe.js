@@ -3,6 +3,7 @@ import moment from "moment";
 import DateRangePicker from "react-bootstrap-daterangepicker";
 
 import "bootstrap-daterangepicker/daterangepicker.css";
+import './Timeframe.css';
 
 export default class Timeframe extends Component {
   constructor(props) {
@@ -36,7 +37,7 @@ export default class Timeframe extends Component {
   render() {
     var end = moment().add(2, 'days').hour(0).minutes(0).seconds(0);
     return (
-      <div>
+      <div className="ed-timeframe">
           <DateRangePicker startDate={this.state.start} endDate={this.state.end} timePicker={true} onApply={this.onApply}
                            timePickerIncrement={60} timePickerSeconds={false}
                            maxDate={moment().add(2, 'days').hours(0).minutes(0).seconds(0)}
@@ -47,14 +48,10 @@ export default class Timeframe extends Component {
                              'Last 7 Days': [moment().add(1, 'hour').subtract(7, 'days').minutes(0).seconds(0), end],
                            }}
                            locale={{format: 'l LT'}}>
-            <div className="input-group">
-              <input className="form-control" type="text" style={{width:'400px'}} onChange={this.ignore}
-                     value={this.state.start.format("lll") + ' - ' + this.state.end.format("lll")}
-              />
-              <div className="input-group-addon">
-                <i className="fa fa-calendar"/>
-              </div>
-            </div>
+            <button type="button" className="ed-timeframe-trigger" aria-label={'Date range: '+this.state.start.format('lll')+' to '+this.state.end.format('lll')}>
+              <span>{this.state.start.format("lll") + ' – ' + this.state.end.format("lll")}</span>
+              <i className="fa fa-calendar" aria-hidden="true"/>
+            </button>
           </DateRangePicker>
       </div>
     );

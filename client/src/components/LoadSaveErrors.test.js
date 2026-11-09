@@ -62,6 +62,29 @@ it('supports new records without issuing a record GET',async () => {
   await test.instance.saveData();
   expect(post).toHaveBeenCalledWith({id:'new',data:{name:'New draft'}});
 });
+it('keeps a failed or conflicting draft intact and reports a persistent safe error',async()=>{
+ const patch=jest.fn().mockImplementation(()=>Promise.reject(denied(412)));
+ const test=mount({get:()=>Promise.resolve({name:'Original'}),patch});await settle();
+ test.seen.props.update({name:{$set:'Unsaved local copy'}});
+ try{await test.instance.saveData();}catch(error){expect(error.response.status).toBe(412);}
+ expect(test.root.textContent).toContain('not been saved');
+ expect(test.root.textContent).toContain('Unsaved local copy');
+ expect(test.root.textContent).not.toContain('private server detail');
+ expect(test.seen.props.saveStatus).toBe('Save failed');
+});
+it('updates a revision only after acknowledgment and keeps edits made during the request dirty',async()=>{
+ const data={name:'Original'};Object.defineProperty(data,'_editRevision',{value:'"revision-one"'});
+ let resolve;const patch=jest.fn().mockImplementation(()=>new Promise(done=>{resolve=done;}));
+ const test=mount({get:()=>Promise.resolve(data),patch});await settle();
+ test.seen.props.update({name:{$set:'First edit'}});
+ const pending=test.instance.saveData();
+ expect(patch.mock.calls[0][0].revision).toBe('"revision-one"');
+ test.seen.props.update({name:{$set:'Second edit while saving'}});
+ resolve({headers:{etag:'"revision-two"'}});await pending;
+ expect(test.seen.props.saveStatus).toBe('Unsaved changes');
+ expect(test.seen.props.data.name).toBe('Second edit while saving');
+ expect(test.instance._editRevision).toBe('"revision-two"');
+});
 it('preserves an already loaded editor and propagates reload failure to its caller',async () => {
   const get=jest.fn().mockImplementationOnce(() => Promise.resolve({name:'Previous record'})).mockImplementation(() => Promise.reject(denied(403)));
   const test=mount({get});await settle();expect(test.root.textContent).toBe('Previous record');
@@ -72,4 +95,11 @@ it('preserves an already loaded editor and propagates reload failure to its call
   expect(test.root.textContent).toBe('Previous record');
   expect(test.seen.props.isLoading).toBe(false);
   expect(test.loaded).toHaveBeenCalledTimes(1);
+});
+it('ignores a late failed load after the editor has closed',async()=>{
+ let reject;
+ const Wrapped=withLoadSave({extend:()=>null,initial:{},get:()=>new Promise((resolve,fail)=>{reject=fail;})});
+ const page=new Wrapped({location:{search:'?id=owned'},history:{location:{search:'?id=owned'}},match:{params:{}}});
+ page.setState=jest.fn();const pending=page.reloadData();page.componentWillUnmount();page.setState.mockClear();
+ reject(new Error('late failure'));await pending;expect(page.setState).not.toHaveBeenCalled();
 });

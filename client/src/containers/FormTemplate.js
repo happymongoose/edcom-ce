@@ -197,7 +197,7 @@ class FormTemplate extends Component {
               </div>
             </EDFormBox>
             <div style={{display: this.state.activeKey==='1'?'block':'none', marginTop: '-50px'}}>
-              <div className="space10 text-left" style={{height: '56px'}}>
+              <div className="space10 text-left ed-form-design-toolbar">
                 <span id="designType" style={{verticalAlign: '-8px'}}>
                   <ToggleButtonGroup type="radio" name="designType" value={this.state.designType} onChange={this.onDesignTypeChange}>
                     <ToggleButton value="desktop">

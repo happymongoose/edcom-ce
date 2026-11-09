@@ -8,7 +8,7 @@ export default class BackupHealthNotice extends Component {
   componentDidMount() {
     this.active = true;
     this.load();
-    this.timer = setInterval(this.load, 5 * 60 * 1000);
+    this.timer = setInterval(()=>{if(document.visibilityState!=='hidden')this.load();}, 5 * 60 * 1000);
   }
 
   componentWillUnmount() {

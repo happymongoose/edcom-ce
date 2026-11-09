@@ -1,10 +1,43 @@
 import hashlib,json
+import io
+from PIL import Image
 from pathlib import Path
 from api import image_library
 from api.shared.utils import get_webroot
 from test_image_upload_security import TestImageUploadSecurity as _Uploads
 
 class TestImageLibrary(_Uploads):
+    def test_previews_are_bounded_and_original_filename_remains_searchable_after_rename(self):
+        stream=io.BytesIO();Image.new('RGB',(1600,1200),(80,90,100)).save(stream,format='PNG');original=stream.getvalue()
+        response=self.multipart('original signature.png',original)
+        self.assertEqual(response.status_code,200,response.text)
+        image=self.browse().json['images'][0]
+        self.assertEqual((image['width'],image['height'],image['bytes']),(1600,1200,len(original)))
+        self.assertEqual((self.public/image['key']).read_bytes(),original)
+        preview_key=image['thumbnail_url'].split('/i/',1)[1]
+        with Image.open(self.public/preview_key) as preview:
+            self.assertEqual(preview.format,'WEBP');self.assertLessEqual(preview.width,320);self.assertLessEqual(preview.height,240)
+        self.assertEqual(self.change(image['key'],{'name':'Renamed team signature'}).status_code,200)
+        found=self.browse(q='original signature.png').json['images']
+        self.assertEqual([row['key'] for row in found],[image['key']])
+        self.assertEqual(found[0]['filename'],'original signature.png')
+
+    def test_preview_backfill_is_bounded_owned_and_does_not_follow_symlinks(self):
+        key='b'*64+'.png';outside=self.root/'private.png';outside.write_bytes(self.image())
+        (self.public/key).symlink_to(outside)
+        self.db.execute("insert into image_library(cid,key,name) values(%s,%s,'Owned unavailable original')",self.user_cookie['cid'],key)
+        foreign='c'*64+'.png'
+        self.db.execute("insert into image_library(cid,key,name) values(%s,%s,'Private other account')",self.admin_cookie['cid'],foreign)
+        try:
+            result=self.simulate_post('/api/image-library/prepare-previews',json={},headers=self.headers)
+            self.assertEqual(result.status_code,200,result.text)
+            self.assertLessEqual(result.json['processed'],8)
+            self.assertEqual(outside.read_bytes(),self.image())
+            self.assertIsNone(self.db.single('select thumbnail from image_library where cid=%s and key=%s',self.admin_cookie['cid'],foreign))
+            second=self.simulate_post('/api/image-library/prepare-previews',json={},headers=self.headers)
+            self.assertTrue(second.json['complete'])
+        finally:self.db.execute('delete from image_library where cid=%s and key=%s',self.admin_cookie['cid'],foreign)
+
     def setUp(self):
         super().setUp()
         self.cid=self.user_cookie['cid']
@@ -17,7 +50,8 @@ class TestImageLibrary(_Uploads):
     def test_repeated_upload_reuses_bytes_and_customer_entry(self):
         data=self.image();a=self.multipart('signature.png',data);b=self.multipart('renamed.png',data)
         self.assertEqual(a.status_code,200,a.text);self.assertEqual(a.json,b.json)
-        self.assertEqual(len(list(self.public.iterdir())),1)
+        self.assertEqual(len([p for p in self.public.iterdir() if p.is_file()]),1)
+        self.assertEqual(len(list((self.public/'thumbnails').iterdir())),1)
         result=self.browse().json
         self.assertEqual(len(result['images']),1)
         self.assertEqual(result['images'][0]['name'],'signature.png')

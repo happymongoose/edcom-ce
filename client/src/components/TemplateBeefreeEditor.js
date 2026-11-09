@@ -1,4 +1,5 @@
 import React, { Component } from "react";
+import {loadBeefreeSDK} from "../utils/beefreeSDK";
 import axios from "axios";
 import { stringToColor } from "../utils/color";
 import LoaderIcon from "./LoaderIcon";
@@ -35,10 +36,15 @@ export default class TemplateBeefreeEditor extends Component {
   }
 
   componentDidMount() {
+    this.disposed = false;
     this.create(this.props);
   }
 
   componentWillUnmount() {
+    this.disposed = true;
+    clearTimeout(this._saveTimer);
+    if(this._savePromiseReject)this._savePromiseReject(new Error("The editor closed before saving completed"));
+    if(this._startReject)this._startReject(new Error("The editor closed"));
     this._bee = null;
   }
 
@@ -89,9 +95,10 @@ export default class TemplateBeefreeEditor extends Component {
           };
         }),
       onChange: () => {
-        this.props.onChange();
+        if(!this.disposed && this.props.onChange)this.props.onChange();
       },
       onSave: (jsonFile, htmlFile) => {
+        if(this.disposed)return;
         if (this.state.singleRowSave) {
           axios.get('/api/savedrows').then(({data}) => {
             const footer = data.find(row => row.rowJson.metadata.type === 'sticky-footer');
@@ -145,10 +152,22 @@ export default class TemplateBeefreeEditor extends Component {
             }
           });
         } else {
+          let document;
+          try{document=JSON.parse(jsonFile);}catch(error){
+            clearTimeout(this._saveTimer);this._exportPending=false;
+            const reject=this._savePromiseReject;this._savePromiseResolve=null;this._savePromiseReject=null;
+            if(reject)reject(new Error('The email editor returned invalid content. Keep this draft open and retry.'));
+            return;
+          }
           this.props.update({rawText: {$set: JSON.stringify({
             html: htmlFile,
-            json: JSON.parse(jsonFile)
-          })}}, this._savePromiseResolve());
+            json: document
+          })}}, () => {
+            clearTimeout(this._saveTimer);this._exportPending=false;
+            const resolve=this._savePromiseResolve;
+            this._savePromiseResolve=null;this._savePromiseReject=null;
+            if(resolve)resolve();
+          });
         }
       },
       onSaveRow: async (jsonFile, htmlFile, pageJSON) => {
@@ -269,34 +288,51 @@ export default class TemplateBeefreeEditor extends Component {
   }
 
   async create(props) {
-    if (props.readOnly) {
-      this.setState({loading: false});
-      return;
-    }
-    if (this._bee || !(props.transactional || props.fields) || !props.data || !props.user) {
-      return;
-    }
-
-    const auth = await axios.get('/api/beefreeauth');
-    const token = auth.data;
-
-    const config = this.getConfig(props);
-
-    window.BeePlugin.create(token, config, (instance) => {
-        this._bee = instance;
-
-        this._bee.start(JSON.parse(props.data.rawText).json);
-
-        props.setSaveCB(() => {
-          return new Promise((resolve, reject) => {
-            this._savePromiseResolve = resolve;
-
-            this._bee.save();
+    if(props.readOnly){if(!this.disposed)this.setState({loading:false});return;}
+    if(this.disposed || this._creating || this._bee || !(props.transactional || props.fields) || !props.data || !props.user)return;
+    this._creating=true;
+    if(this.state.loadError){const container=document.getElementById('bee-plugin-container');if(container)while(container.firstChild)container.removeChild(container.firstChild);}
+    this.setState({loading:true,loadError:null});
+    try {
+      const sdk=await loadBeefreeSDK();
+      if(this.disposed)return;
+      const auth=await axios.get('/api/beefreeauth',{timeout:20000});
+      if(this.disposed)return;
+      const token=auth.data;
+      await new Promise((resolve,reject)=>{
+        let active=true;
+        const timer=setTimeout(()=>{active=false;this._startReject=null;reject(new Error('The email editor did not start. Retry or keep this draft open.'));},20000);
+        const done=()=>{active=false;clearTimeout(timer);this._startReject=null;};
+        this._startReject=error=>{done();reject(error);};
+        try {
+          sdk.create(token,this.getConfig(props),instance=>{
+            if(!active)return;
+            if(this.disposed){done();reject(new Error('The editor closed'));return;}
+            try {
+              this._bee=instance;
+              instance.start(JSON.parse(props.data.rawText).json);
+              props.setSaveCB(()=>new Promise((saveResolve,saveReject)=>{
+                if(this.disposed || !this._bee){saveReject(new Error('The email editor is unavailable'));return;}
+                if(this._exportPending){saveReject(new Error('The previous editor export is still pending. Keep this window open.'));return;}
+                this._exportPending=true;
+                this._savePromiseResolve=saveResolve;this._savePromiseReject=saveReject;
+                clearTimeout(this._saveTimer);
+                this._saveTimer=setTimeout(()=>{
+                  this._savePromiseResolve=null;this._savePromiseReject=null;
+                  saveReject(new Error('The email editor has not confirmed this save. Keep this draft open and retry.'));
+                },20000);
+                try{this._bee.save();}catch(error){clearTimeout(this._saveTimer);this._exportPending=false;this._savePromiseResolve=null;this._savePromiseReject=null;saveReject(error);}
+              }));
+              done();resolve();
+            }catch(error){this._bee=null;done();reject(error);}
           });
-        });
-    });
-
-    this.setState({loading: false, token});
+        }catch(error){done();reject(error);}
+      });
+      if(!this.disposed)this.setState({loading:false,token});
+    }catch(error){
+      this._bee=null;
+      if(!this.disposed)this.setState({loading:false,loadError:'The email editor could not be opened. Your stored content is unchanged. Check your connection and retry.'});
+    }finally{this._creating=false;}
   }
 
   saveRowClicked = () => {
@@ -395,6 +431,7 @@ export default class TemplateBeefreeEditor extends Component {
             <LoaderIcon />
           </div>
         }
+        {this.state.loadError && <div role="alert" className="alert alert-danger"><p>{this.state.loadError}</p><button type="button" className="btn btn-default" onClick={()=>this.create(this.props)}>Retry editor</button></div>}
         <div id="bee-plugin-container" style={style}>
           { readOnly &&
             <iframe title="template" sandbox="" srcDoc={JSON.parse(data.rawText).html} style={{width: '100%', height: '100%', border: 'none'}} />

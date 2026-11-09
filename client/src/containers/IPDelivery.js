@@ -375,7 +375,7 @@ class IPDelivery extends Component {
             {
               this.state.data !== null &&
                 <div className="space20">
-                  <div className="text-right">
+                  <div className="text-right ed-report-toolbar">
                     <SearchControl onChange={this.searchChanged} value={this.state.search} />
                     <ColumnPicker style={{marginLeft:'10px', marginRight:'10px'}} columns={columns} setShow={this.setShow} />
                     <Button disabled={this.state.reloading} onClick={this.refresh}><Glyphicon className={this.state.reloading?'spinning':''} glyph="refresh"/></Button>

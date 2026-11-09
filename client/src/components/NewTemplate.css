@@ -242,3 +242,20 @@
 .mailbakery a {
   color: #a9aab5;
 }
+
+#new-template .template-title, #new-template #advanced { color: #49566a; }
+#new-template #newt-templates .template-box .template-title { color:#49566a; font-size:14px; font-weight:500; }
+@media (max-width: 600px) {
+  #new-template { display: flex; flex-direction: column; }
+  #new-template #template-title { flex: 0 0 auto; padding: 16px 54px 16px 16px; margin: 0; font-size: 22px; }
+  #new-template #newt-sidebar { position: static; width: 100%; padding: 12px 16px; flex: 0 0 auto; display: flex; flex-wrap: wrap; gap: 10px 16px; border-right: 0; }
+  #newt-sidebar > p { margin: 0; }
+  #newt-sidebar > div { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 16px; width: 100%; }
+  #newt-sidebar > div > p { margin: 0; }
+  #newt-sidebar #advanced { margin: 0; }
+  #newt-sidebar .mailbakery { margin: 0; width: 100%; }
+  #newt-sidebar .newt-arrow { display: none; }
+  #new-template #newt-templates, #new-template #newt-import { position: relative; left: auto; top: auto; bottom: auto; width: 100%; flex: 1 1 auto; min-height: 0; overflow: auto; }
+  #newt-templates .template-section { padding-left: 0; text-align: center; }
+  #newt-templates .template-box { max-width: calc(100% - 30px); }
+}

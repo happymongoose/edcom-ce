@@ -1,4 +1,5 @@
 import React, { Component } from "react";
+import {getDraft, patchDraft} from '../utils/editRevision';
 import BroadcastNavbar from "../components/BroadcastNavbar";
 import axios from "axios";
 import NewTemplate from "../components/NewTemplate";
@@ -147,6 +148,7 @@ class BroadcastSettings extends Component {
     return (
       <LoaderPanel isLoading={this.props.isLoading}>
         <ScrollToTop />
+        {this.props.workspacePreview && <div className="ed-page-heading"><h1>{this.props.id==='new'?'Create email':'Email settings'}</h1></div>}
         <BroadcastNavbar isSaving={this.state.isSaving || this.props.isSaving} user={this.props.user}
           link="/broadcasts"
           disabled={!this.validateForm()} buttons={this.wizardNavbarButtons()} />
@@ -232,9 +234,9 @@ export default withLoadSave({
     resendpreheader: '',
   },
   extend: BroadcastSettings,
-  get: async ({id}) => (await axios.get('/api/broadcasts/' + id)).data,
+  get: ({id,workspacePreview}) => getDraft((workspacePreview?'/api/studio/broadcasts/':'/api/broadcasts/') + id),
   post: async ({data}) => (await axios.post('/api/broadcasts/', data)).data,
-  patch: ({id, data}) => axios.patch('/api/broadcasts/' + id, data),
+  patch: ({id, data, revision,workspacePreview}) => patchDraft((workspacePreview?'/api/studio/broadcasts/':'/api/broadcasts/') + id, data, revision),
   extra: {
     allfields: async () => (await axios.get('/api/allfields')).data,
   }

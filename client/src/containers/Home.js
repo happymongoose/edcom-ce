@@ -6,6 +6,7 @@ import { EDTableSection } from "../components/EDDOM";
 import { Button } from "react-bootstrap";
 
 import "./Home.css";
+import WorkspaceOverview from './WorkspaceOverview';
 
 class OnboardingBlock extends Component {
   componentDidMount() {
@@ -127,6 +128,7 @@ export default class Home extends Component {
 
   render() {
     const { user } = this.props;
+    if (this.props.workspacePreview && user) return <WorkspaceOverview {...this.props} />;
 
     return (
       this.props.loggedInUID && !this.props.user ?

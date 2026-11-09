@@ -12,12 +12,14 @@ import withLoadSave from "../components/LoadSave";
 import SaveNavbar from "../components/SaveNavbar";
 import Datetime from "react-datetime";
 import { Timeline, TimelineEvent } from "react-event-timeline";
-import { ComposedChart, XAxis, YAxis, Tooltip, Bar, Line } from "recharts";
+import { ComposedChart as BaseComposedChart, XAxis, YAxis, Tooltip, Bar, Line } from "recharts";
+import {withChartData} from '../components/ChartDataTable';
 import parse from "../utils/parse";
 import dateformat from "../utils/date-format";
 
 import "../../node_modules/react-datetime/css/react-datetime.css";
 
+const ComposedChart=withChartData(BaseComposedChart);
 class ServerStats extends Component {
   constructor(props) {
     super(props);
@@ -224,7 +226,7 @@ class ServerStats extends Component {
             }
             { !isLoading &&
               <div className="space10" style={{textAlign: 'center'}}>
-                <div style={{display:'inline-block'}}>
+                <div className="ed-delivery-results">
                   <div className="row">
                     <div className="col-lg-6" style={{paddingRight: '40px'}}>
                       <h5>Daily Performance</h5>

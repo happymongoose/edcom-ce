@@ -139,6 +139,7 @@ class FunnelSettings extends Component {
     return (
       <LoaderPanel isLoading={this.props.isLoading}>
         <ScrollToTop />
+        {this.props.workspacePreview && <div className="ed-page-heading"><h1>Legacy sequence settings</h1></div>}
         <WizardNavbar isSaving={this.state.isSaving || this.props.isSaving} user={this.props.user}
           link="/funnels"
           disabled={!this.validateForm()} buttons={this.wizardNavbarButtons()} />

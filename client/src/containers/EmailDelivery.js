@@ -6,11 +6,13 @@ import moment from "moment";
 import axios from "axios";
 import _ from "underscore";
 import getvalue from "../utils/getvalue";
-import { Line, ComposedChart, XAxis, YAxis, Tooltip, Bar } from "recharts";
+import { Line, ComposedChart as BaseComposedChart, XAxis, YAxis, Tooltip, Bar } from "recharts";
+import {withChartData} from '../components/ChartDataTable';
 import { EDTableSection } from "../components/EDDOM";
 import { Checkbox, FormControl } from "react-bootstrap";
 import dateformat from "../utils/date-format";
 
+const ComposedChart=withChartData(BaseComposedChart);
 export default class EmailDelivery extends Component {
   constructor(props) {
     super(props);
@@ -240,7 +242,7 @@ export default class EmailDelivery extends Component {
                   }
                   {
                     alldata &&
-                    <div style={{display:'inline-block'}}>
+                    <div className="ed-delivery-results">
                       <div className="form-inline space20">
                         <FormControl componentClass="select" value={this.state.viewType} onChange={this.handleViewChange}>
                           <option value="server">View By Server</option>

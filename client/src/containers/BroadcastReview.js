@@ -16,6 +16,10 @@ import TemplateWYSIWYGEditor from "../components/TemplateWYSIWYGEditor";
 import TemplateBeefreeEditor from "../components/TemplateBeefreeEditor";
 import Datetime from "react-datetime";
 import moment from "moment";
+import delay from 'timeout-as-promise';
+import ScheduleTime from '../components/ScheduleTime';
+import StudioPreview from '../components/StudioPreview';
+import {getDraft,patchDraft,patchReviewedDraft} from '../utils/editRevision';
 import { EDTableSection, EDFormBox } from "../components/EDDOM";
 import ScrollToTop from "../components/ScrollToTop";
 import fixTag from "../utils/fixtag";
@@ -30,7 +34,7 @@ import "../../node_modules/react-datetime/css/react-datetime.css";
 
 import "./BroadcastReview.css";
 
-class BroadcastReview extends Component {
+export class BroadcastReview extends Component {
   constructor(props) {
     super(props);
 
@@ -42,6 +46,40 @@ class BroadcastReview extends Component {
       headerEditing: false,
     };
   }
+
+  componentDidMount(){this.alive=true;}
+  componentWillUnmount(){this.alive=false;}
+
+  refreshAudience=async()=>{
+    this.setState({calculating:true,reviewError:null});
+    try{
+      // Scheduling is an external action: persist only a draft while counting.
+      await this.props.save({when:'draft',scheduled_for:null});
+      if(!this.alive)return null;
+      const ident=(await axios.post((this.props.workspacePreview?'/api/studio/broadcasts/':'/api/broadcasts/')+this.props.id+'/calculate')).data.id;
+      for(let attempt=0;attempt<60;attempt++){
+        if(!this.alive)return null;
+        const value=(await axios.get((this.props.workspacePreview?'/api/studio/broadcastcalculate/':'/api/broadcastcalculate/')+ident)).data;
+        if(value.error)throw new Error('The audience could not be calculated. Please retry.');
+        if(value.complete){
+          const results={...value,review_id:ident};
+          await new Promise(resolve=>this.props.update({last_calc:{$set:results}},resolve));
+          if(!results.remaining)throw new Error('No eligible recipients remain. Review your audience and exclusions.');
+          return results;
+        }
+        await delay(500);
+      }
+      throw new Error('The audience is still being calculated. Please retry shortly.');
+    }catch(error){if(this.alive)this.setState({reviewError:error.message || 'Audience review failed.'});return null;}
+    finally{if(this.alive)this.setState({calculating:false});}
+  };
+
+  actionLabel=()=>{
+    const data=this.props.data;
+    if(data.when==='draft')return 'Save draft';
+    if(data.when==='schedule')return 'Schedule for '+moment(data.scheduled_for || this.state.defaultSchedule).format('D MMM YYYY, HH:mm Z')+' ('+Intl.DateTimeFormat().resolvedOptions().timeZone+')';
+    return data.last_calc && typeof data.last_calc.remaining==='number'?'Send to '+data.last_calc.remaining.toLocaleString()+' people':'Review audience and send';
+  };
 
   tagData() {
     if (!this.props.tags)
@@ -60,6 +98,9 @@ class BroadcastReview extends Component {
 
   validateForm() {
     var d = this.props.data;
+    if(this.props.workspacePreview && d.when==='schedule' && (this.state.scheduleInvalid || !d.scheduled_for || moment(d.scheduled_for).isSameOrBefore(moment()))){
+      this.setState({reviewError:'Choose a valid future date and time, and resolve any clock-change ambiguity.'});return false;
+    }
 
     if (!(d.name && d.subject && d.fromname && d.returnpath && (
       d.lists.length || d.segments.length || d.tags.length
@@ -90,6 +131,14 @@ class BroadcastReview extends Component {
     event.preventDefault();
 
     if (!this.validateForm()) {
+      return;
+    }
+
+    if(this.props.workspacePreview && this.props.data.when!=='draft'){
+      if(this.submitting || this._confirming)return;
+      this.submitting=true;
+      try{const result=await this.refreshAudience();if(result && this.alive)this.setState({showConfirm:true,confirmMsg:this.actionLabel()+'? '+result.suppressed+' suppressed/excluded; '+result.unavailable+' unavailable. '+subjectTestReview(this.props.data)});}
+      finally{this.submitting=false;}
       return;
     }
 
@@ -125,6 +174,24 @@ class BroadcastReview extends Component {
     this.setState({showConfirm: false});
 
     if (!yes) {
+      return;
+    }
+    if(this.props.workspacePreview){
+      if(this._confirming)return;
+      this._confirming=true;
+      this.setState({confirming:true});
+      try{
+        if(!this.validateForm())return;
+        const previous=this.props.data.last_calc,result=await this.refreshAudience();
+        if(!result || !this.alive)return;
+        if(!previous || ['count','remaining','suppressed','unavailable'].some(field=>previous[field]!==result[field])){
+          this.setState({showConfirm:true,confirmMsg:'The audience changed. Review the updated totals before confirming: '+this.actionLabel()+'. '+result.suppressed+' suppressed/excluded; '+result.unavailable+' unavailable.'});return;
+        }
+        const saved=await this.props.save();
+        if(this.props.data.when==='now')await axios.post('/api/studio/broadcasts/'+this.props.id+'/start',{}, {headers:{'If-Match':saved.headers.etag,'X-EDCOM-Reviewed':'true','X-EDCOM-Audience-Review':result.review_id}});
+        this.props.history.push('/broadcasts');
+      }catch(e){if(this.alive)this.setState({reviewError:'The send or schedule could not be completed. Check the saved broadcast status before trying again.'});}
+      finally{this._confirming=false;if(this.alive)this.setState({confirming:false});}
       return;
     }
 
@@ -204,8 +271,8 @@ class BroadcastReview extends Component {
                   <div className="col-md-6 col-sm-6">
                     <ul className="list-inline text-right">
                       <li>
-                        <Button bsStyle="primary" onClick={this.handleSubmit} disabled={this.props.isSaving}>
-                          {
+                        <Button bsStyle="primary" onClick={this.handleSubmit} disabled={this.props.isSaving || this.state.calculating || this.state.confirming}>
+                          {this.props.workspacePreview?this.actionLabel():
                             this.props.data.when === 'draft' ?
                               'Save Broadcast'
                             : (
@@ -224,6 +291,9 @@ class BroadcastReview extends Component {
             </section>
             }
             <EDTableSection>
+              {this.props.workspacePreview && <div className="ed-page-heading"><div><h1>Review email</h1><p>Check the sender, content, audience and timing. Sending and scheduling require explicit confirmation.</p></div></div>}
+              {this.state.calculating && <p role="status">Refreshing audience eligibility… No message is being sent or scheduled.</p>}
+              {this.state.reviewError && <div className="alert alert-danger" role="alert">{this.state.reviewError}</div>}
               <section className="campaign">
                 { !ro &&
                 <div>
@@ -238,7 +308,7 @@ class BroadcastReview extends Component {
                         <Radio inline name="whenGroup" id="when" value="schedule" checked={this.props.data.when==='schedule'} onChange={this.handleChange}>Schedule For:</Radio>{' '}
                       </li>
                       <li>
-                        <Datetime value={dt?moment(dt):this.state.defaultSchedule} onChange={this.handleDateChange} isValidDate={this.isDateValid} inputProps={{disabled: this.props.data.when!=='schedule'}}/>
+                        {this.props.workspacePreview?<ScheduleTime value={dt} fallback={this.state.defaultSchedule.toISOString()} disabled={this.props.data.when!=='schedule'} onChange={value=>this.props.update({scheduled_for:{$set:value}})} onValidity={valid=>this.setState({scheduleInvalid:!valid})}/>:<Datetime value={dt?moment(dt):this.state.defaultSchedule} onChange={this.handleDateChange} isValidDate={this.isDateValid} inputProps={{disabled: this.props.data.when!=='schedule'}}/>}
                       </li>
                       <li>
                         <Radio inline name="whenGroup" id="when" value="draft" checked={this.props.data.when==='draft'} onChange={this.handleChange}>Save in Drafts</Radio>{' '}
@@ -516,7 +586,7 @@ class BroadcastReview extends Component {
                     <p>{this.state.confirmMsg}</p>
                   </Modal.Body>
                   <Modal.Footer>
-                    <Button onClick={this.confirmClicked.bind(this, true)} bsStyle="primary">Yes</Button>
+                    <Button onClick={this.confirmClicked.bind(this, true)} bsStyle="primary" disabled={this.state.calculating || this.state.confirming}>{this.props.workspacePreview?this.actionLabel():'Yes'}</Button>
                     <Button onClick={this.confirmClicked.bind(this, false)}>No</Button>
                   </Modal.Footer>
                 </Modal>
@@ -818,7 +888,7 @@ class BroadcastReview extends Component {
                   </h4>
                   }
                   {
-                    !this.props.data.type?
+                    this.props.workspacePreview?<StudioPreview data={this.props.data}/>:!this.props.data.type?
                       <ReadOnlyTemplateEditor user={this.props.user} data={this.props.data} update={this.props.update} readOnly={true} noPopups={true} />
                     :
                     this.props.data.type === 'beefree' ?
@@ -869,8 +939,8 @@ class BroadcastReview extends Component {
                 { !ro &&
                 <div className="block_btn">
                   <button className="btn_camp grey_btn" type="button" onClick={this.goBack}>Back to broadcast wizard</button>
-                  <button className="btn_camp green_btn" type="button" onClick={this.handleSubmit} disabled={this.props.isSaving}>
-                  {
+                  <button className="btn_camp green_btn" type="button" onClick={this.handleSubmit} disabled={this.props.isSaving || this.state.calculating || this.state.confirming}>
+                  {this.props.workspacePreview?this.actionLabel():
                     this.props.data.when === 'draft' ?
                       'Save Broadcast'
                     : (
@@ -895,8 +965,8 @@ class BroadcastReview extends Component {
 export default withLoadSave({
   initial: [],
   extend: BroadcastReview,
-  get: async ({id}) => (await axios.get('/api/broadcasts/' + id)).data,
-  patch: ({id, data}) => axios.patch('/api/broadcasts/' + id, data),
+  get: ({id,workspacePreview}) => getDraft((workspacePreview?'/api/studio/broadcasts/':'/api/broadcasts/') + id),
+  patch: ({id,data,revision,workspacePreview}) => workspacePreview?patchReviewedDraft('/api/studio/broadcasts/'+id,data,revision):patchDraft('/api/broadcasts/'+id,data,revision),
   extra: {
     lists: async () => _.sortBy((await axios.get('/api/lists')).data, l => l.name.toLowerCase()),
     segments: async () => _.sortBy((await axios.get('/api/segments')).data, l => l.name.toLowerCase()),

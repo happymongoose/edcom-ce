@@ -298,8 +298,8 @@ class Warmup extends Component {
               <h5 className="text-center text-danger">Warmup limits always override delivery policy limits</h5>
               <h5 className="text-center space20">Initial Limit: {this.props.data.dailylimit}</h5>
               <Row>
-                <Col xs={6} xsOffset={3}>
-                  <table className="table table-striped">
+                <Col xs={12} sm={8} smOffset={2} lg={6} lgOffset={3}>
+                  <table className="table table-striped ed-warmup-limits">
                     <thead>
                       <tr>
                         <th className="text-center">Increase #</th>
