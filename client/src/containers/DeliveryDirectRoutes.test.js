@@ -3,7 +3,7 @@ import ReactDOM from 'react-dom';
 import {MemoryRouter} from 'react-router-dom';
 import axios from 'axios';
 import PolicyServers from './PolicyServers';
-import {StatMsgs,validMessageFilters} from './Statmsgs';
+import {StatMsgs,validMessageFilters} from './StatMsgs';
 jest.mock('axios',()=>({get:jest.fn()}));
 let root;
 const settle=async()=>{for(let i=0;i<20;i++)await Promise.resolve();};
