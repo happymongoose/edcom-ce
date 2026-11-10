@@ -1,6 +1,6 @@
 # Customer Postmark and ntfy connections and automation actions
 
-Prepared 10 November 2026. Status: stage 1 deployed and browser acceptance completed on 10 November; stage 2 awaits customer credential entry and owned test destinations. Owner requests two separately delivered stages. The additional Unsubscribe contact node and Edit email draft spacing fix are bundled with stage 1. Preserve unrelated documentation. Release evidence is in [stage 1 acceptance](customer-connections-stage1-acceptance-2026-11-10.md).
+Prepared 10 November 2026. Status: stage 1 deployed and browser acceptance completed on 10 November; stage 2 implementation is complete and its release checks are in progress. Customer credentials have been entered; authentication and explicitly authorised diagnostic delivery succeeded for both providers, and the owner confirmed both arrivals with the email in Inbox. Owner requests two separately delivered stages. The additional Unsubscribe contact node and Edit email draft spacing fix are bundled with stage 1. Preserve unrelated documentation. Release evidence is in [stage 1 acceptance](customer-connections-stage1-acceptance-2026-11-10.md).
 
 ## Outcome and scope
 
@@ -149,3 +149,20 @@ Record exact commit/version, executed tests, local/synthetic/live distinctions, 
 ## Scope addition: Unsubscribe contact node
 
 Owner requested this during stage 1. Include it in the stage 1 release, independently of provider sending. The node acts on only the currently enrolled contact in its own customer account, uses existing contact/suppression/counter/consent handling, and ends active marketing journeys. It is terminal in the visual graph. Draft/save/publication do not unsubscribe anyone. Test retained suppression, withdrawal event, counter idempotency, idle and claimed concurrent passes, stale claims, atomic rollback, unrelated-contact/account isolation, graph boundaries, deletion and browser save/reload. Production acceptance uses an unpublished fixture only; real suppression execution is verified in disposable local fixtures.
+
+
+## Stage 2 implementation and release checkpoint — 10 November
+
+The Send email form now selects EDCOM or the customer's saved Postmark connection; the workflow stores a distinct `send_postmark` type so an older fallback runtime rejects it rather than silently sending through EDCOM. The new Send ntfy notification action supports a frozen default/overridden topic, title, plain-text contact variables, priority and fixed HTTPS click destination. Publishing does not send. The existing `logged_in` exit rule is checked again immediately before submission.
+
+Saved connection login tests are explicit, revision-bound, session-only and rate-limited. They perform STARTTLS/AUTH or an authenticated ntfy account read without publishing messages. Dirty forms disable testing. Credentials remain write-only; DNS-pinned public destinations, verified TLS, bounded deadlines and sanitized errors apply to both tests and real sends.
+
+Provider actions commit a durable reservation before network handoff and a separate outcome before advancing. Definite temporary rejections use bounded backoff; uncertain acceptance holds without automatic resubmission. Competing workers and acknowledgement/transaction failures have isolated regression coverage. Secret-only rotation applies on the next send; changed destinations/authentication context require republication. Native EDCOM callers retain their original route contract.
+
+Postmark MIME retains EDCOM contact links, tags, unsubscribe proof and A/B attribution, while disabling Postmark link/open rewriting. Acceptance counters are explicitly owned by the automation run and cannot update a campaign/message with a colliding ID. Acceptance, delivery and ntfy device receipt remain distinct.
+
+Optional Postmark feedback is configured through Connections → Webhook setup. In the selected Postmark stream, enable Delivery, Bounce and Spam Complaint, keep Include Content off, and use the displayed HTTPS URL plus HTTP Basic username/password. The password stays masked and is discarded on close/account change. Authenticated feedback binds customer, connection, run, recipient, tracking proof, stream and provider message ID, deduplicates callbacks, and applies existing suppression only for hard bounce/complaint. A Postmark Verify example without EDCOM identity is ignored safely. This optional provider-side setup is not assumed complete merely because SMTP works.
+
+The additional spacing audit covers all 129 inventoried SPA routes at 1440px and 390px. Fixes share consistent wrapped button rows and toolbar/modal/pagination spacing while preserving deliberately joined control groups. Targeted controls include segment rules, image pagination, contact list actions, email editor toolbars, connection actions and automation graph/enrolment controls. Closed disclosure contents are excluded from visible geometry measurements.
+
+Release evidence must record final complete backend/frontend results, immutable asset validation and all-route capture review, isolated provider browser save/readback, exact live release/backup restoration receipts, connected Chrome journeys and owned live automation acceptance. Received raw MIME/DKIM and optional live Postmark feedback remain separate evidence gates; diagnostic Inbox receipt alone does not establish them. No real customer journey is published as part of deployment.

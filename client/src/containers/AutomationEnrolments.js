@@ -232,7 +232,7 @@ export default class AutomationEnrolments extends Component {
                     null
                 }
               </div>
-              <div>
+              <div className="ed-button-row">
                 <Button
                   bsStyle={this.state.view === "active" ? "primary" : "default"}
                   onClick={this.changeView.bind(this, "active")}

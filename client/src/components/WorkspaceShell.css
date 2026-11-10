@@ -294,3 +294,38 @@ body:has(.ed-workspace) .modal .btn-default { background:#ecf2fc; color:#2457d6;
  .ed-workspace .form-inline { display:flex; flex-wrap:wrap; align-items:center; gap:8px; max-width:100%; }
  .ed-workspace .form-inline > .form-control { margin:0 !important; }
 }
+/* Consistent action spacing in the new workspace. Joined button/input groups
+   retain their shared edges; independent actions wrap with an eight-pixel gap. */
+.ed-workspace .ed-button-row,
+body:has(.ed-workspace) .modal .ed-button-row {
+  display:flex; flex-wrap:wrap; align-items:center; gap:8px;
+}
+.ed-workspace .ed-button-row > .btn,
+.ed-workspace .ed-button-row > .btn-group,
+.ed-workspace .ed-button-row > .confirm-button,
+.ed-workspace .ed-button-row > .confirm-button > .btn { margin:0 !important; }
+.ed-workspace .form-inline:has(> .btn, > .btn-group),
+.ed-workspace .btn-toolbar { display:flex; flex-wrap:wrap; align-items:center; gap:8px; }
+.ed-workspace .btn-toolbar { margin-left:0; }
+.ed-workspace .btn-toolbar > .btn,
+.ed-workspace .btn-toolbar > .btn-group { margin:0 !important; }
+.ed-workspace .btn.btn-xs { padding:6px 10px; min-width:40px; }
+.ed-workspace .ReactTable .-pagination .-btn { min-height:40px; padding:8px 12px; }
+.ed-workspace .automation-view-controls { gap:8px; margin-top:12px; }
+.ed-workspace .automation-view-controls .btn,
+.ed-workspace .automation-view-controls select { min-height:40px; padding:8px 12px; }
+.ed-workspace .automation-visual-card-tools { gap:8px; }
+body:has(.ed-workspace) .modal-footer { display:flex; flex-wrap:wrap; justify-content:flex-end; align-items:center; gap:8px; padding:16px 20px; }
+body:has(.ed-workspace) .modal-footer > .btn,
+body:has(.ed-workspace) .modal-footer > .btn + .btn { margin:0; }
+@media(max-width:899px) {
+  .ed-workspace .btn.btn-xs { min-width:44px; }
+  .ed-workspace .ReactTable .-pagination .-btn,
+  .ed-workspace .automation-view-controls .btn,
+  .ed-workspace .automation-view-controls select,
+  body:has(.ed-workspace) .modal .btn { min-height:44px; }
+}
+.ed-workspace .test-panel .panel-title:has(> .ed-button-row) { display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:12px; }
+.ed-workspace .test-panel .panel-title > .ed-button-row { float:none; flex-shrink:0; }
+.ed-workspace .ed-button-row + .help-block,
+body:has(.ed-workspace) .modal .ed-button-row + .help-block { margin-top:12px; }

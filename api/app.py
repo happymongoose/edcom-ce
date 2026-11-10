@@ -68,7 +68,7 @@ from .backup_health import BackupHealth
 from .deliverability_monitor import Overview as DeliverabilityOverview, RunDetail as DeliverabilityRunDetail, Action as DeliverabilityAction
 from .dmarc_reporting import Overview as DmarcOverview, Action as DmarcAction, ReportDetail as DmarcReportDetail
 from .backup_admin import BackupOverview, BackupAction, BackupOAuthCallback
-from .customer_connections import Connections as CustomerConnections, Connection as CustomerConnection, RemoveConnection
+from .customer_connections import Connections as CustomerConnections, Connection as CustomerConnection, RemoveConnection, TestConnection
 
 import logging
 
@@ -123,7 +123,7 @@ class JSONTranslator(object):
         ):
             return
 
-        private_backup_request = req.path.startswith('/api/admin/backups/') or req.path.startswith('/api/admin/deliverability/') or req.path.startswith('/api/dmarc-reporting') or req.path.startswith('/api/customer-connections')
+        private_backup_request = req.path.startswith('/api/admin/backups/') or req.path.startswith('/api/admin/deliverability/') or req.path.startswith('/api/dmarc-reporting') or req.path.startswith('/api/customer-connections') or req.path.startswith('/api/customer-postmark-feedback/')
         private_host_request = req.path.startswith('/api/host-health/')
         private_feedback_request = private_host_request or req.path.startswith(('/api/events/','/api/delivery-admissions/'))
         if private_feedback_request:
@@ -222,6 +222,7 @@ class RateLimit(object):
 
 
 allowedpaths = [
+    re.compile(r"^/api/customer-postmark-feedback/[A-Za-z0-9_-]{1,64}$"),
     re.compile(r"^/api/host-health/[a-z][a-z0-9-]{0,31}$"),
     re.compile(r"^/api/admin/backups/oauth/callback$"),
     re.compile(r"^/api/links/"),
@@ -4035,6 +4036,10 @@ app.add_route("/api/smtprelays/{id}", backends.SMTPRelay())
 app.add_route('/api/customer-connections', CustomerConnections())
 app.add_route('/api/customer-connections/{provider}', CustomerConnection())
 app.add_route('/api/customer-connections/{provider}/remove', RemoveConnection())
+app.add_route('/api/customer-connections/{provider}/test', TestConnection())
+from .postmark_feedback import Setup as PostmarkFeedbackSetup, Feedback as PostmarkFeedback
+app.add_route('/api/customer-connections/postmark/webhook-setup', PostmarkFeedbackSetup())
+app.add_route('/api/customer-postmark-feedback/{connection_id}', PostmarkFeedback())
 app.add_route("/api/userlogs", UserLogs())
 app.add_route("/api/approvecompanies", ApproveCompanies())
 app.add_route("/api/bancompanies", BanCompanies())

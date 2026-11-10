@@ -49,11 +49,11 @@ export default class ConfirmButton extends Component {
       <div style={{display: 'inline-block', ...this.props.style}} className="confirm-button">
         {
           this.props.split ?
-            <MenuLoaderButton id={this.props.id} onClick={this.onClicked} disabled={this.state.isLoading || this.props.disabled} text={this.props.text} bsSize={this.props.bsSize} bsStyle={this.props.bsStyle}>
+            <MenuLoaderButton aria-label={this.props['aria-label']} id={this.props.id} onClick={this.onClicked} disabled={this.state.isLoading || this.props.disabled} text={this.props.text} bsSize={this.props.bsSize} bsStyle={this.props.bsStyle}>
               {this.props.children}
             </MenuLoaderButton>
           :
-            <LoaderButton onClick={this.onClicked} disabled={this.state.isLoading || this.props.disabled} text={this.props.text} bsSize={this.props.bsSize} bsStyle={this.props.bsStyle} className={this.props.className} block={this.props.block} />
+            <LoaderButton aria-label={this.props['aria-label']} onClick={this.onClicked} disabled={this.state.isLoading || this.props.disabled} text={this.props.text} bsSize={this.props.bsSize} bsStyle={this.props.bsStyle} className={this.props.className} block={this.props.block} />
         }
         {
           this.state.showModal &&

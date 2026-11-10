@@ -1758,7 +1758,7 @@ UNSUB = public_page("You have been unsubscribed", "You have been unsubscribed fr
 def apply_automation_unsubscribe(
     db: DB, send_id: str, encrypted_email: str,
     sender_cid: str | None = None, contact_email: str | None = None,
-    event_type: str = "unsub",
+    event_type: str = "unsub", tracking_id: str | None = None,
 ) -> bool | None:
     """Use the retained send/recipient identity even after transport tracking expires.
 
@@ -1784,8 +1784,12 @@ def apply_automation_unsubscribe(
     if encrypted_email and contact_email and (
             not email or email.lower() != contact_email.lower()):
         return False
+    postmark_proof=(data.get('delivery_provider')=='postmark' and tracking_id
+        and tracking_id==data.get('provider_tracking_id')
+        and data.get('provider_attempt_state') in ('accepted','uncertain','reserved'))
+    if data.get('delivery_provider')=='postmark' and not postmark_proof:return False
     if (not email or not sent_email or email.lower() != sent_email.lower()
-            or data.get("sent") is not True):
+            or (data.get('sent') is not True and not postmark_proof)):
         return False
     # Commit both representations before displaying success. Suppression is
     # account-wide, matching normal marketing unsubscribes.
@@ -1878,6 +1882,10 @@ def process_track_event(
                 cid = db.single("select cid from sparkpost where id = %s", settingsid)
             elif sinkid == "easylink":
                 cid = db.single("select cid from easylink where id = %s", settingsid)
+            elif sinkid == 'postmark':
+                from .automation_providers import tracking_identity
+                cid,connection_id=tracking_identity(db,c,tracking_id,u,link_id)
+                if connection_id!=settingsid:raise falcon.HTTPBadRequest(title='Invalid Postmark connection scope')
             elif sinkid == "smtprelay":
                 cid = db.single("select cid from smtprelays where id = %s", settingsid)
             if cid is None:
@@ -2029,7 +2037,7 @@ class Track(object):
                 u=verified_uid(db,c,u)
                 if not u:raise falcon.HTTPBadRequest(title="Invalid tracking token")
             if t == "unsub":
-                applied = apply_automation_unsubscribe(db, c, u)
+                applied = apply_automation_unsubscribe(db, c, u, tracking_id=tr)
                 if applied is not None:
                     if not applied:
                         raise falcon.HTTPBadRequest(title="Unable to verify unsubscribe link")
@@ -2074,7 +2082,12 @@ class Track(object):
                     c = "tx-%s" % campcid
 
             settingsid, ip, ts = None, None, None
-            if c != "test":
+            postmark_tracking=bool(tr and tr.startswith('pm-'))
+            if postmark_tracking:
+                from .automation_providers import tracking_identity
+                _,settingsid=tracking_identity(db,c,tr,u,linkid)
+                sinkid='postmark';ip='pool'
+            if c != "test" and not postmark_tracking:
                 if not tr:
                     log.info("event error: no tracking id")
                 else:

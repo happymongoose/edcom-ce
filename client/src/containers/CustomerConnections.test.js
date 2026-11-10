@@ -63,3 +63,25 @@ it('disables save when encryption is unavailable and keeps provider settings off
 it('keeps a valid administrator session out of customer-only credential requests',async()=>{
  props={...props,user:{admin:true}};render();await tick();expect(axios.get).not.toHaveBeenCalled();expect(root.textContent).toContain('Use Login as Customer');expect(root.querySelector('input')).toBe(null);
 });
+it('tests only a saved revision without submitting transient credentials or sending messages',async()=>{
+ data.connections[0]={...data.connections[0],configured:true,revision:5};render();await tick();
+ axios.post.mockImplementation(()=>Promise.resolve({data:{passed:true,message:'SMTP login accepted. No email was sent.'}}));
+ click(form('postmark'),'Test connection');await tick();
+ expect(axios.post.mock.calls[0][0]).toBe('/api/customer-connections/postmark/test');expect(axios.post.mock.calls[0][1]).toEqual({revision:5});expect(axios.put).not.toHaveBeenCalled();expect(root.textContent).toContain('login check passed');expect(root.textContent).toContain('No email was sent.');
+ input('postmark-password','not-saved');expect(Array.from(form('postmark').querySelectorAll('button')).find(b=>b.textContent==='Test connection').disabled).toBe(true);click(form('postmark'),'Test connection');await tick();expect(axios.post.mock.calls.length).toBe(1);
+});
+it('blocks duplicate tests and displays rejection and stale-settings guidance without marking verified',async()=>{
+ data.connections[1]={...data.connections[1],configured:true,revision:3};render();await tick();let resolve;axios.post.mockImplementation(()=>new Promise(done=>{resolve=done;}));
+ click(form('ntfy'),'Test connection');click(form('ntfy'),'Test connection');expect(axios.post.mock.calls.length).toBe(1);resolve({data:{passed:false,message:'The provider rejected the saved login.'}});await tick();expect(root.textContent).toContain('provider rejected');expect(root.textContent).not.toContain('login check passed');
+ axios.post.mockImplementation(()=>Promise.reject({response:{data:{description:'Reload these settings before testing'}}}));click(form('ntfy'),'Test connection');await tick();expect(root.textContent).toContain('Reload these settings');
+});
+it('ignores old test results when switching customer accounts',async()=>{
+ data.connections[0]={...data.connections[0],configured:true,revision:3};render();await tick();let resolve;axios.post.mockImplementation(()=>new Promise(done=>{resolve=done;}));click(form('postmark'),'Test connection');props={...props,loggedInImpersonate:'another'};render();await tick();resolve({data:{passed:true,message:'Old customer result'}});await tick();expect(root.textContent).not.toContain('Old customer result');
+});
+it('loads optional Postmark webhook credentials only on explicit request and clears them on close',async()=>{
+ data.connections[0]={...data.connections[0],configured:true,revision:4};render();await tick();expect(axios.post).not.toHaveBeenCalled();
+ axios.post.mockImplementation(()=>Promise.resolve({data:{url:'https://edcom.example.com/api/customer-postmark-feedback/owned',username:'owned',password:'owned-webhook-secret'}}));click(form('postmark'),'Webhook setup');await tick();
+ expect(axios.post.mock.calls[0][0]).toBe('/api/customer-connections/postmark/webhook-setup');expect(axios.post.mock.calls[0][1]).toEqual({revision:4});
+ const secret=document.getElementById('postmark-webhook-password');expect(secret.type).toBe('password');expect(secret.value).toBe('owned-webhook-secret');expect(document.body.textContent).not.toContain('owned-webhook-secret');
+ const dialog=document.querySelector('[role=dialog][aria-labelledby=postmark-webhook-title]');click(dialog,'Close');await tick();expect(document.getElementById('postmark-webhook-password')).toBe(null);
+});

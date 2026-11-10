@@ -257,6 +257,9 @@ export function automationHistoryLog(history, options) {
 
     if (event.type === 'enrolment') {
       parts.push('enrolled');
+      if(event.delivery_provider)parts.push('provider='+event.delivery_provider);
+      if(event.provider_attempt_state)parts.push('provider_acceptance='+event.provider_attempt_state);
+      if(event.delivery_confirmed===false || event.device_receipt_confirmed===false)parts.push('delivery_or_device_receipt=unconfirmed');
       parts.push('status=' + (event.status || ''));
       parts.push('source=' + (event.source || ''));
       parts.push('current_node=' + (event.current_node_id || ''));
@@ -366,6 +369,9 @@ export function automationHistoryLog(history, options) {
       if (event.email_delivery_status) {
         parts.push('delivery=' + event.email_delivery_status);
       }
+      if(event.delivery_provider)parts.push('provider='+event.delivery_provider);
+      if(event.provider_attempt_state)parts.push('provider_acceptance='+event.provider_attempt_state);
+      if(event.delivery_confirmed===false || event.device_receipt_confirmed===false)parts.push('delivery_or_device_receipt=unconfirmed');
       parts.push('status=' + (event.status || ''));
       if (event.error) {
         parts.push('error=' + event.error);

@@ -184,3 +184,44 @@ class TestCustomerConnections(test_base.TestBase):
             self.assertEqual(self.save().status_code,200)
             self.assertNotIn('owned-secret-value',repr(log.mock_calls))
             self.assertNotIn('gAAAA',repr(log.mock_calls))
+    def test_explicit_test_checks_saved_revision_only_and_is_rate_limited(self):
+        self.save()
+        result={'passed':True,'code':'postmark_authenticated','message':'Login accepted; no email sent.','message_sent':False}
+        with patch('api.connection_checks.check_connection',return_value=result) as check:
+            response=self.simulate_post('/api/customer-connections/postmark/test',json={'revision':1},headers=self.headers())
+            self.assertEqual(response.status_code,200,response.text)
+            self.assertTrue(response.json['passed']);self.assertFalse(response.json['message_sent'])
+            self.assertIn('no-store',response.headers['cache-control'])
+            check.assert_called_once_with('postmark',c.current(self.db,self.owner,'postmark')[2],'owned-secret-value')
+            self.assertNotIn('owned-secret-value',response.text)
+            self.assertEqual(self.simulate_post('/api/customer-connections/postmark/test',json={'revision':1},headers=self.headers()).status_code,429)
+            self.assertEqual(check.call_count,1)
+        self.assertEqual(c.current(self.db,self.owner,'postmark')[1],1)
+        self.assertEqual(self.db.single("select count(*) from customer_connection_audit where owner_cid=%s and action='test'",self.owner),1)
+    def test_test_rejects_unsaved_foreign_removed_and_unavailable_secrets_before_network(self):
+        with patch('api.connection_checks.check_connection') as check:
+            for doc in ({'revision':0},{'revision':1,'password':'unsubmitted'},{'revision':True}):
+                self.assertEqual(self.simulate_post('/api/customer-connections/postmark/test',json=doc,headers=self.headers()).status_code,400)
+            self.assertEqual(self.simulate_post('/api/customer-connections/postmark/test',json={'revision':1},headers=self.headers()).status_code,409)
+            self.save()
+            self.assertEqual(self.simulate_post('/api/customer-connections/postmark/test',json={'revision':2},headers=self.headers()).status_code,409)
+            self.assertEqual(self.simulate_post('/api/customer-connections/postmark/test',json={'revision':1},headers=self.headers(True)).status_code,409)
+            self.key.write_bytes(Fernet.generate_key())
+            self.assertEqual(self.simulate_post('/api/customer-connections/postmark/test',json={'revision':1},headers=self.headers()).status_code,503)
+            self.remove('postmark',1)
+            self.assertEqual(self.simulate_post('/api/customer-connections/postmark/test',json={'revision':2},headers=self.headers()).status_code,400)
+            check.assert_not_called()
+    def test_test_retains_session_admin_header_and_owner_boundaries(self):
+        self.save()
+        with patch('api.connection_checks.check_connection') as check:
+            for headers in ({},self.headers(**{c.ACTION_HEADER:'0'}),{'X-Auth-UID':self.admin_cookie['uid'],'X-Auth-Cookie':self.admin_cookie['id'],c.ACTION_HEADER:'1'}):
+                self.assertIn(self.simulate_post('/api/customer-connections/postmark/test',json={'revision':1},headers=headers).status_code,(400,401,403))
+            self.assertEqual(self.simulate_post('/api/customer-connections/postmark/test?owner='+self.other,json={'revision':1},headers=self.headers()).status_code,403)
+            check.assert_not_called()
+    def test_failed_provider_check_is_safe_does_not_change_secret_and_has_cooldown(self):
+        self.save('ntfy');before=c.current(self.db,self.owner,'ntfy')
+        with patch('api.connection_checks.check_connection',return_value={'passed':False,'code':'authentication_failed','message':'Login rejected.','message_sent':False}):
+            response=self.simulate_post('/api/customer-connections/ntfy/test',json={'revision':1},headers=self.headers())
+            self.assertEqual(response.status_code,200,response.text);self.assertFalse(response.json['passed'])
+        self.assertEqual(c.current(self.db,self.owner,'ntfy'),before)
+        self.assertFalse(self.read().json['connections'][1]['verified'])

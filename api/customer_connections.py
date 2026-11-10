@@ -1,4 +1,4 @@
-"""Customer connection settings only. No network requests, sends or queue work."""
+"""Customer-owned settings and explicit authentication checks; no message sends."""
 import json
 import os
 import re
@@ -220,3 +220,32 @@ class Connection:
 class RemoveConnection:
     def on_post(self,req,resp,provider):
         change(req,provider,True)
+
+
+class TestConnection:
+    def on_post(self,req,resp,provider):
+        owner=authorize(req,True)
+        if provider not in PROVIDERS:
+            raise falcon.HTTPNotFound()
+        doc=req.context.get('doc')
+        if not isinstance(doc,dict) or set(doc)!={'revision'} or type(doc['revision']) is not int or doc['revision']<1:
+            invalid('Save the connection before testing it.')
+        from .connection_checks import check_connection
+        db=req.context['db']
+        with db.transaction():
+            db.execute('select pg_advisory_xact_lock(hashtextextended(%s,0))','customer-connection:'+owner+':'+provider)
+            row=current(db,owner,provider)
+            if not row or row[1]!=doc['revision']:
+                raise falcon.HTTPConflict(title='Connection changed',description='Reload these settings before testing the saved connection.')
+            if not row[3]:
+                invalid('Save the connection before testing it.')
+            if db.single("select exists(select 1 from customer_connection_audit where owner_cid=%s and provider=%s and action='test' and created_at>now()-interval '30 seconds')",owner,provider):
+                raise falcon.HTTPTooManyRequests(title='Wait before testing again',description='Try again in 30 seconds.',retry_after=30)
+            validate(provider,dict(row[2],revision=row[1]))
+            try:
+                secret=unseal(owner,row[0],provider,row[2],row[3])
+            except SecretUnavailable:
+                raise falcon.HTTPServiceUnavailable(title='Saved credentials are unavailable. Ask the operator to check encrypted storage.') from None
+            db.execute('insert into customer_connection_audit(owner_cid,provider,actor,action,revision) values(%s,%s,%s,%s,%s)',owner,provider,req.context['uid'],'test',row[1])
+            req.context['result']=dict(check_connection(provider,row[2],secret),provider=provider,revision=row[1])
+        resp.set_header('Cache-Control','no-store')

@@ -126,10 +126,10 @@ function newPart(type, level, lists, segments, campaigns) {
 const DragHandle = SortableHandle(() => {
   return <Button style={{
     cursor: 'pointer',
-    marginRight: '3px',
   }}
   bsSize="xs"
   className="nopad"
+  aria-label="Move segment rule"
   >
     <Glyphicon glyph="resize-vertical"/>
   </Button>
@@ -1264,11 +1264,12 @@ class PartDisplay extends Component {
         <Panel.Heading>
           <Panel.Title>
             {props.desc}
-            <div className="pull-right">
+            <div className="pull-right ed-button-row">
               <DragHandle />
               <ConfirmButton
                 bsSize="xs"
                 className="nopad"
+                aria-label="Delete segment rule"
                 title="Delete Confirmation"
                 prompt="Are you sure you wish to delete this rule?"
                 text={<Glyphicon glyph="trash" style={{marginRight:'0px'}}/>}

@@ -130,7 +130,7 @@ export default class ImageLibrary extends Component {
             {image.width && <small style={{display:'block'}}>{image.width} × {image.height} · {Math.ceil(image.bytes/1024)} KB</small>}
           </button>)}
         </div>
-        <div style={{marginTop:10}}><button className="btn btn-default" disabled={s.busy || !s.offset} onClick={()=>this.load(Math.max(0,s.offset-48))}>Previous</button> <button className="btn btn-default" disabled={s.busy || !s.hasMore} onClick={()=>this.load(s.offset+48)}>Next</button></div>
+        <div className="ed-button-row" style={{marginTop:16}}><button className="btn btn-default" disabled={s.busy || !s.offset} onClick={()=>this.load(Math.max(0,s.offset-48))}>Previous</button> <button className="btn btn-default" disabled={s.busy || !s.hasMore} onClick={()=>this.load(s.offset+48)}>Next</button></div>
         {selected && <div style={{marginTop:15,borderTop:'1px solid #ddd',paddingTop:12}}>
           <p>{selected.filename || selected.name}{selected.width?' · '+selected.width+' × '+selected.height+' · '+Math.ceil(selected.bytes/1024)+' KB':''}</p>
           <div style={{display:'flex',gap:10,flexWrap:'wrap'}}>

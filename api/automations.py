@@ -686,6 +686,28 @@ UNSUBSCRIBE_NODE_SCHEMA = copy.deepcopy(EXIT_NODE_SCHEMA)
 UNSUBSCRIBE_NODE_SCHEMA['properties']['type']['enum'] = ['unsubscribe_contact']
 
 
+SEND_EMAIL_NODE_SCHEMA['properties'].update({
+    'delivery_service':{'enum':['edcom']},
+    'provider_connection_id':{'type':'string','maxLength':64},
+    'provider_connection_context':{'type':'string','pattern':'^[a-f0-9]{64}$'},
+})
+SEND_POSTMARK_NODE_SCHEMA=copy.deepcopy(SEND_EMAIL_NODE_SCHEMA)
+SEND_POSTMARK_NODE_SCHEMA['properties']['type']['enum']=['send_postmark']
+SEND_POSTMARK_NODE_SCHEMA['properties']['delivery_service']['enum']=['postmark']
+
+NTFY_NODE_SCHEMA={
+    'type':'object','required':['id','type','label','title','message'],
+    'properties':{
+        'id':NODE_ID_SCHEMA,'type':{'enum':['send_ntfy']},'label':{'type':'string','minLength':1,'maxLength':1024},
+        'provider_connection_id':{'type':'string','maxLength':64},
+        'provider_connection_context':{'type':'string','pattern':'^[a-f0-9]{64}$'},
+        'topic':{'type':'string','maxLength':64,'pattern':'^[A-Za-z0-9_-]*$'},
+        'title':{'type':'string','minLength':1,'maxLength':256},'message':{'type':'string','minLength':1,'maxLength':4096},
+        'priority':{'type':'integer','minimum':1,'maximum':5},'click_url':{'type':'string','maxLength':2048},
+    },'additionalProperties':False,
+}
+
+
 REENTRY_SCHEMA = {
     "type": "string",
     "enum": ["once", "multiple"],
@@ -827,9 +849,11 @@ DRAFT_SCHEMA = {
                     SPLIT_TRAFFIC_NODE_SCHEMA,
                     GO_TO_NODE_SCHEMA,
                     SEND_EMAIL_NODE_SCHEMA,
+                    SEND_POSTMARK_NODE_SCHEMA,
                     EMAIL_ENGAGEMENT_CONDITION_NODE_SCHEMA,
                     EXIT_NODE_SCHEMA,
                     UNSUBSCRIBE_NODE_SCHEMA,
+                    NTFY_NODE_SCHEMA,
                 ],
             },
         },
@@ -1925,7 +1949,7 @@ def _published_snapshot(db: DB, automation: JsonObj) -> JsonObj:
                 _validation_error("Go to target must exist in the draft workflow.")
             if target_node_id == node.get("id"):
                 _validation_error("Go to nodes cannot target themselves.")
-        if node.get("type") == "send_email":
+        if node.get("type") in ("send_email","send_postmark"):
             automation_email_id = node.get("automation_email_id")
             if not automation_email_id:
                 _validation_error("Send email nodes must select an automation email.")
@@ -1939,6 +1963,9 @@ def _published_snapshot(db: DB, automation: JsonObj) -> JsonObj:
                     "Send email node at step %s must reference an email from this automation."
                     % (index + 1)
                 )
+        if node.get('type')=='send_ntfy' or node.get('type')=='send_postmark':
+            from .automation_providers import prepare_node
+            prepare_node(db,automation['cid'],node)
         if node.get("type") == "wait_calendar":
             try:
                 validate_calendar(node.get("wait_calendar"))
@@ -3101,7 +3128,7 @@ def _automation_email_preflight(
         node_result["errors"].append(
             _automation_preflight_message("error", "missing_fromname", "From Name is required.")
         )
-    returnpath_error = _preflight_email_address(email_doc.get("returnpath") or "", "returnpath", True)
+    returnpath_error = (_preflight_email_address(email_doc.get('fromemail') or email_doc.get('returnpath') or '', 'fromemail', True) if node.get('type')=='send_postmark' else _preflight_email_address(email_doc.get('returnpath') or '', 'returnpath', True))
     if returnpath_error is not None:
         node_result["errors"].append(returnpath_error)
     fromemail_error = _preflight_email_address(email_doc.get("fromemail") or "", "fromemail", False)
@@ -3120,12 +3147,8 @@ def _automation_email_preflight(
         )
 
     try:
-        validate_sender_domains(
-            db,
-            cid,
-            email_doc.get("fromemail") or email_doc.get("returnpath"),
-            email_doc.get("returnpath"),
-        )
+        if node.get('type')!='send_postmark' and node.get('delivery_service')!='postmark':
+            validate_sender_domains(db,cid,email_doc.get('fromemail') or email_doc.get('returnpath'),email_doc.get('returnpath'))
     except falcon.HTTPError as e:
         node_result["errors"].append(
             _automation_preflight_message(
@@ -3149,9 +3172,9 @@ def _automation_send_email_preflight(db: DB, cid: str, automation: JsonObj, mode
     send_nodes = [
         (index, node)
         for index, node in enumerate(nodes)
-        if node.get("type") == "send_email"
+        if node.get('type') in ('send_email','send_postmark','send_ntfy')
     ]
-    route = _automation_preflight_route(db, cid) if send_nodes else {}
+    route = _automation_preflight_route(db, cid) if any(n.get('type')=='send_email' and n.get('delivery_service','edcom')=='edcom' for _,n in send_nodes) else {}
     result: JsonObj = {
         "automation_id": automation.get("id"),
         "mode": mode,
@@ -3179,7 +3202,18 @@ def _automation_send_email_preflight(db: DB, cid: str, automation: JsonObj, mode
             )
         )
     for index, node in send_nodes:
-        node_result = _automation_email_preflight(db, cid, automation["id"], node, index + 1, draft=mode == "draft")
+        node_result = (_automation_email_preflight(db,cid,automation['id'],node,index+1,draft=mode=='draft') if node['type'] in ('send_email','send_postmark') else
+            {'node_id':node['id'],'step':index+1,'label':node.get('label'),'type':'send_ntfy','errors':[],'warnings':[]})
+        provider='ntfy' if node['type']=='send_ntfy' else ('postmark' if node['type']=='send_postmark' else node.get('delivery_service','edcom'))
+        if provider in ('ntfy','postmark'):
+            from .automation_providers import connection,validate_notification
+            try:
+                row,_=connection(db,cid,provider,node.get('provider_connection_id'),node.get('provider_connection_context') if mode=='published' else None)
+                if provider=='ntfy':validate_notification(node,row[2])
+                node_result.update(delivery_provider=provider,provider_connection_id=row[0],provider_connection_revision=row[1])
+                node_result['warnings'].append(_automation_preflight_message('warning','provider_acceptance_only','Provider acceptance is recorded separately from delivery or device receipt. No provider message is sent by this check.'))
+            except falcon.HTTPError as exc:
+                node_result['errors'].append(_automation_preflight_message('error','provider_connection_unavailable',exc.description or exc.title))
         result["nodes"].append(node_result)
         result["errors"].extend(node_result["errors"])
         result["warnings"].extend(node_result["warnings"])
@@ -3294,7 +3328,7 @@ def _retry_after_blocks_processing(value: object, now: datetime) -> bool:
 
 
 def _automation_failure_is_retryable(error: falcon.HTTPError) -> bool:
-    return error.title in ("Error sending automation email", "Automation email send pending")
+    return error.title in ("Error sending automation email", "Automation email send pending", "Automation provider temporarily unavailable")
 
 
 def _automation_failure_class(error: falcon.HTTPError, retryable: bool) -> str:
@@ -3340,7 +3374,8 @@ def _automation_failure_update(
             release_status = "failed"
         else:
             release_status = original_status
-            retry_after = (datetime.utcnow() + AUTOMATION_RETRY_BACKOFFS[retry_count - 1]).isoformat() + "Z"
+            delay=max(AUTOMATION_RETRY_BACKOFFS[retry_count-1],timedelta(seconds=min(86400,max(0,_safe_int(getattr(error,'provider_retry_after',0),0)))))
+            retry_after = (datetime.utcnow() + delay).isoformat() + "Z"
 
     update = {
         "last_error": {
@@ -4520,7 +4555,7 @@ def _publish_review(automation: JsonObj) -> JsonObj:
     }
 
 
-MOVABLE_NODE_TYPES = {"add_tag", "remove_tag", "add_to_list", "remove_from_list", "send_email", "wait_duration", "wait_calendar"}
+MOVABLE_NODE_TYPES = {"add_tag", "remove_tag", "add_to_list", "remove_from_list", "send_email", "send_postmark", "send_ntfy", "wait_duration", "wait_calendar"}
 
 
 def _move_placement(nodes: List[JsonObj], node_id: str) -> JsonObj:
@@ -5945,6 +5980,7 @@ class AutomationHistory(object):
                     "throttled": step_run.get("throttled"),
                     "throttle_reason": step_run.get("throttle_reason"),
                     "email_delivery_status": step_run.get("email_delivery_status"),
+                    **{key:step_run.get(key) for key in ('delivery_provider','provider_attempt_state','provider_connection_id','provider_connection_revision','provider_message_id','delivery_confirmed','provider_delivery_status','device_receipt_confirmed','provider_duplicate_avoided','provider_error_code')},
                     "suppressed": step_run.get("suppressed"),
                     "suppression_reason": step_run.get("suppression_reason"),
                     "published_revision": step_run.get("published_revision"),
@@ -6393,7 +6429,9 @@ def _run_next_automation_enrolment(
 
         node = nodes[node_index]
         node_type = node.get("type")
-        if node_type not in ("add_tag", "remove_tag", "add_to_list", "remove_from_list", "enrol_automation", "remove_automation", "wait_duration", "wait_calendar", "if_has_tag", "if_missing_tag", "if_conditions", "if_opened_email", "if_clicked_email", "go_to", "send_email", "exit", "split_traffic", "unsubscribe_contact"):
+        if node_type=='send_postmark':
+            node=copy.deepcopy(node);node['delivery_service']='postmark';node_type='send_email'
+        if node_type not in ("add_tag", "remove_tag", "add_to_list", "remove_from_list", "enrol_automation", "remove_automation", "wait_duration", "wait_calendar", "if_has_tag", "if_missing_tag", "if_conditions", "if_opened_email", "if_clicked_email", "go_to", "send_email", "exit", "split_traffic", "unsubscribe_contact", "send_ntfy"):
             raise falcon.HTTPBadRequest(
                 title="Unsupported automation node",
                 description=(
@@ -6842,6 +6880,11 @@ def _run_next_automation_enrolment(
                 "current_node_id": target_node_id,
                 "modified": now,
             }
+        elif node_type == 'send_ntfy':
+            from .automation_providers import execute as provider_execute
+            success_data.update(provider_execute(db,cid,id,enrolment,claim_token,node,run_id))
+            success_data['action']='send_ntfy'
+            enrolment_update={'status':'ready','current_node_id':nodes[node_index+1]['id'],'modified':now} if node_index+1<len(nodes) else {'status':'completed','modified':now}
         elif node_type == "send_email":
             automation_email_id = node.get("automation_email_id")
             automation_email = _automation_email_obj(email_publications.live_row(db,cid,id,automation_email_id))
@@ -6860,10 +6903,13 @@ def _run_next_automation_enrolment(
             sent = False
             throttled = False
             if suppression_reason is None:
-                fromname, fromemail, returnpath, replyto = _automation_email_sender(automation_email)
+                sender_doc=automation_email
+                if node.get('delivery_service')=='postmark':
+                    sender_doc={**automation_email,'returnpath':automation_email.get('fromemail') or automation_email.get('returnpath')}
+                fromname, fromemail, returnpath, replyto = _automation_email_sender(sender_doc)
 
-                route = _automation_execution_route(db, cid)
-                route_id = route["id"]
+                route = None if node.get('delivery_service')=='postmark' else _automation_execution_route(db, cid)
+                route_id = route['id'] if route else None
 
                 imagebucket = os.environ["s3_imagebucket"]
                 oldcid = db.get_cid()
@@ -6890,54 +6936,68 @@ def _run_next_automation_enrolment(
                     assignment = db.single("select data->'subject_assignment' from automation_step_runs where cid=%s and id=%s", cid, run_id)
                     if assignment:
                         subject = assignment["subject"]
-                    try:
-                        send_backend_mail(
-                            db,
-                            cid,
-                            route,
-                            html,
-                            fromaddr,
-                            returnpath,
-                            fromdomain,
-                            replyto,
-                            recipient_email,
-                            recipient_email,
-                            subject,
-                            campid=run_id,
-                            source_type="automation",
-                            source_id=id,
-                            source_ids={
-                                "automation_id": id,
-                                "automation_email_id": automation_email_id,
-                                "enrolment_id": enrolment_id,
-                                "node_id": current_node_id,
-                                "step_run_id": run_id,
-                                "published_revision": automation.get("published_revision"),
-                            },
-                            metadata={
-                                "automation_id": id,
-                                "automation_email_id": automation_email_id,
-                                "enrolment_id": enrolment_id,
-                                "node_id": current_node_id,
-                                "step_run_id": run_id,
-                                "published_revision": automation.get("published_revision"),
-                            },
-                        )
-                        sent = True
-                        subject_tests.outcome(db, cid, run_id, "accepted")
-                        _patch_step_run(db, cid, run_id, {"email_delivery_status": "accepted", "email_sent_at": _utc_now()})
-                    except MailNotSentError as e:
-                        subject_tests.outcome(db, cid, run_id, "not_sent")
-                        _patch_step_run(db, cid, run_id, {"email_delivery_status": "not_sent"})
-                        raise falcon.HTTPBadRequest(title="Error sending automation email", description=str(e))
-                    except Exception as e:
-                        subject_tests.outcome(db, cid, run_id, "uncertain")
-                        _patch_step_run(db, cid, run_id, {"email_delivery_status": "uncertain"})
-                        log.warning("Error sending automation email: %s", e)
-                        raise falcon.HTTPBadRequest(
-                            title="Automation email delivery uncertain",
-                            description="The send outcome could not be confirmed. This enrolment is held to avoid a duplicate email. Review the delivery before retrying.",
-                        )
+                    if node.get('delivery_service')=='postmark':
+                        from .automation_providers import execute as provider_execute
+                        try:
+                            provider_outcome=provider_execute(db,cid,id,enrolment,claim_token,node,run_id,
+                                email={'html':html,'subject':subject,'fromaddr':fromaddr,'replyto':replyto})
+                        except falcon.HTTPError:
+                            state=db.single("select data->>'email_delivery_status' from automation_step_runs where cid=%s and id=%s",cid,run_id)
+                            subject_tests.outcome(db,cid,run_id,'uncertain' if state=='uncertain' else 'not_sent')
+                            raise
+                        success_data.update(provider_outcome)
+                        sent=bool(provider_outcome.get('sent'))
+                        subject=provider_outcome.get('subject',subject)
+                        subject_tests.outcome(db,cid,run_id,'accepted' if sent else 'not_sent')
+                    else:
+                        try:
+                            send_backend_mail(
+                                db,
+                                cid,
+                                route,
+                                html,
+                                fromaddr,
+                                returnpath,
+                                fromdomain,
+                                replyto,
+                                recipient_email,
+                                recipient_email,
+                                subject,
+                                campid=run_id,
+                                source_type="automation",
+                                source_id=id,
+                                source_ids={
+                                    "automation_id": id,
+                                    "automation_email_id": automation_email_id,
+                                    "enrolment_id": enrolment_id,
+                                    "node_id": current_node_id,
+                                    "step_run_id": run_id,
+                                    "published_revision": automation.get("published_revision"),
+                                },
+                                metadata={
+                                    "automation_id": id,
+                                    "automation_email_id": automation_email_id,
+                                    "enrolment_id": enrolment_id,
+                                    "node_id": current_node_id,
+                                    "step_run_id": run_id,
+                                    "published_revision": automation.get("published_revision"),
+                                },
+                            )
+                            sent = True
+                            subject_tests.outcome(db, cid, run_id, "accepted")
+                            _patch_step_run(db, cid, run_id, {"email_delivery_status": "accepted", "email_sent_at": _utc_now()})
+                        except MailNotSentError as e:
+                            subject_tests.outcome(db, cid, run_id, "not_sent")
+                            _patch_step_run(db, cid, run_id, {"email_delivery_status": "not_sent"})
+                            raise falcon.HTTPBadRequest(title="Error sending automation email", description=str(e))
+                        except Exception as e:
+                            subject_tests.outcome(db, cid, run_id, "uncertain")
+                            _patch_step_run(db, cid, run_id, {"email_delivery_status": "uncertain"})
+                            log.warning("Error sending automation email: %s", e)
+                            raise falcon.HTTPBadRequest(
+                                title="Automation email delivery uncertain",
+                                description="The send outcome could not be confirmed. This enrolment is held to avoid a duplicate email. Review the delivery before retrying.",
+                            )
 
             success_data.update(
                 {
@@ -6950,8 +7010,8 @@ def _run_next_automation_enrolment(
                     "sent": sent,
                     "throttled": throttled,
                     "throttle_reason": "same_email_sent_within_24_hours" if throttled else None,
-                    "suppressed": suppression_reason is not None,
-                    "suppression_reason": suppression_reason,
+                    "suppressed": success_data.get("suppressed",suppression_reason is not None),
+                    "suppression_reason": success_data.get("suppression_reason",suppression_reason),
                 }
             )
 
@@ -6971,6 +7031,8 @@ def _run_next_automation_enrolment(
                 "status": "exited",
                 "modified": now,
             }
+        if 'provider_action_sequence' in success_data:
+            enrolment_update['provider_action_sequence']=success_data['provider_action_sequence']
         enrolment_update["transitions_without_wait"] = transitions + 1
         # A wait's start and completion are one visit; only a real delay resets
         # local and inherited visit history, never an expired/skipped wait.

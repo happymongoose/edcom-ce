@@ -11,7 +11,7 @@ from check_ui_browser import LocalFrontend
 from audit_ui_routes import inventory
 
 GEOMETRY=r'''() => {
- const visible=e=>{const r=e.getBoundingClientRect(),s=getComputedStyle(e);return r.width>0&&r.height>0&&s.visibility!=='hidden'&&s.display!=='none';};
+ const visible=e=>{const closed=e.closest('details:not([open])');const summary=closed&&closed.querySelector(':scope > summary');if(closed&&e!==closed&&(!summary||!summary.contains(e)))return false;const r=e.getBoundingClientRect(),s=getComputedStyle(e);return r.width>0&&r.height>0&&s.visibility!=='hidden'&&s.display!=='none';};
  const inScroll=e=>{for(let p=e.parentElement;p&&p!==document.body;p=p.parentElement){const s=getComputedStyle(p);if(/auto|scroll/.test(s.overflowX)&&p.scrollWidth>p.clientWidth+2)return true;}return false;};
  const name=e=>(e.getAttribute('aria-label')||e.innerText||e.getAttribute('placeholder')||e.id||e.tagName).replace(/https?:\/\/\S+/g,'[url]').slice(0,100);
  const box=e=>{const r=e.getBoundingClientRect();return {x:Math.round(r.x),y:Math.round(r.y+scrollY),w:Math.round(r.width),h:Math.round(r.height)};};
