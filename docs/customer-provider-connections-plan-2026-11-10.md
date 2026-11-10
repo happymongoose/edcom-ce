@@ -1,6 +1,6 @@
 # Customer Postmark and ntfy connections and automation actions
 
-Prepared 10 November 2026. Status: stage 1 deployed and browser acceptance completed on 10 November; stage 2 implementation is complete and its release checks are in progress. Customer credentials have been entered; authentication and explicitly authorised diagnostic delivery succeeded for both providers, and the owner confirmed both arrivals with the email in Inbox. Owner requests two separately delivered stages. The additional Unsubscribe contact node and Edit email draft spacing fix are bundled with stage 1. Preserve unrelated documentation. Release evidence is in [stage 1 acceptance](customer-connections-stage1-acceptance-2026-11-10.md).
+Prepared 10 November 2026. Status: stage 1 deployed and browser acceptance completed on 10 November; stage 2 is deployed and its required engineering, recovery, asset, live worker and browser acceptance checks are complete. Customer credentials have been entered; authentication and explicitly authorised diagnostic delivery succeeded for both providers, and the owner confirmed both arrivals with the email in Inbox. Owner requests two separately delivered stages. The additional Unsubscribe contact node and Edit email draft spacing fix are bundled with stage 1. Preserve unrelated documentation. Release evidence is in [stage 1 acceptance](customer-connections-stage1-acceptance-2026-11-10.md).
 
 ## Outcome and scope
 
@@ -166,3 +166,8 @@ Optional Postmark feedback is configured through Connections → Webhook setup. 
 The additional spacing audit covers all 129 inventoried SPA routes at 1440px and 390px. Fixes share consistent wrapped button rows and toolbar/modal/pagination spacing while preserving deliberately joined control groups. Targeted controls include segment rules, image pagination, contact list actions, email editor toolbars, connection actions and automation graph/enrolment controls. Closed disclosure contents are excluded from visible geometry measurements.
 
 Release evidence must record final complete backend/frontend results, immutable asset validation and all-route capture review, isolated provider browser save/readback, exact live release/backup restoration receipts, connected Chrome journeys and owned live automation acceptance. Received raw MIME/DKIM and optional live Postmark feedback remain separate evidence gates; diagnostic Inbox receipt alone does not establish them. No real customer journey is published as part of deployment.
+
+
+## Stage 2 completion
+
+Release `0177a7a99e735363642b767048dd644e46b2b410` is live. The final suite passed 3,024 backend and 757 frontend tests; 129 routes were checked at desktop and mobile widths, with additional menu/dialog and connected Chrome journeys. Actual normal workers accepted one owned Postmark email and one ntfy notification, with durable counter/history reconciliation and the test workflow archived afterward. See [stage 2 acceptance and limits](customer-provider-actions-stage2-acceptance-2026-11-10.md) for encrypted backup/restore, exact assets, preservation and provider-feedback/browser-extension evidence. Optional webhook configuration remains a deliberate customer action in Postmark.

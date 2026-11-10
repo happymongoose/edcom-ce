@@ -1,5 +1,5 @@
 """Read-only, local all-route button geometry audit using the existing role fixtures."""
-import json,os
+import json,os,sys
 from pathlib import Path
 import audit_ui_visual as audit
 
@@ -42,4 +42,9 @@ audit.GEOMETRY=BUTTONS.replace('ORIGINAL', '('+original+')')
 if __name__=='__main__':
  auth=json.loads(Path('/results/edcom-ui-button-admin.json').read_text());assert auth['local_only'] and auth['username'].endswith('@fixture.invalid')
  os.environ['EDCOM_UI_ADMIN_EMAIL']=auth['username'];os.environ['EDCOM_UI_ADMIN_PASSWORD']=auth['password']
- audit.main()
+ if '--states' in sys.argv:
+  sys.argv.remove('--states')
+  import audit_ui_states as states
+  states.GEOMETRY=audit.GEOMETRY
+  states.main()
+ else:audit.main()
