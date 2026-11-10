@@ -9,6 +9,7 @@ s=socketserver.ThreadingTCPServer(('127.0.0.1',3000),LocalFrontend);s.daemon_thr
 out=Path('/results/edcom-block-tags-browser'+('-immutable' if os.getenv('IMMUTABLE') else ''));out.mkdir(exist_ok=True)
 with sync_playwright() as p:
  b=p.chromium.launch(args=['--disable-dev-shm-usage']);page=b.new_page(viewport={'width':1600,'height':1000});errors=[];failed=[]
+ page.set_default_timeout(15000)
  page.on('pageerror',lambda e:errors.append(str(e)));page.on('requestfailed',lambda r:failed.append(r.url.split('?')[0]))
  page.goto('http://localhost:3000/login');page.get_by_label('Email Address',exact=True).fill(f['username']);page.get_by_label('Password',exact=True).fill(f['password']);page.get_by_role('button',name='Login',exact=True).click();expect(page.locator('#workspace-main')).to_be_visible()
  auth=page.request.post('http://localhost:3000/api/login',data={'username':f['username'],'password':f['password']}).json();headers={'X-Auth-UID':auth['uid'],'X-Auth-Cookie':auth['cookie']}
@@ -21,7 +22,7 @@ with sync_playwright() as p:
  page.goto('http://localhost:3000'+path)
  editor=page.locator('.public-DraftEditor-content').first;expect(editor).to_be_visible();editor.click();page.keyboard.press('Control+a')
  page.get_by_role('button',name='Add or edit link',exact=True).filter(visible=True).first.click()
- dialog=page.get_by_role('dialog');expect(dialog.get_by_label('Tags to add on click')).to_be_visible()
+ dialog=page.locator('.ed-block-link-modal');expect(dialog.get_by_label('Tags to add on click')).to_be_visible()
  dialog.locator('#url').fill('https://example.com/owned-block');dialog.get_by_label('Tags to add on click').fill('VIP, interested');dialog.get_by_label('Tags to remove on click').fill('pending')
  dialog.get_by_role('button',name='OK',exact=True).click()
  anchor=page.locator('.classic-text-content a[href="https://example.com/owned-block"]');expect(anchor).to_have_attribute('data-edcom-add-tags','["vip","interested"]')
@@ -40,13 +41,15 @@ with sync_playwright() as p:
  dialog.get_by_role('button',name='OK',exact=True).click();page.set_viewport_size({'width':1366,'height':844})
  # Image and button links use the same dialog and must compile the same rules.
  for target in ('owned-image','owned-button'):
+  page.get_by_role('tab',name='Compose',exact=True).click()
   if target=='owned-image':page.get_by_alt_text('Owned normal image',exact=True).click()
-  else:page.get_by_text('Owned button',exact=True).filter(visible=True).click()
+  else:
+   target_button=page.get_by_text('Owned button',exact=True).filter(visible=True);target_button.evaluate('el=>el.scrollIntoView({block:"center"})');target_button.click()
   page.get_by_role('button',name='Add or edit link',exact=True).filter(visible=True).first.click()
-  dialog.get_by_label('Tags to add on click').fill(target+' clicked');dialog.get_by_label('Tags to remove on click').fill('')
+  dialog.get_by_label('Tags to remove on click').fill('')
   # Tag names follow existing EDCOM rules, which do not accept hyphens.
   dialog.get_by_label('Tags to add on click').fill(target.replace('-',' ')+' clicked')
-  dialog.get_by_role('button',name='OK',exact=True).click()
+  dialog.get_by_role('button',name='OK',exact=True).click();expect(dialog).not_to_be_visible();print('PASS image/button rule edit',target,flush=True)
  page.get_by_role('button',name='Save',exact=True).click();expect(page.get_by_text('All changes saved',exact=True)).to_be_visible()
  r=page.request.get('http://localhost:3000/api/studio/automations/'+auto+'/emails/'+email,headers=headers);assert r.ok;stored=r.json();assert stored['parts'][0]['content']['entityMap']['0']['data']['addTags']==['vip','interested'];assert 'data-edcom-add-tags' in stored['parts'][0]['html'];assert stored['parts'][1]['addTags']==['owned image clicked'];assert stored['parts'][2]['addTags']==['owned button clicked'];assert all('data-edcom-add-tags' in part['html'] for part in stored['parts'])
  page.reload();expect(page.locator('.public-DraftEditor-content').first).to_be_visible();expect(page.locator('.classic-text-content a[href="https://example.com/owned-block"]')).to_have_attribute('data-edcom-add-tags','["vip","interested"]')
