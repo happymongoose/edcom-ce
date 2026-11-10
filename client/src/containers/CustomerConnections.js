@@ -97,6 +97,7 @@ export default class CustomerConnections extends Component {
   componentDidUpdate(previous){if(identity(previous)!==identity(this.props))this.load();}
   componentWillUnmount(){this.alive=false;this.generation+=1;}
   load=async()=>{
+    if(this.props.user && this.props.user.admin && !this.props.loggedInImpersonate)return;
     const generation=++this.generation;
     try{
       const {data}=await axios.get('/api/customer-connections',{headers:headers(this.props)});

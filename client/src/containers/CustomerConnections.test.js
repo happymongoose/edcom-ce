@@ -60,3 +60,6 @@ it('disables save when encryption is unavailable and keeps provider settings off
  data.encryption_ready=false;render();await tick();expect(root.textContent).toContain('Secure credential storage is unavailable');expect(form('postmark').querySelector('button[type="submit"]').disabled).toBe(true);
  expect(visibleDestinations({user:{admin:true}}).some(x=>x[2]==='/settings/connections')).toBe(false);expect(visibleDestinations({user:{admin:true},loggedInImpersonate:'owned'}).some(x=>x[2]==='/settings/connections')).toBe(true);
 });
+it('keeps a valid administrator session out of customer-only credential requests',async()=>{
+ props={...props,user:{admin:true}};render();await tick();expect(axios.get).not.toHaveBeenCalled();expect(root.textContent).toContain('Use Login as Customer');expect(root.querySelector('input')).toBe(null);
+});
