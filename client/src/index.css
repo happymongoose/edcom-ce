@@ -1,1 +1,59 @@
 
+/* Shared content disclosures. The account menu has its own menu styling. */
+body details:not(.ed-account) {
+  margin-bottom: 16px;
+  text-align: left;
+}
+
+body details:not(.ed-account) > summary {
+  position: relative;
+  display: block;
+  min-height: 44px;
+  padding: 12px 16px 12px 42px;
+  border: 1px solid #bdc7d4;
+  border-radius: 8px;
+  background: #f3f6fb;
+  color: #17212b;
+  font-weight: 600;
+  line-height: 22px;
+  text-decoration: none;
+  overflow-wrap: anywhere;
+  cursor: pointer;
+  list-style: none;
+}
+
+body details:not(.ed-account) > summary::-webkit-details-marker {
+  display: none;
+}
+
+body details:not(.ed-account) > summary::before {
+  content: '';
+  position: absolute;
+  left: 18px;
+  top: 18px;
+  width: 8px;
+  height: 8px;
+  border-right: 2px solid currentColor;
+  border-bottom: 2px solid currentColor;
+  transform: rotate(-45deg);
+}
+
+body details:not(.ed-account) > summary:hover {
+  background: #e8efff;
+  border-color: #7d8999;
+}
+
+body details:not(.ed-account) > summary:focus-visible {
+  outline: 3px solid #1d4ed8;
+  outline-offset: 2px;
+}
+
+body details:not(.ed-account)[open] > summary {
+  margin-bottom: 16px;
+  background: #e8efff;
+  border-color: #7d8999;
+}
+
+body details:not(.ed-account)[open] > summary::before {
+  transform: rotate(45deg);
+}

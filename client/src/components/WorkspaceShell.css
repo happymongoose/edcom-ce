@@ -75,7 +75,6 @@
 .ed-automation-state { background:#fff; border:1px solid #dee3ea; border-radius:12px; padding:20px; text-align:left; margin-bottom:20px; }
 .ed-automation-state p { color:#52606d; margin:8px 0 0; }
 .ed-journey-emails { text-align:left; margin-bottom:20px; }
-.ed-journey-emails summary { min-height:40px; cursor:pointer; font-weight:500; }
 .ed-workspace .automation-visual-card { border-radius:12px !important; box-shadow:none !important; }
 .ed-workspace .automation-node-drawer .modal-content { background:#fff; }
 .ed-chart { min-width:0; max-width:100%; margin-bottom:24px; }

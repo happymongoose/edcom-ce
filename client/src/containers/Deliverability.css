@@ -12,7 +12,6 @@
 .deliverability-finding pre { max-height: 240px; overflow: auto; margin-top: 10px; white-space: pre-wrap; overflow-wrap: anywhere; }
 .deliverability-ack { display: flex; gap: 10px; margin-top: 14px; }
 .deliverability-run-note { font-size: 13px; }
-.deliverability-page details summary { cursor: pointer; text-decoration: underline; }
 @media (max-width: 640px) {
  .deliverability-timing { display: block; }
  .deliverability-timing dd { margin-bottom: 12px; }
