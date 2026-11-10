@@ -24,3 +24,22 @@ Do not save the original MAT leader email, which the owner is editing on another
 ## Compatibility and recovery review
 
 No migration, transport contract, queue shape or storage format change. Archive flags and restart provenance are additive JSON fields. Archived published journeys are paused using the existing representation, so older workers remain stopped. A rollback's older list UI may display archived journeys as paused; avoid manually resuming them until restored. Existing subject assignments keep their original experiment/variant identities; new experiments use the existing collecting/archived states. New API routes and optional list filters are additive. Hashed frontend assets must be staged and retained alongside fallback assets before activation; retain the immediate previous release and verified encrypted backup.
+
+## Final local candidate evidence
+
+Candidate `fdb9a4703377ce7edbcc679063ac84ae1c84e7f2`:
+
+- Complete backend: **2,952 passed**, five warnings, 222.56 seconds; disposable isolated PostgreSQL/Redis and no real delivery.
+- Complete frontend: **66 suites / 732 tests passed**, 102.623 seconds.
+- Development and immutable browser runs both verified eight middle/lower deletions with exact surviving order, save/API readback/reload, removal of a referenced last action and its Go to/End, archive/list/direct-route/restore without publication, body/preheader edits during a collecting experiment, and restart with unchanged subject/allocation/settings and empty new statistics. Both reports contain zero page errors and zero failed requests.
+- Immutable nginx image `sha256:b59f1c359225890b26a10d928e646b6b796fbfdee5ddb8d35023189c9ce26992`: 27 candidate and 27 fallback assets inventoried; 23 previous static files preserved. HTTPS verified 25 runtime assets and missing-static 404s for candidate and fallback before and after activation. Runtime user 101:101, read-only root, all capabilities dropped, native Linux shared volumes.
+- Connected Chrome independently checked administrator direct-route denial, selected the exact synthetic customer, entered impersonation, archived through Actions and confirmation, observed Archived (1), opened the read-only direct route, restored to Draft/not published, and exited to administration. Normal archive screen rendering was visually inspected. No unrelated admin actions were submitted.
+- Original live named testing draft was independently read as 21 nodes, zero enrolments/runs, seven emails before activation. Its owned unpublished clone `7doJTgcR2KQFgsraCRQDdh` is reserved for live acceptance. Original node digest: `667c50c5ffb7cef5b518c1f144175243`.
+
+## Staged server checkpoint
+
+The exact committed candidate was uploaded and reached `tested_build`, including isolated migrated-runtime compatibility. Live baseline remains `de444b4caeb2bb0706fe177232b8af73e7601af2`; no activation has been submitted. Compatibility review is tied to the planner's baseline fingerprint, separate from that source commit.
+
+Automatic approval review stopped the normal backup command before execution because authorization for encrypted production database/private-file export to configured pCloud storage was not explicit enough in this conversation. An explicit question is pending. Do not activate, bypass the backup gate, or infer approval from time elapsed. The pre-deployment backup and final live acceptance remain open until that approval arrives.
+
+The owned unpublished live copy has its own copied email `N65JfV8zsYetqjdAyuWN3v`, prepared with two clearly marked UI acceptance subjects and zero sends; its experiment says “Not started — waiting for first eligible send”. The original email was not saved. This fixture will exercise the already-running-test upgrade path after activation.
