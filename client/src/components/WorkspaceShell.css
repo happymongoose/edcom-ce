@@ -338,3 +338,4 @@ body:has(.ed-workspace) .modal .ed-button-row + .help-block { margin-top:12px; }
 .ed-workspace .title-page .buttons-container .list-inline > li > span > .btn,
 .ed-workspace .title-page .buttons-container .list-inline > li > span > .btn-group { margin:0; }
 .ed-workspace .ed-button-row > label { margin-bottom:0; }
+.ed-workspace .ed-chart-data + p { margin-top:12px; }
