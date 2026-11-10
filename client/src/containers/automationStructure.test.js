@@ -215,3 +215,35 @@ it('renders nested conditions with bounded, unique cards for converging paths', 
   const limited = automationWorkflowPreviewFlow(nodes, {maxDepth: 2});
   expect(limited.branch.lanes[0].blocks[0].branch.lanes[0].blocks[0].warning).toBe(true);
 });
+
+it('bypasses a deleted action for every incoming branch and jump without orphaning the continuation',()=>{
+ const nodes=[branch('if','a','a'),{id:'jump',type:'go_to',target_node_id:'a'},wait('a'),wait('next'),exit('end')];
+ const next=removeStep(nodes,'a',undefined,create);
+ expect(next.map(node=>node.id)).toEqual(['if','jump','next','end']);
+ expect(next[0].yes_node_id).toBe('next');expect(next[0].no_node_id).toBe('next');expect(next[1].target_node_id).toBe('next');
+ expect(next[2]).toBe(nodes[3]);
+});
+it('deletes a final referenced action by ending its path instead of demanding another action',()=>{
+ const nodes=[{id:'jump',type:'go_to',target_node_id:'last'},wait('last')];
+ const next=removeStep(nodes,'last','',create);
+ expect(next).toHaveLength(2);expect(next[1].type).toBe('exit');expect(next[0].target_node_id).toBe(next[1].id);
+ const withoutJump=removeStep(next,'jump','',create);
+ expect(withoutJump).toEqual([next[1]]);
+ expect(removeStep(withoutJump,withoutJump[0].id,'',create)).toEqual([]);
+});
+it('removes a Go to without falling into a different path or creating another Go to by default',()=>{
+ const nodes=[wait('before'),{id:'jump',type:'go_to',target_node_id:'shared'},wait('other'),exit('other-end'),wait('shared'),exit('end')];
+ const next=removeStep(nodes,'jump','',create);
+ expect(next.map(node=>node.type)).toEqual(['wait_duration','exit','wait_duration','exit','wait_duration','exit']);
+ expect(next.slice(2)).toEqual(nodes.slice(2));
+ expect(next.some(node=>node.type==='go_to')).toBe(false);
+});
+it('reuses an adjacent ending and retains the original three-argument boundary guard',()=>{
+ const nodes=[wait('a'),exit('end'),wait('other')];
+ expect(()=>removeStep(nodes,'end','')).toThrow(/boundary/);
+ const next=removeStep(nodes,'end','',create);expect(next[1].type).toBe('exit');expect(next[1].id).not.toBe('end');expect(next[2]).toBe(nodes[2]);
+});
+it('rejects a self replacement before creating a boundary and preserves the original graph',()=>{
+ const nodes=[wait('a'),{id:'jump',type:'go_to',target_node_id:'end'},wait('other'),exit('end')];
+ const snapshot=JSON.stringify(nodes);expect(()=>removeStep(nodes,'jump','jump',create)).toThrow(/different replacement/);expect(JSON.stringify(nodes)).toBe(snapshot);
+});

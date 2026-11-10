@@ -43,3 +43,18 @@ it('adds a challenger without modifying tested subjects', async () => {rows = [f
 it('can seed the next experiment with the previous winning control', async () => {const t = fixture(); t.status = 'selected'; t.winner_id = 'b'; rows = [t]; await mount(); click(button(root, 'Use previous winner as control')); expect(root.querySelector('[aria-label="Test subject 1"]').value).toBe('Challenger');});
 
 it('uses singular hour for a one-hour experiment', async () => {const t = fixture(); t.hours = 1; rows = [t]; await mount(); expect(root.textContent).toContain('1 hour · Winner by'); expect(root.textContent).not.toContain('1 hours');});
+
+it('restarts only after confirmation and save, preserving subjects on the server', async () => {
+  rows = [fixture()]; await mount(); click(button(root, 'Restart test')); await tick();
+  expect(dialog().textContent).toContain('same subjects, weights');
+  expect(axios.post).not.toHaveBeenCalled();
+  click(button(dialog(), 'Confirm')); await tick();
+  expect(saved).toHaveBeenCalled();
+  expect(axios.post.mock.calls[0][1]).toEqual({action:'restart', experiment_id:'experiment',version:3});
+});
+it('does not restart after a failed save or cancel', async () => {
+  rows = [fixture()]; saved.mockImplementation(()=>Promise.resolve(false)); await mount();
+  click(button(root, 'Restart test')); await tick(); click(button(dialog(), 'Confirm')); await tick();
+  expect(axios.post).not.toHaveBeenCalled(); click(button(dialog(),'Cancel')); await tick();
+  expect(root.textContent).toContain('Control'); expect(root.textContent).toContain('Challenger');
+});

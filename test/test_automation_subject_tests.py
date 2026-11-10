@@ -509,14 +509,14 @@ class TestAutomationSubjectTests(test_base.TestBase):
         a.check_automation_subject_tests()
         self.assertEqual(self.current()["winner_id"], t["control_id"])
 
-    def test_live_content_locked_but_name_edit_allowed(self):
+    def test_live_body_and_name_edits_allowed_during_test(self):
         self.start()
         path = "/api/automations/" + self.a + "/emails/" + self.e
         self.assertEqual(
             self.simulate_patch(
                 path, json={"rawText": "changed body"}, headers=self.headers()
             ).status_code,
-            400,
+            200,
         )
         self.assertEqual(
             self.simulate_patch(
@@ -798,3 +798,54 @@ class TestAutomationSubjectTests(test_base.TestBase):
         d = self.migrate_gate({"action": "exit"})
         self.assertEqual(d["status"], "exited")
         self.assertEqual(d["current_node_id"], "send")
+
+    def test_preheader_edit_allowed_during_collecting_and_observing(self):
+        t = self.start()
+        path = '/api/automations/' + self.a + '/emails/' + self.e
+        for status in ('collecting', 'observing'):
+            t['status'] = status
+            ab.save(self.db, self.cid, t)
+            result = self.simulate_patch(path, json={'preheader': 'Updated ' + status}, headers=self.headers())
+            self.assertEqual(result.status_code, 200, result.text)
+            self.assertEqual(self.user_get(path)['preheader'], 'Updated ' + status)
+            self.assertEqual(self.current(), t)
+            result = self.simulate_patch(path, json={'rawText':'Changed body '+status}, headers=self.headers())
+            self.assertEqual(result.status_code, 200, result.text)
+            self.assertEqual(self.user_get(path)['rawText'], 'Changed body '+status)
+            for field, value in [('fromemail', 'other@example.invalid')]:
+                result = self.simulate_patch(path, json={field:value}, headers=self.headers())
+                self.assertEqual(result.status_code, 400, result.text)
+
+    def test_restart_preserves_subjects_and_settings_but_keeps_old_results_separate(self):
+        t = self.start(maximum_sends=1, hours=12, metric='or', variants=[
+            {'subject':'Original A', 'weight':70}, {'subject':'Original B', 'weight':30}])
+        self.execute_step(self.enrol())
+        waiting = self.enrol()
+        self.execute_step(waiting)
+        current = self.current()
+        old_sends = copy.deepcopy(self.sends())
+        self.assertEqual(current['status'], 'observing')
+        self.user_post('/api/automations/' + self.a + '/pause')
+        request = {'action':'restart', 'experiment_id':current['id'], 'version':current['version']}
+        result = self.request(request)
+        self.assertEqual(result.status_code, 200, result.text)
+        fresh = result.json
+        self.assertNotEqual(fresh['id'], current['id'])
+        self.assertEqual([(v['subject'],v['weight']) for v in fresh['variants']], [('Original A',70),('Original B',30)])
+        self.assertEqual((fresh['maximum_sends'],fresh['hours'],fresh['metric']), (1,12,'or'))
+        self.assertEqual(fresh['status'], 'collecting')
+        self.assertNotIn('deadline', fresh)
+        self.assertNotIn('winner_id', fresh)
+        self.assertEqual(self.sends(), old_sends)
+        self.assertTrue(all(v['assigned']==0 for v in ab.statistics(self.db,self.cid,fresh)))
+        old = self.db.single('select data from automation_subject_tests where cid=%s and id=%s',self.cid,current['id'])
+        self.assertEqual(old['status'], 'archived')
+        self.assertEqual(old['restarted_as'], fresh['id'])
+        paused = self.db.single('select data from automation_enrolments where cid=%s and id=%s',self.cid,waiting['id'])
+        self.assertEqual(paused['status'], 'paused_ready')
+        self.assertIsNone(paused.get('subject_gate'))
+        self.assertIsNone(paused.get('retry_after'))
+        self.assertEqual(self.request(request).status_code,409)
+        self.assertEqual(self.current()['id'],fresh['id'])
+        self.user_post('/api/automations/' + self.a + '/archive')
+        self.assertEqual(self.request({'action':'restart','experiment_id':fresh['id'],'version':fresh['version']}).status_code,409)

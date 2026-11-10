@@ -417,13 +417,13 @@ it('adds a nested condition on Yes with separate explicit boundaries and leaves 
   expect(container.querySelectorAll('button[aria-label^="Add on No path"]').length).toBe(2);
 });
 
-it('requires explicit incoming-target repair for deletion and keeps descendants and published data', async () => {
+it('defaults incoming-target repair to the successor and keeps descendants and published data', async () => {
   const nodes = [{id: 'if', type: 'if_has_tag', label: 'If', draft_tag: 'vip', yes_node_id: 'a', no_node_id: 'end'}, wait('a'), wait('b'), exit('end')];
   await mount({draft: {nodes}});
   click(container.querySelector('[aria-label="Delete step 2"]'));
-  expect(button(dialog(), 'Delete step').disabled).toBe(true);
-  expect(dialog().textContent).toContain('downstream steps remain');
-  change('delete-replacement', 'b');
+  expect(button(dialog(), 'Delete step').disabled).toBe(false);
+  expect(dialog().querySelector('#delete-replacement').value).toBe('b');
+  expect(dialog().textContent).toContain('Downstream steps remain');
   click(button(dialog(), 'Delete step'));
   expect(owner.state.data.draft.nodes.map(node => node.id)).toEqual(['if', 'b', 'end']);
   expect(owner.state.data.draft.nodes[0].yes_node_id).toBe('b');
@@ -497,7 +497,8 @@ it('constructs a first step without offering Exit in the visual drawer', async (
 it('retains explicit Exit in Edit list and exposes steps beyond an Exit without executable connectors', async () => {
   await mount({draft: {nodes: [exit('end'), wait('unconnected')]}});
   const other = container.querySelector('[aria-label="Other draft steps"]');
-  expect(other.textContent).toContain('No execution order is implied');
+  expect(other.textContent).toContain('Unconnected paths have no route from the start');
+  expect(other.querySelector('[aria-label="Unconnected path"]')).not.toBe(null);
   expect(other.querySelector('[aria-label="Delete step 2"]')).not.toBe(null);
   click(button(container, 'Edit list'));
   click(button(container, 'Add Node'));
@@ -507,7 +508,7 @@ it('retains explicit Exit in Edit list and exposes steps beyond an Exit without 
   expect(owner.state.data.draft.nodes[2].type).toBe('exit');
 });
 
-it('keeps delete icons inside action cards, insertion controls on connectors, and ends read-only', async () => {
+it('keeps insertion controls on connectors and allows explicit ending steps to be deleted', async () => {
   await mount();
   const card = container.querySelector('.automation-visual-card');
   expect(card.querySelector('[aria-label="Delete step 1"]')).not.toBe(null);
@@ -517,8 +518,11 @@ it('keeps delete icons inside action cards, insertion controls on connectors, an
   expect(add.textContent).toBe('+');
   const end = container.querySelector('.automation-path-end-label');
   expect(end.textContent).toContain('Automation ends');
-  expect(end.querySelectorAll('button,input,select').length).toBe(0);
-  expect(container.querySelector('[aria-label="Delete step 3"]')).toBe(null);
+  expect(end.querySelector('[aria-label="Delete step 3"]')).not.toBe(null);
+  click(end.querySelector('[aria-label="Delete step 3"]'));
+  click(button(dialog(), 'Delete step'));
+  expect(owner.state.data.draft.nodes.map(node => node.id)).toEqual(['a', 'b']);
+  expect(container.querySelector('.automation-path-end-label button')).toBe(null);
 });
 
 it('opens the side drawer then the shared details dialog without changing the draft', async () => {
@@ -541,4 +545,26 @@ it('shows an implied, non-editable end after the last insertion control without 
   expect(end.textContent).toBe(' Automation ends');
   expect(end.previousSibling.classList.contains('automation-path-insertion')).toBe(true);
   expect(owner.state.data.draft.nodes.map(node => node.id)).toEqual(['last']);
+});
+
+
+it('uses the same reference-preserving deletion from Edit list',async()=>{
+ const nodes=[{id:'if',type:'if_has_tag',label:'If',draft_tag:'vip',yes_node_id:'a',no_node_id:'end'},wait('a'),wait('b'),exit('end')];
+ await mount({draft:{nodes}});editor.showWorkflowView('edit');editor.deleteNode(1);
+ expect(owner.state.data.draft.nodes.map(node=>node.id)).toEqual(['if','a','b','end']);
+ click(button(dialog(),'Delete step'));
+ expect(owner.state.data.draft.nodes.map(node=>node.id)).toEqual(['if','b','end']);
+ expect(owner.state.data.draft.nodes[0].yes_node_id).toBe('b');
+});
+it('deletes a referenced final action, its routing step and the final ending without trapping the user',async()=>{
+ const nodes=[{id:'jump',type:'go_to',label:'Go to',target_node_id:'last'},wait('last')];
+ await mount({draft:{nodes}},[]);
+ click(container.querySelector('[aria-label="Delete step 2"]'));
+ expect(dialog().querySelector('#delete-replacement').value).toBe('');expect(button(dialog(),'Delete step').disabled).toBe(false);
+ click(button(dialog(),'Delete step'));
+ let next=owner.state.data.draft.nodes;expect(next).toHaveLength(2);expect(next[1].type).toBe('exit');expect(next[0].target_node_id).toBe(next[1].id);
+ click(container.querySelector('[aria-label="Delete step 1"]'));click(button(dialog(),'Delete step'));
+ expect(owner.state.data.draft.nodes).toHaveLength(1);expect(owner.state.data.draft.nodes[0].type).toBe('exit');
+ editor.showWorkflowView('edit');editor.deleteNode(0);click(button(dialog(),'Delete step'));
+ expect(owner.state.data.draft.nodes).toEqual([]);expect(container.textContent).toContain('does not have any nodes');
 });

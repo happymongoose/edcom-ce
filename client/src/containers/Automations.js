@@ -1,5 +1,5 @@
 import React, { Component } from "react";
-import { Button, FormControl, MenuItem, Modal } from "react-bootstrap";
+import { Button, FormControl, MenuItem, Modal, Nav, NavItem } from "react-bootstrap";
 import { Link } from "react-router-dom";
 import axios from "axios";
 import _ from "underscore";
@@ -21,6 +21,7 @@ function errorMessage(error, fallback) {
 }
 
 function statusLabel(automation) {
+  if (automation.archived) return 'Archived';
   if (automation.status === 'paused') {
     return 'Paused';
   }
@@ -41,6 +42,10 @@ class Automations extends Component {
       name: '',
       isSaving: false,
       cloningId: null,
+      showArchived: false,
+      archiveTarget: null,
+      archiving: false,
+      restoringId: null,
     };
   }
 
@@ -139,6 +144,30 @@ class Automations extends Component {
     }
   }
 
+  archiveConfirmed = async () => {
+    if(this.state.archiving || !this.state.archiveTarget)return;
+    this.setState({archiving:true});
+    try {
+      await axios.post('/api/automations/'+this.state.archiveTarget.id+'/archive');
+      if(!this.mounted)return;
+      this.setState({archiveTarget:null});
+      await this.props.reload();
+    } catch(error) {if(this.mounted)notify.show(errorMessage(error,'Unable to archive automation'),'error');}
+    finally {if(this.mounted)this.setState({archiving:false});}
+  }
+
+  restoreClicked = async automation => {
+    if(this.state.restoringId)return;
+    this.setState({restoringId:automation.id});
+    try {
+      await axios.post('/api/automations/'+automation.id+'/restore');
+      if(!this.mounted)return;
+      await this.props.reload();
+      if(this.mounted)this.setState({showArchived:false});
+    } catch(error) {if(this.mounted)notify.show(errorMessage(error,'Unable to restore automation'),'error');}
+    finally {if(this.mounted)this.setState({restoringId:null});}
+  }
+
   renderNameModal() {
     const creating = this.state.modalMode === 'create';
 
@@ -179,6 +208,8 @@ class Automations extends Component {
   render() {
     let minWidth = '600px';
     let maxWidth = '1024px';
+    const all=this.props.data || [], archived=all.filter(automation=>automation.archived);
+    const current=all.filter(automation=>!automation.archived), automations=this.state.showArchived?archived:current;
 
     return (
       <MenuNavbar {...this.props}>
@@ -186,9 +217,14 @@ class Automations extends Component {
           <Button bsStyle="primary" onClick={this.createClicked}>Create New Automation</Button>
         } />
         <LoaderPanel isLoading={this.props.isLoading}>
+          <Nav bsStyle="tabs" activeKey={this.state.showArchived?'archived':'current'} role="tablist" aria-label="Automation lists"
+            onSelect={key=>this.setState({showArchived:key==='archived'})}>
+            <NavItem eventKey="current" role="tab" aria-selected={!this.state.showArchived}>Automations ({current.length})</NavItem>
+            <NavItem eventKey="archived" role="tab" aria-selected={this.state.showArchived}>Archived ({archived.length})</NavItem>
+          </Nav>
           <EDTableSection className="contact drop-blue">
             {
-              this.props.data.length ?
+              automations.length ?
                 <EDTable className="growing-margin-left" minWidth={minWidth} maxWidth={maxWidth}>
                   <thead>
                     <tr>
@@ -199,7 +235,7 @@ class Automations extends Component {
                     </tr>
                   </thead>
                   {
-                    _.map(this.props.data, (automation, index) =>
+                    _.map(automations, (automation, index) =>
                       <EDTableRow key={automation.id} index={index}>
                         <td>
                           <ul className="list-inline first-tr">
@@ -226,15 +262,18 @@ class Automations extends Component {
                           <ConfirmDropdown
                             id={automation.id + '-split'}
                             text="Actions"
-                            menu="Delete"
+                            menu={automation.can_delete ? 'Delete' : null}
                             extra={true}
                             title="Delete Automation Confirmation"
                             prompt={`Are you sure you wish to delete '${automation.name}'?`}
                             onConfirm={this.deleteConfirmClicked.bind(this, automation)}
                           >
                             <MenuItem onClick={this.openClicked.bind(this, automation)}>Open</MenuItem>
-                            <MenuItem onClick={this.renameClicked.bind(this, automation)}>Rename</MenuItem>
+                            {!automation.archived && <MenuItem onClick={this.renameClicked.bind(this, automation)}>Rename</MenuItem>}
                             <MenuItem disabled={!!this.state.cloningId} onClick={this.cloneClicked.bind(this, automation)}>{this.state.cloningId === automation.id ? 'Cloning...' : 'Clone automation'}</MenuItem>
+                            {automation.archived ?
+                              <MenuItem disabled={!!this.state.restoringId} onClick={()=>this.restoreClicked(automation)}>Restore automation</MenuItem> :
+                              <MenuItem onClick={()=>this.setState({archiveTarget:automation})}>Archive automation</MenuItem>}
                           </ConfirmDropdown>
                         </td>
                       </EDTableRow>
@@ -243,12 +282,21 @@ class Automations extends Component {
                 </EDTable>
               :
                 <div className="text-center space-top-sm">
-                  <h4>You don&apos;t have any automations yet!</h4>
+                  <h4>{this.state.showArchived?'No archived automations.':'No automations in this list.'}</h4>
                 </div>
             }
           </EDTableSection>
         </LoaderPanel>
         {this.renderNameModal()}
+        <Modal show={!!this.state.archiveTarget} aria-labelledby="automation-archive-title" onHide={()=>!this.state.archiving && this.setState({archiveTarget:null})}>
+          <Modal.Header><Modal.Title id="automation-archive-title">Archive automation</Modal.Title></Modal.Header>
+          <Modal.Body><p>Archive “{this.state.archiveTarget && this.state.archiveTarget.name}”?</p>
+            <p>This pauses a published automation and blocks new enrolments. Emails and activity history are retained in the Archived tab.</p>
+            <p>Restoring a previously published automation leaves it paused until you deliberately resume it.</p>
+          </Modal.Body>
+          <Modal.Footer><Button disabled={this.state.archiving} onClick={()=>this.setState({archiveTarget:null})}>Cancel</Button>
+            <Button bsStyle="primary" disabled={this.state.archiving} onClick={this.archiveConfirmed}>{this.state.archiving?'Archiving…':'Archive automation'}</Button></Modal.Footer>
+        </Modal>
       </MenuNavbar>
     );
   }
@@ -259,7 +307,7 @@ export default withLoadSave({
   initial: [],
   get: async () => {
     try {
-      return _.sortBy((await axios.get('/api/automations')).data, automation => automation.name.toLowerCase());
+      return _.sortBy((await axios.get('/api/automations?archived=all')).data, automation => automation.name.toLowerCase());
     } catch (error) {
       notify.show(errorMessage(error, 'Unable to load automations'), 'error');
       return [];

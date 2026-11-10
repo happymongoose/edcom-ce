@@ -41,7 +41,7 @@ async function mount() {
   await tick(); editor = TestUtils.findRenderedComponentWithType(owner, AutomationWorkflowEditor);
   TestUtils.Simulate.click(button(container, 'Edit list'));
 }
-function removeFirst() {TestUtils.Simulate.click(button(container, 'Delete'));}
+function removeFirst() {TestUtils.Simulate.click(button(container, 'Delete'));TestUtils.Simulate.click(button(modal(), 'Delete step'));}
 async function review() {TestUtils.Simulate.click(button(container, 'Publish')); await tick();}
 function selectMove() {
   TestUtils.Simulate.change(document.getElementById('migration-action-a'), {target: {value: 'move'}});
@@ -92,7 +92,8 @@ it('uses a labelled fallback after neighbours reverse, while survivors keep cano
 });
 it('removes the pending designation when the ID returns and never marks a removed draft-only node', async () => {
   await mount(); removeFirst(); owner.updateData({draft: {nodes: {$set: nodes()}}}); expect(cards().length).toBe(0);
-  owner.updateData({draft: {nodes: {$set: nodes().concat(wait('new'))}}}); editor.deleteNode(3);
+  owner.updateData({draft: {nodes: {$set: nodes().concat(wait('new'))}}}); editor.deleteNode(3); editor.saveStructureEditor();
+  expect(owner.state.data.draft.nodes.some(node=>node.id==='new')).toBe(false);
   expect(cards().length).toBe(0);
 });
 [undefined, {}, {nodes: null}, {nodes: {a: null}}].forEach(unavailable => {
@@ -115,10 +116,13 @@ it('shows visual annotations outside the unchanged draft graph, then remains vis
   expect(container.querySelector('button[aria-label*="Edit Wait step 1:"]').textContent).not.toContain('Pending removal');
   TestUtils.Simulate.click(button(container, 'Edit list')); expect(cards().length).toBe(1);
 });
-it('shows unrendered-anchor removals in the preview fallback', async () => {
+it('attaches removals to their saved anchor in an additional path', async () => {
   stored.published.nodes = [nodes()[2], wait('a'), wait('b')]; stored.draft.nodes = [nodes()[2], wait('b')];
   await mount(); TestUtils.Simulate.click(button(container, 'Visual preview'));
-  expect(container.querySelector('[aria-label="Other pending removals"] .automation-pending-removal')).not.toBe(null);
+  const path = container.querySelector('[data-extra-path="b"]');
+  expect(path.querySelector('.automation-pending-annotations [data-node-id="a"]')).not.toBe(null);
+  expect(path.querySelector('[data-preview-node-id="b"]')).not.toBe(null);
+  expect(cards().length).toBe(1);
 });
 it('keeps removals discoverable when the draft is empty or the preview is unavailable on narrow screens', async () => {
   await mount(); removeFirst(); TestUtils.Simulate.click(button(container, 'Visual preview'));

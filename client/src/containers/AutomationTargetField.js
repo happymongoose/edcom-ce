@@ -5,6 +5,7 @@ import { SelectLabel } from '../components/FormControls';
 // eligibility checks only; publish and runtime remain authoritative.
 export function automationTargetOptions(automations, sourceId, action = 'enrol_automation') {
   return (automations || []).filter(automation =>
+    !automation.archived &&
     typeof automation.id === 'string' && automation.id && automation.id !== sourceId &&
     ['published', 'paused'].includes(automation.status) &&
     (action === 'remove_automation' ? automation.published && typeof automation.published === 'object' && Object.keys(automation.published).length :

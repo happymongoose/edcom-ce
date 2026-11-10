@@ -23,7 +23,7 @@ export default class AutomationSubjectTests extends Component {
     if (this.state.busy) return;
     this.setState({busy: true, error: ''});
     try {
-      if (payload.action === 'start' && !(await this.props.saveEmail())) return;
+      if (['start', 'restart'].includes(payload.action) && !(await this.props.saveEmail())) return;
       await axios.post(this.url(), payload);
       this.setState({confirmation: null, challenger: ''});
       await this.refresh();
@@ -42,6 +42,7 @@ export default class AutomationSubjectTests extends Component {
     return <section aria-label="Subject-line experiments" style={{marginTop: 20, marginBottom: 20}}>
       <h4>Subject-line A/B testing</h4>
       <p>Variants share the saved email body. Experiment controls affect future live sends immediately; publishing the automation is not required. Each eligible send is randomised; retries keep their assignment.</p>
+      <p>You can edit the body and preheader while testing. Use Restart test after changes if you want a fresh comparison; otherwise the results include sends before and after your edits.</p>
       {this.state.error && <Alert bsStyle="danger">{this.state.error}</Alert>}
       <Button type="button" bsSize="small" disabled={disabled} onClick={this.refresh}>Refresh experiment</Button>
       {this.state.loading && <p role="status">Loading experiment…</p>}
@@ -63,6 +64,7 @@ export default class AutomationSubjectTests extends Component {
           <Button type="button" disabled={disabled || !this.state.challenger.trim() || current.variants.length >= 10} onClick={() => this.command(this.action(current, 'challenger', {subject: this.state.challenger, weight: 50}))}>Add challenger</Button>
         </div>}
         {current.decision && <details><summary>Decision evidence — {current.decision.reason.replace(/_/g, ' ')}</summary><p>{new Date(current.decision.at).toLocaleString()}. This snapshot is fixed; later events update the live report only.</p>{this.renderStats(current.decision.statistics)}</details>}
+        <Button type="button" disabled={disabled} onClick={() => this.setState({confirmation: this.action(current, 'restart')})}>Restart test</Button>
         {(current.changes || []).filter(c => c.request.action === 'winner').map((c, i) => <p key={i}>Manual selection: {current.variants.find(v => v.id === c.request.variant_id).subject} · {new Date(c.at).toLocaleString()}</p>)}
       </div>}
       {(!current || current.status === 'selected') && !this.state.loading && <div>
@@ -81,9 +83,9 @@ export default class AutomationSubjectTests extends Component {
         <Button type="button" bsStyle="primary" disabled={disabled || this.state.variants.some(v => !v.subject.trim())} onClick={() => this.setState({confirmation: {action: 'start', previous_id: current ? current.id : null, variants: this.state.variants, maximum_sends: this.state.maximum, hours: this.state.hours, metric: this.state.metric}})}>Start experiment</Button>
       </div>}
       {this.state.tests.filter(t => t.status === 'archived').map(t => <details key={t.id}><summary>Previous experiment · {new Date(t.created).toLocaleString()}</summary>{this.renderStats(t.statistics)}{t.decision && <div><p>Frozen decision: {t.decision.reason}</p>{this.renderStats(t.decision.statistics)}</div>}</details>)}
-      <Modal show={!!confirmation} onHide={() => !this.state.busy && this.setState({confirmation: null})} keyboard={!this.state.busy} backdrop={this.state.busy ? 'static' : true}>
-        <Modal.Header closeButton={!this.state.busy}><Modal.Title>Confirm subject experiment</Modal.Title></Modal.Header>
-        <Modal.Body>{confirmation && confirmation.action === 'start' ? 'Save this email and start the experiment for future eligible sends? This is a live change.' : 'Use this subject for future unassigned sends and release waiting contacts? Already committed sends and historical results stay unchanged.'}</Modal.Body>
+      <Modal show={!!confirmation} aria-labelledby="subject-experiment-confirmation" onHide={() => !this.state.busy && this.setState({confirmation: null})} keyboard={!this.state.busy} backdrop={this.state.busy ? 'static' : true}>
+        <Modal.Header closeButton={!this.state.busy}><Modal.Title id="subject-experiment-confirmation">Confirm subject experiment</Modal.Title></Modal.Header>
+        <Modal.Body>{confirmation && confirmation.action === 'restart' ? 'Save this email and restart the test with the same subjects, weights, send limit, duration and metric? The new test starts with empty results. Previous results and committed sends are retained; waiting contacts become eligible for the new test. This is a live change.' : confirmation && confirmation.action === 'start' ? 'Save this email and start the experiment for future eligible sends? This is a live change.' : 'Use this subject for future unassigned sends and release waiting contacts? Already committed sends and historical results stay unchanged.'}</Modal.Body>
         <Modal.Footer><Button type="button" disabled={this.state.busy} onClick={() => this.setState({confirmation: null})}>Cancel</Button><Button type="button" bsStyle="primary" disabled={this.state.busy} onClick={() => this.command(confirmation)}>{this.state.busy ? 'Applying…' : 'Confirm'}</Button></Modal.Footer>
       </Modal>
     </section>;

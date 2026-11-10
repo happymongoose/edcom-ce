@@ -110,18 +110,37 @@ export function insertOnPath(nodes, location, type, create) {
   return {nodes: result, id: added.id, routing};
 }
 
-export function removeStep(nodes, id, replacement) {
+export function removeStep(nodes, id, replacement, create) {
   const selected = uniqueNode(nodes, id);
   const index = nodes.indexOf(selected);
-  if ((selected.type === 'exit' || selected.type === 'go_to') && fallsThrough(nodes[index - 1]) && nodes[index + 1]) {
+  const boundary = selected.type === 'exit' || selected.type === 'go_to';
+  const incoming = incomingTargets(nodes, id);
+  let ending = null;
+  if (create) {
+    if (replacement === id) throw new Error('Choose a different replacement step.');
+    // Ordinary deletions bypass the removed action. At a path ending, retain a
+    // real boundary rather than accidentally falling into another branch.
+    if (replacement === undefined && fallsThrough(selected) && nodes[index + 1]) replacement = nodes[index + 1].id;
+    if (!replacement && nodes[index + 1] && nodes[index + 1].type === 'exit') replacement = nodes[index + 1].id;
+    const nextId = nodes[index + 1] && nodes[index + 1].id;
+    const needsBoundary = (index === 0 || fallsThrough(nodes[index - 1])) &&
+      ((boundary && (nextId || replacement)) || (replacement === '' && nextId));
+    if ((needsBoundary && replacement !== nextId) || (incoming.length && !replacement)) {
+      ending = create(replacement ? 'go_to' : 'exit');
+      if (!ending.id || nodes.some(node => node.id === ending.id)) throw new Error('Could not create a unique path ending. Try again.');
+      if (replacement) {uniqueNode(nodes, replacement);ending.target_node_id = replacement;}
+      replacement = ending.id;
+    }
+  } else if (boundary && fallsThrough(nodes[index - 1]) && nodes[index + 1]) {
     throw new Error('Deleting this path boundary would make the preceding step run into the next path. Keep an Exit or Go to boundary; use Edit list for explicit restructuring.');
   }
-  const incoming = incomingTargets(nodes, id);
   if (incoming.length) {
     if (replacement === id) throw new Error('Choose a different replacement step.');
-    uniqueNode(nodes, replacement);
+    if (!ending) uniqueNode(nodes, replacement);
   }
-  return nodes.filter(node => node.id !== id).map(node => {
+  const remaining = nodes.filter(node => node.id !== id);
+  if (ending) remaining.splice(index, 0, ending);
+  return remaining.map(node => {
     const patch = {};
     targetFields(node).forEach(field => { if (node[field] === id) patch[field] = replacement; });
     return Object.keys(patch).length ? {...node, ...patch} : node;

@@ -159,6 +159,7 @@ function patchPayload(data) {
 }
 
 export function canReEnrolAutomation(data) {
+  if(data.archived)return false;
   const published = data.published || {};
   return published.reentry === 'multiple' || data.reentry === 'multiple';
 }
@@ -529,6 +530,18 @@ class Automation extends Component {
   goBack = () => {
     if (this.state.isPublishing) return;
     this.props.history.push('/automations');
+  }
+
+  componentWillUnmount() {this.disposed=true;}
+
+  restoreArchived = async () => {
+    if(this.state.isRestoring)return;
+    this.setState({isRestoring:true});
+    try {
+      await axios.post('/api/automations/'+this.props.id+'/restore');
+      if(!this.disposed)await this.props.reload();
+    } catch(error) {if(!this.disposed)notify.show(errorMessage(error,'Unable to restore automation'),'error');}
+    finally {if(!this.disposed)this.setState({isRestoring:false});}
   }
 
   handleChange = event => {
@@ -2006,6 +2019,16 @@ class Automation extends Component {
   render() {
     const data = this.props.data;
     const nodes = (data.draft && data.draft.nodes) || [];
+
+    if(data.archived)return <SaveNavbar title={data.name || 'Archived automation'} user={this.props.user}
+      onBack={this.goBack} id={this.props.id} loggedInImpersonate={this.props.loggedInImpersonate}
+      buttons={<Button bsStyle="primary" disabled={this.state.isRestoring} onClick={this.restoreArchived}>{this.state.isRestoring?'Restoring…':'Restore automation'}</Button>}>
+      <EDFormBox><h3>Archived automation</h3>
+        <p>This automation is archived. New contacts cannot enrol and its published journey is paused. Its emails and activity history are retained.</p>
+        <p>Restore it to edit or inspect the journey. A previously published automation stays paused after restoration until you deliberately resume it.</p>
+        <p>Archived {data.archived_at ? moment(data.archived_at).format('lll') : ''}. {nodes.length} draft steps retained.</p>
+      </EDFormBox>
+    </SaveNavbar>;
 
     const identity = <div>
             <EDFormBox>

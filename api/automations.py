@@ -2376,6 +2376,11 @@ def _locked_automation(db: DB, cid: str, automation_id: str):
         yield db.automations.get(automation_id)
 
 
+def _require_unarchived(automation: JsonObj) -> None:
+    if automation.get("archived"):
+        raise falcon.HTTPConflict(title="Automation is archived", description="Restore this automation before editing, publishing or resuming it.")
+
+
 def _automation_state_transition(method):
     @wraps(method)
     def locked(self, req, resp, id, *args, **kwargs):
@@ -2417,6 +2422,9 @@ def _create_enrolment_for_contact_locked(
     trigger_depth: int | None = None,
     fresh_consent_id: str | None = None,
 ) -> JsonObj:
+    if automation.get("archived"):
+        return {"status": "skipped", "reason": "automation_archived", "title": "Automation is archived",
+            "description": "Restore this automation before enrolling contacts.", "contact_id": contact_id, "contact_email": contact_email}
     # Serialize new entries with explicit contact reconsent/withdrawal transitions.
     contact = db.row(f'select contact_id,props from contacts."contacts_{cid}" where contact_id=%s and lower(email)=%s for update',
                      contact_id, contact_email.strip().lower())
@@ -3510,6 +3518,23 @@ class Automations(CRUDCollection):
         self.useronly = True
         self.userlog = "automation"
 
+    def on_get(self, req: falcon.Request, resp: falcon.Response) -> None:
+        mode = req.get_param("archived") or "false"
+        if mode not in ("false", "true", "all"):
+            raise falcon.HTTPBadRequest(title="Invalid archive filter")
+        CRUDCollection.on_get(self, req, resp)
+        db = req.context["db"]
+        used = {row[0] for row in db.execute('''select automation_id from automation_enrolments where cid=%s
+            union select automation_id from automation_step_runs where cid=%s''', db.get_cid(), db.get_cid())}
+        result = []
+        for automation in req.context["result"]:
+            if mode != "all" and bool(automation.get("archived")) != (mode == "true"):
+                continue
+            automation["can_delete"] = not (automation.get("published_at") or automation.get("published")
+                or int(automation.get("enrolled_count", 0) or 0) > 0 or automation["id"] in used)
+            result.append(automation)
+        req.context["result"] = result
+
     def on_post(self, req: falcon.Request, resp: falcon.Response) -> None:
         check_noadmin(req)
 
@@ -3590,12 +3615,14 @@ class Automation(CRUDSingle):
         self.useronly = True
         self.userlog = "automation"
 
+    @_automation_state_transition
     def on_patch(self, req: falcon.Request, resp: falcon.Response, id: str) -> None:
         check_noadmin(req)
 
         automation = req.context["db"].automations.get(id)
         if automation is None:
             raise falcon.HTTPForbidden()
+        _require_unarchived(automation)
 
         doc = req.context.get("doc")
         if not doc:
@@ -3622,11 +3649,19 @@ class Automation(CRUDSingle):
             automation.get("published_at")
             or automation.get("published")
             or int(automation.get("enrolled_count", 0) or 0) > 0
+            or db.single('''select exists(select 1 from automation_enrolments where cid=%s and automation_id=%s)
+                or exists(select 1 from automation_step_runs where cid=%s and automation_id=%s)''',
+                db.get_cid(), id, db.get_cid(), id)
         ):
             raise falcon.HTTPBadRequest(
                 title="Automation cannot be deleted",
-                description="Only draft automations that have never been published or enrolled can be deleted.",
+                description="This automation has publication or enrolment history. Archive it to remove it from the current list while retaining that history.",
             )
+
+
+    @_automation_state_transition
+    def on_delete(self, req: falcon.Request, resp: falcon.Response, id: str) -> None:
+        CRUDSingle.on_delete(self, req, resp, id)
 
 
 class AutomationEmails(object):
@@ -4088,11 +4123,11 @@ class AutomationEmail(object):
                     description="Create a new automation email to use a different editor type.",
                 )
         experiment = subject_tests.active(db, cid, id, email_id)
-        shared_fields = {"rawText", "parts", "bodyStyle", "type", "preheader", "fromname", "fromemail", "replyto", "returnpath"}
+        shared_fields = {"type", "fromname", "fromemail", "replyto", "returnpath"}
         if experiment and experiment["status"] in ("collecting", "observing") and any(
             field in doc and doc[field] != email.get(field) for field in shared_fields
         ):
-            subject_tests.error("Choose a winner before changing the shared email content or sender. Subject variants are immutable; add a challenger instead.")
+            subject_tests.error("Choose a winner before changing the sender. Subject variants are immutable; add a challenger or restart the test instead.")
         patch = _prepare_automation_email_patch(doc)
         email_publications.mark_draft_edit(req,automation,draft=draft)
         if draft:
@@ -4724,6 +4759,7 @@ class AutomationPublish(object):
         automation = db.automations.get(id)
         if automation is None:
             raise falcon.HTTPForbidden()
+        _require_unarchived(automation)
 
         request = req.context.get("doc")
         if request is not None:
@@ -4804,6 +4840,41 @@ class AutomationPublish(object):
         if receipt is not None:
             audit += " Migration: " + json.dumps({key: value for key, value in receipt.items() if key != "request_fingerprint"}, sort_keys=True)
         user_log(req, "pencil", "published automation ", "automations", id, audit)
+        req.context["result"] = db.automations.get(id)
+
+
+class AutomationArchive(object):
+
+    @_automation_state_transition
+    def on_post(self, req: falcon.Request, resp: falcon.Response, id: str) -> None:
+        db = req.context["db"]
+        automation = db.automations.get(id)
+        if automation.get("archived"):
+            req.context["result"] = automation
+            return
+        # Reuse the same locked pause transition and frozen wait semantics as
+        # the ordinary Pause action, including already claimed executions.
+        if automation.get("published"):
+            AutomationPause().on_post(req, resp, id)
+        now = _utc_now()
+        db.automations.patch(id, {"archived": True, "archived_at": now, "modified": now})
+        user_log(req, "archive", "archived automation ", "automations", id, ".")
+        req.context["result"] = db.automations.get(id)
+
+
+class AutomationRestore(object):
+
+    @_automation_state_transition
+    def on_post(self, req: falcon.Request, resp: falcon.Response, id: str) -> None:
+        db = req.context["db"]
+        automation = db.automations.get(id)
+        if not automation.get("archived"):
+            req.context["result"] = automation
+            return
+        now = _utc_now()
+        db.automations.patch(id, {"archived": False, "archived_at": None, "restored_at": now,
+            "status": "paused" if automation.get("published") else "draft", "modified": now})
+        user_log(req, "restore", "restored automation ", "automations", id, ".")
         req.context["result"] = db.automations.get(id)
 
 
@@ -4905,6 +4976,7 @@ class AutomationResume(object):
         automation = db.automations.get(id)
         if automation is None:
             raise falcon.HTTPForbidden()
+        _require_unarchived(automation)
         if not automation.get("published"):
             raise falcon.HTTPBadRequest(
                 title="Automation is not published",
@@ -5245,6 +5317,8 @@ class AutomationEnrolments(object):
             contact_email,
             "manual",
         )
+        if outcome.get("status") == "skipped" and outcome.get("reason") == "automation_archived":
+            raise falcon.HTTPConflict(title=outcome["title"], description=outcome["description"])
         if outcome.get("status") == "skipped" and outcome.get("reason") == "once":
             raise falcon.HTTPBadRequest(
                 title=outcome["title"],

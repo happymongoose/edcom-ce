@@ -306,6 +306,7 @@ class SubjectTests:
         with a._locked_automation(db, cid, id) as automation:
             if not automation:
                 raise falcon.HTTPForbidden()
+            a._require_unarchived(automation)
             a._get_automation_email(db, cid, id, email_id)
             current = active(db, cid, id, email_id)
             uid = req.context.get("uid")
@@ -374,6 +375,34 @@ class SubjectTests:
                     title="Experiment changed",
                     description="Reload the experiment before applying changes.",
                 )
+            if action == "restart":
+                if set(doc) != {"action", "experiment_id", "version"}:
+                    error("Unexpected restart fields. Reload the experiment.")
+                # New identity and empty cohort; retain historical assignments,
+                # including committed sends and definite-failure retry subjects.
+                eid = shortuuid.uuid()
+                now = stamp()
+                data = {
+                    "created": now, "created_by": uid, "status": "collecting",
+                    "version": 1,
+                    "variants": variants([{ "subject": v["subject"], "weight": v["weight"]}
+                                          for v in current["variants"]]),
+                    "maximum_sends": current["maximum_sends"],
+                    "hours": current["hours"], "metric": current["metric"],
+                    "changes": [], "restarted_from": current["id"],
+                }
+                data["control_id"] = data["variants"][0]["id"]
+                current.update(status="archived", archived_at=now, restarted_as=eid,
+                               version=current["version"] + 1)
+                current["changes"].append({"at": now, "user_id": uid, "request": doc})
+                save(db, cid, current)
+                db.execute(
+                    "insert into automation_subject_tests(id,cid,automation_id,email_id,data) values(%s,%s,%s,%s,%s)",
+                    eid, cid, id, email_id, data,
+                )
+                release_gates(db, cid, current["id"])
+                req.context["result"] = dict(data, id=eid)
+                return
             if (
                 current["status"] in ("collecting", "observing")
                 and current.get("deadline")

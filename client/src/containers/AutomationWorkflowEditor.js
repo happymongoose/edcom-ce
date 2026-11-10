@@ -721,10 +721,28 @@ export function automationWorkflowPreviewFlow(nodes, options) {
     depth += 1;
   }
 
-  return {
-    main: main,
-    branch: branch,
-  };
+  // A Go to stops the expanded main path, but its destination still has real
+  // canonical connections. Render those continuations as paths, not a pile of
+  // isolated cards. Unreachable paths remain separate and clearly labelled.
+  const byId = new Map(workflowNodes.map((node,index)=>[node.id,{node,index}]));
+  const reachable = new Set(), queue = workflowNodes.length ? [workflowNodes[0].id] : [];
+  while(queue.length){
+    const id=queue.pop(), entry=byId.get(id);
+    if(!entry || reachable.has(id))continue;
+    reachable.add(id);
+    if(fallsThrough(entry.node)){
+      if(workflowNodes[entry.index+1])queue.push(workflowNodes[entry.index+1].id);
+    }else targetFields(entry.node).forEach(field=>queue.push(entry.node[field]));
+  }
+  const roots = workflowNodes.filter(node=>node.type==='go_to').map(node=>byId.get(node.target_node_id))
+    .filter(Boolean).map(entry=>entry.node).concat(workflowNodes);
+  const extras=[];
+  roots.forEach(node=>{
+    if(opts.rendered.has(node.id))return;
+    extras.push({id:node.id, reachable:reachable.has(node.id),
+      blocks:automationWorkflowPreviewPath(workflowNodes,node.id,opts,{},0)});
+  });
+  return {main, branch, extras};
 }
 
 export function automationWorkflowPreviewSummaryInline(type) {
@@ -1189,18 +1207,7 @@ class AutomationWorkflowEditor extends Component {
 
   deleteNode = index => {
     const node = this.props.nodes[index];
-    if (automationBranchNode(node.type)) {
-      this.openStructureEditor('delete', node.id);
-      return;
-    }
-    this.props.update({
-      draft: {
-        ...((this.props.moveDecisions || {})[node.id] ? {moves: {$unset: [node.id]}} : {}),
-        nodes: {
-          $splice: [[index, 1]],
-        },
-      },
-    });
+    this.openStructureEditor('delete', node.id);
   }
 
   toggleNodeDetails = node => {
@@ -1915,7 +1922,7 @@ class AutomationWorkflowEditor extends Component {
       const draftOnly = !(this.props.publishedNodes || []).some(node => node.id === id);
       const selected = original.find(node => node.id === id);
       let replacement = '';
-      if (mode === 'delete' && draftOnly && selected && fallsThrough(selected)) {
+      if (mode === 'delete' && selected && fallsThrough(selected)) {
         const next = original[original.indexOf(selected) + 1];
         if (next) replacement = next.id;
       }
@@ -2025,7 +2032,8 @@ class AutomationWorkflowEditor extends Component {
     try {
       const fieldError = this.structureFieldError(edit);
       if (fieldError) throw new Error(fieldError);
-      let next = edit.mode === 'delete' ? (edit.deletePlan ? edit.deletePlan.nodes : removeStep(edit.original, edit.id, edit.replacement)) : edit.nodes;
+      let next = edit.mode === 'delete' ? (edit.deletePlan ? edit.deletePlan.nodes : removeStep(edit.original, edit.id, edit.replacement,
+        type => createAutomationNode(type, {emails: this.props.emails, lists: this.props.lists}))) : edit.nodes;
       next = next.map(node => ['wait_duration', 'wait_calendar'].includes(node.type) && node.id === edit.id ?
         withAutomationWait(node, node) : node);
       const error = structureError(next);
@@ -2134,16 +2142,16 @@ class AutomationWorkflowEditor extends Component {
               <p>Other steps remain. {edit.deleteChoice === 'both' ? 'This path will end here.' : 'Incoming paths will continue to the kept branch.'}</p>
             </div>}
           </div> : <div>
-            <p>Delete “{node.label}” from the draft? Only this step is removed; downstream steps remain.</p>
-            <p>Ordinary steps before it will continue to the next remaining draft step.</p>
+            <p>Delete step {edit.original.findIndex(item=>item.id===node.id)+1} (“{node.label}”) from the draft? Downstream steps remain.</p>
+            <p>{fallsThrough(node) ? 'Incoming paths continue to the next step. Removing the last step ends that path.' : 'Removing this ending stops the path here. Other paths remain separate.'}</p>
           </div>}
           <p>{edit.draftOnly ? 'This step is new to the draft and has no live contacts.' : 'Live contacts stay at their published steps until you publish and review any required migration.'}</p>
-          {incoming.length > 0 && !(edit.draftOnly && edit.replacement) && <div>
-            <p>These incoming paths need an explicit replacement: {incoming.map(ref => ref.label + ' (' + ref.id + ', ' + ref.field + ')').join('; ')}.</p>
+          {!deletingCondition && incoming.length > 0 && !(edit.draftOnly && edit.replacement) && <div>
+            <p>These incoming paths will be reconnected: {incoming.map(ref => ref.label + ' (' + ref.id + ', ' + ref.field + ')').join('; ')}.</p>
             <label htmlFor="delete-replacement">Replacement for incoming paths</label>
             <FormControl id="delete-replacement" componentClass="select" value={edit.replacement}
               onChange={event => this.setState({structureEdit: {...edit, replacement: event.target.value}, structureEditError: ''})}>
-              <option value="">Choose a replacement step</option>
+              <option value="">End this path</option>
               {edit.original.filter(item => item.id !== edit.id).map((item) => <option key={item.id} value={item.id}>{item.label} ({item.id})</option>)}
             </FormControl>
           </div>}
@@ -2155,7 +2163,7 @@ class AutomationWorkflowEditor extends Component {
       <Modal.Footer>
         <Button onClick={this.closeStructureEditor}>Cancel</Button>
         <Button bsStyle={edit.mode === 'delete' ? 'danger' : 'primary'}
-          disabled={!!this.structureFieldError(edit) || (incoming.length > 0 && !edit.replacement)}
+          disabled={!!this.structureFieldError(edit)}
           onClick={this.saveStructureEditor}>{edit.mode === 'delete' ? 'Delete step' : 'Save step'}</Button>
       </Modal.Footer>
     </Modal>;
@@ -2724,6 +2732,9 @@ class AutomationWorkflowEditor extends Component {
           <i className="fa fa-ban" aria-hidden="true" /> Automation ends
           {block.item.contact_count !== null && block.item.contact_count !== undefined &&
             <span className="automation-end-count"> · {block.item.contact_count} live contacts</span>}
+          {!this.state.goToSelection && <button type="button" className="automation-node-icon"
+            aria-label={'Delete step ' + block.item.step} title="Delete step"
+            onClick={() => this.openStructureEditor('delete', block.item.id)}><i className="fa fa-trash-o" aria-hidden="true" /></button>}
         </div>
       </div>;
     } else if (block.kind === 'node') {
@@ -2941,7 +2952,8 @@ class AutomationWorkflowEditor extends Component {
     });
     visit(flow.main);
     if (flow.branch) flow.branch.lanes.forEach(lane => visit(lane.blocks));
-    const otherNodes = nodes.filter(node => !firstBlocks.has(node.id));
+    const mainIds = new Set(firstBlocks.keys());
+    flow.extras.forEach(path=>visit(path.blocks));
     const previewItems = new Map();
     firstBlocks.forEach((block, id) => previewItems.set(id, block.item));
     const previewItem = node => {
@@ -2967,7 +2979,7 @@ class AutomationWorkflowEditor extends Component {
         const warning = ambiguous ? 'Duplicate or invalid step ID.' : this.structureFieldError({mode: 'edit', id: node.id, nodes}) || (item.warning ? item.summary : '');
         navigationItems.push({id: node.id, label: node.label || 'Untitled step', step: index + 1,
           type: item.type_label, summary: item.summary, count: item.contact_count, warning,
-          ambiguous, detached: !firstBlocks.has(node.id)});
+          ambiguous, detached: !mainIds.has(node.id)});
       });
       return navigationItems;
     };
@@ -2996,16 +3008,19 @@ class AutomationWorkflowEditor extends Component {
           {this.state.moving && <p role="status">Choose a drop box for this step. <Button bsSize="small" onClick={() => this.setState({moving: null})}>Cancel move</Button></p>}
           {this.state.navigationError && <p role="alert" className="text-danger">{this.state.navigationError}</p>}
           <AutomationViewport ref={element => {this.navigationViewport = element;}} getNavigationItems={getNavigationItems}
-            width={Math.max(automationPreviewPathWidth(flow.main), automationPreviewBranchWidth(flow.branch))}>
+            width={Math.max(automationPreviewPathWidth(flow.main), automationPreviewBranchWidth(flow.branch), ...flow.extras.map(path=>automationPreviewPathWidth(path.blocks)))}>
           {scale => <AutomationGoToConnections scale={scale} nodes={nodes} disabled={!!this.state.goToSelection || !!this.state.moving}>
           {this.renderPathInsertion('Add before first step', nodes[0].id, 'entry')}
           {_.map(flow.main, (block, index) => this.renderPreviewBlock(block, index, flow.main,
             {suppressBranchPanel: !!flow.branch && block.item === flow.branch.item, pending: pendingByBlock.get(block)}))}
           {this.renderPreviewBranchLanes(flow.branch, pendingByBlock)}
-          {otherNodes.length > 0 && <section aria-label="Other draft steps" style={{marginTop: '20px'}}>
-            <h4>Other draft steps</h4>
-            <p className="help-block">Steps outside the expanded preview, including unconnected steps and Go to destinations. No execution order is implied here.</p>
-            {otherNodes.map(node => this.renderPreviewBlock({kind: 'node', item: previewItem(node)}, 0, [], {detached: true}))}
+          {flow.extras.length > 0 && <section aria-label="Other draft steps" style={{marginTop: '20px'}}>
+            <h4>Additional paths</h4>
+            <p className="help-block">Continuations follow their saved connections. Unconnected paths have no route from the start; they do not run until connected.</p>
+            {flow.extras.map(path=><section key={path.id} data-extra-path={path.id} aria-label={path.reachable?'Continuation':'Unconnected path'} style={{borderTop:'1px solid #dce3ef',paddingTop:16,marginTop:20}}>
+              <h5>{path.reachable?'Continuation':'Unconnected path'} · step {nodes.findIndex(node=>node.id===path.id)+1}</h5>
+              {path.blocks.map((block,index)=>this.renderPreviewBlock(block,index,path.blocks,{detached:true,pending:pendingByBlock.get(block),pendingByBlock}))}
+            </section>)}
           </section>}
           </AutomationGoToConnections>}
           </AutomationViewport>

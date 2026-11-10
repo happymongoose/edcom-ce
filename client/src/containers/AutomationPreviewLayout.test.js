@@ -92,3 +92,28 @@ it('starts centred and preserves user scrolling on ordinary updates and subtree 
   editor.align();
   expect(viewport.scrollLeft).toBe(1000);
 });
+
+it('groups saved Go to continuations and genuine orphan paths without duplicating steps', () => {
+  const nodes = [
+    {id:'jump',type:'go_to',target_node_id:'a'},
+    {id:'a',type:'wait_duration'}, {id:'b',type:'wait_duration'}, {id:'end',type:'exit'},
+    {id:'orphan',type:'wait_duration'}, {id:'orphan-end',type:'exit'},
+  ];
+  const before = JSON.stringify(nodes);
+  const flow = automationWorkflowPreviewFlow(nodes);
+  expect(flow.extras.map(path=>({reachable:path.reachable,ids:path.blocks.map(block=>block.item.id)}))).toEqual([
+    {reachable:true,ids:['a','b','end']}, {reachable:false,ids:['orphan','orphan-end']},
+  ]);
+  expect(JSON.stringify(nodes)).toBe(before);
+});
+
+it('keeps loop continuations finite and every saved node discoverable after a depth limit', () => {
+  const nodes = [{id:'jump',type:'go_to',target_node_id:'a'},
+    {id:'a',type:'wait_duration'}, {id:'b',type:'wait_duration'},
+    {id:'back',type:'go_to',target_node_id:'a'}];
+  const flow = automationWorkflowPreviewFlow(nodes,{maxDepth:2});
+  const rendered = flow.main.concat(...flow.extras.map(path=>path.blocks)).filter(block=>block.kind==='node');
+  expect(rendered.map(block=>block.item.id).sort()).toEqual(['a','b','back','jump'].sort());
+  expect(new Set(rendered.map(block=>block.item.id)).size).toBe(4);
+  expect(flow.extras.every(path=>path.reachable)).toBe(true);
+});
