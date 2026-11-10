@@ -3,6 +3,14 @@
   font-size: 14px;
 }
 
+.ed-block-link-modal .modal-content { display:flex; flex-direction:column; max-height:calc(100vh - 60px); }
+.ed-block-link-modal .modal-body { overflow-y:auto; min-height:0; }
+.ed-block-link-modal .modal-header, .ed-block-link-modal .modal-footer { flex-shrink:0; }
+.ed-block-link-modal .modal-header { display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:8px; }
+.ed-block-link-modal .modal-header > div { float:none !important; }
+.ed-block-link-modal .modal-title { margin:0 !important; }
+.ed-block-link-modal .modal-header .form-inline { white-space:nowrap; }
+
 .color-buttons {
   margin-bottom: 8px;
 }

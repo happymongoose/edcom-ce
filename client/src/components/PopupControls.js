@@ -6,6 +6,7 @@ import { SelectLabel, FormControlLabel } from "./FormControls";
 import { getLinkType } from "../utils/template-utils";
 import _ from "underscore";
 import getvalue from "../utils/getvalue";
+import {linkActionTags} from './linkActions';
 
 import "./PopupControls.css";
 
@@ -58,21 +59,34 @@ export class LinkPopup extends Component {
       color: '',
       underline: false,
       type: '',
+      addTags: '',
+      removeTags: '',
+      error: '',
     };
   }
 
   onClicked = () => {
-    var {url,color,underline} = this.props.onPopup();
+    var {url,color,underline,addTags,removeTags} = this.props.onPopup();
     if (url !== null) {
       var {link, type} = getLinkType(url);
-      this.setState({url: link, type: type, color: color, underline: underline, showModal: true});
+      this.setState({url: link, type: type, color: color, underline: underline,
+        addTags: Array.isArray(addTags)?addTags.join(', '):(addTags || ''),
+        removeTags: Array.isArray(removeTags)?removeTags.join(', '):(removeTags || ''),
+        error: '', showModal: true});
     }
   }
 
   confirmClicked = yes => {
-    this.setState({showModal: false});
-
     if (yes) {
+      if(this.state.type !== 'unsub' && !this.state.url)return;
+      let actions;
+      if(this.props.actions){
+        try {
+          actions={addTags:linkActionTags(this.state.addTags),removeTags:linkActionTags(this.state.removeTags)};
+          if(actions.addTags.some(tag=>actions.removeTags.indexOf(tag)>=0))throw new Error('A tag cannot be both added and removed.');
+          if(this.state.type && (actions.addTags.length || actions.removeTags.length))throw new Error('Click tags require a normal tracked link.');
+        } catch(error) {this.setState({error:error.message});return;}
+      }
       var ret = this.state.url;
       if (this.state.type === 'unsub')
         ret = '{{!!unsublink}}';
@@ -80,8 +94,9 @@ export class LinkPopup extends Component {
         ret = '{{!!unsublink|' + ret + '}}';
       else if (this.state.type === 'notrack')
         ret = '{{!!notrack|' + ret + '}}';
-      this.props.onConfirm(ret, this.state.color, this.state.underline);
+      this.props.onConfirm(ret, this.state.color, this.state.underline, actions);
     }
+    this.setState({showModal: false});
   }
 
   handleChange = event => {
@@ -94,6 +109,8 @@ export class LinkPopup extends Component {
 
   onKeyDown = event => {
     if (event.which === 13) {
+      event.preventDefault();
+      event.stopPropagation();
       this.confirmClicked(true);
     }
   }
@@ -102,9 +119,9 @@ export class LinkPopup extends Component {
     const {disabled, nocolor} = this.props;
 
     return (
-      <Button onClick={this.onClicked} disabled={disabled}>
+      <Button onClick={this.onClicked} disabled={disabled} aria-label="Add or edit link" title="Add or edit link">
         <i className="fa fa-link"/>
-        <Modal show={this.state.showModal}>
+        <Modal show={this.state.showModal} onHide={()=>this.confirmClicked(false)} className="ed-block-link-modal">
           <Modal.Header style={{paddingTop: '8px', paddingBottom: nocolor?'8px':0}}>
             <Modal.Title style={{display: 'inline-block', marginTop: '4px'}}>Add Link</Modal.Title>
             { !nocolor &&
@@ -142,6 +159,14 @@ export class LinkPopup extends Component {
               onKeyDown={this.onKeyDown}
               disabled={this.state.type === 'unsub'}
             />
+            {this.props.actions && <div>
+              <FormControlLabel id="addTags" obj={this.state} label="Tags to add on click" aria-label="Tags to add on click" space
+                onChange={this.handleChange} onKeyDown={this.onKeyDown} maxLength={4096} placeholder="Comma-separated tag names" />
+              <FormControlLabel id="removeTags" obj={this.state} label="Tags to remove on click" aria-label="Tags to remove on click" space
+                onChange={this.handleChange} onKeyDown={this.onKeyDown} maxLength={4096} placeholder="Comma-separated tag names" />
+              <p className="help-block">Optional. Applied when this tracked link is clicked. Saving this email does not change any contact tags.</p>
+            </div>}
+            {this.state.error && <p role="alert" className="text-danger">{this.state.error}</p>}
           </Modal.Body>
           <Modal.Footer>
             <Button disabled={this.state.type !== 'unsub' && !this.state.url} onClick={this.confirmClicked.bind(this, true)} bsStyle="primary">OK</Button>

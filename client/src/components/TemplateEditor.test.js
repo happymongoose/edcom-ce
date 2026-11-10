@@ -194,3 +194,37 @@ it('reuses a library image in the correct structured block and exports its alter
  expect(root.querySelector('.edit-toolbar')).toBe(null);
  expect(root.textContent).not.toContain('Image library');
 });
+
+it('round-trips block text link actions through Draft data, HTML export, reopening and undo', () => {
+  selectAll();editor.onLink();
+  jest.spyOn(editor.editorRef,'focus').mockImplementation(()=>{});
+  editor.onLinkConfirm('https://example.invalid/tagged','#123456',false,{addTags:['interested'],removeTags:['pending']});
+  const saved=convertToRaw(editor.state.editorState.getCurrentContent());
+  expect(editor.onLink().addTags).toEqual(['interested']);
+  expect(root.querySelector('a[href="https://example.invalid/tagged"]').getAttribute('data-edcom-add-tags')).toBe('["interested"]');
+  ReactDOM.render(<TextPartDisplay key="reopened" {...props} content={saved}
+    getPartStyles={()=>({...style,displayOnly:true})}/>,root);
+  const anchor=root.querySelector('a');
+  expect(anchor.getAttribute('data-edcom-add-tags')).toBe('["interested"]');
+  expect(anchor.getAttribute('data-edcom-remove-tags')).toBe('["pending"]');
+  expect(anchor.style.color).toBe('rgb(18, 52, 86)');
+  const undone=EditorState.undo(editor.state.editorState);
+  expect(undone.getCurrentContent().getBlockMap().some(block=>block.getCharacterList().some(ch=>ch.getEntity()!==null))).toBe(false);
+});
+
+it('exports image and button action attributes and clears actions when unlinking',()=>{
+  const TemplateEditor=require('./TemplateEditor').default;
+  const template=new TemplateEditor({data:{parts:[],bodyStyle:{version:3}},fields:[],user:{},update:jest.fn()});
+  for(const type of ['Image','Button']){
+    const part={id:type,type,link:'https://example.invalid/owned',src:'https://example.invalid/image.png',text:'Owned button',
+      addTags:['interested'],removeTags:['pending']};
+    const html=template.getDisplayHTML(part),doc=document.createElement('div');doc.innerHTML=html;
+    const anchor=doc.querySelector('a');expect(anchor).not.toBe(null);
+    expect(anchor.getAttribute('data-edcom-add-tags')).toBe('["interested"]');
+    expect(anchor.getAttribute('data-edcom-remove-tags')).toBe('["pending"]');
+  }
+  const image=new ImagePartDisplay({...props,link:'https://example.invalid/',addTags:['old']});
+  image.onLinkConfirm('https://example.invalid/new',undefined,undefined,{addTags:['new'],removeTags:[]});
+  expect(props.updatePart).toHaveBeenLastCalledWith(props.id,{link:'https://example.invalid/new',addTags:['new'],removeTags:[]});
+  image.onUnlink();expect(props.updatePart).toHaveBeenLastCalledWith(props.id,{link:'',addTags:[],removeTags:[]});
+});

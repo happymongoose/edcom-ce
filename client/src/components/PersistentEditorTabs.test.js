@@ -58,3 +58,23 @@ it('uses the owning form validation for direct save controls',()=>{
   form.parentNode.insertBefore(div,form);form.remove();
 });
 });
+
+it('shows separate studio panels while preserving unsaved content, validation and keyboard access',()=>{
+ const root=document.createElement('div');document.body.appendChild(root);
+ const tabs=ReactDOM.render(<PersistentEditorTabs studio id="studio" initialTab="content"
+  tabs={[{key:'details',label:'Email details'},{key:'content',label:'Email content'}]} preview={<p>Preview</p>}>
+  <input aria-label="Subject" required/><textarea defaultValue="Draft"/>
+ </PersistentEditorTabs>,root);
+ try{
+  const text=root.querySelector('textarea'),details=root.querySelector('#studio-panel-details'),content=root.querySelector('#studio-panel-content');
+  text.value='Unsaved work';
+  expect(details.hidden).toBe(true);expect(content.hidden).toBe(false);
+  TestUtils.Simulate.click(root.querySelector('#studio-tab-details'));
+  expect(details.hidden).toBe(false);expect(content.hidden).toBe(true);
+  expect(root.querySelector('#studio-tab-details').getAttribute('aria-selected')).toBe('true');
+  TestUtils.Simulate.keyDown(root.querySelector('#studio-tab-details'),{key:'Home'});
+  expect(tabs.state.active).toBe('content');expect(root.querySelector('textarea')).toBe(text);expect(text.value).toBe('Unsaved work');
+  const subject=root.querySelector('input');subject.reportValidity=jest.fn();TestUtils.Simulate.invalid(subject);
+  expect(details.hidden).toBe(false);expect(document.activeElement).toBe(subject);
+ }finally{ReactDOM.unmountComponentAtNode(root);root.remove();}
+});

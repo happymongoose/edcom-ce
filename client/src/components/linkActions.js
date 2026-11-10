@@ -12,6 +12,17 @@ export function linkActionTags(value) {
   return result;
 }
 
+// Shared by the block editor's text, image and button links. React and the
+// Draft HTML exporter escape these attribute values before rendering them.
+export function linkActionAttributes(data) {
+  const attributes={};
+  ['add','remove'].forEach(kind=>{
+    const tags=data[kind+'Tags'];
+    if(Array.isArray(tags) && tags.length)attributes['data-edcom-'+kind+'-tags']=JSON.stringify(tags);
+  });
+  return attributes;
+}
+
 export function installLinkActions(context,parseTags,canEdit,getRevision) {
   var module=context.modules.editor,dialog=context.modules.linkDialog;
   if(!module || !dialog || !dialog.$dialog || dialog.edcomActionsInstalled)return;

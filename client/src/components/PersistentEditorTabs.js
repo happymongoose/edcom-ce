@@ -44,6 +44,15 @@ export default class PersistentEditorTabs extends Component {
       if(target.reportValidity)target.reportValidity();
     });
   };
+  studioKeyDown=(event,key)=>{
+    const keys=['content','preview','details'], index=keys.indexOf(key);
+    let next;
+    if(event.key==='ArrowRight')next=keys[(index+1)%keys.length];
+    if(event.key==='ArrowLeft')next=keys[(index+keys.length-1)%keys.length];
+    if(event.key==='Home')next=keys[0];
+    if(event.key==='End')next=keys[keys.length-1];
+    if(next){event.preventDefault();this.select(next);this.root.querySelector('[id="'+this.props.id+'-tab-'+next+'"]').focus();}
+  };
   keyDown=event=>{
     if(event.target.getAttribute('role')!=='tab')return;
     const keys=this.orderedTabs().map(tab=>tab.key), index=keys.indexOf(this.state.active);
@@ -57,10 +66,20 @@ export default class PersistentEditorTabs extends Component {
   render(){
     const {tabs,id}=this.props;
     if(this.props.studio){
-      const panels=React.Children.toArray(this.props.children), preview=this.state.active==='preview';
+      const panels=React.Children.toArray(this.props.children), preview=this.state.active==='preview', details=this.state.active==='details';
       return <div className={'ed-studio'+(this.state.active==='details'?' is-inspecting':'')} ref={root=>{this.root=root;}} onInvalidCapture={this.invalid}>
-        <div className="ed-studio-toolbar"><div role="group" aria-label="Email workspace views"><button type="button" className={'btn '+(!preview?'btn-primary':'btn-default')} aria-pressed={!preview} onClick={()=>this.select('content')}>Write</button>{' '}<button type="button" className={'btn '+(preview?'btn-primary':'btn-default')} aria-pressed={preview} onClick={()=>this.select('preview')}>Preview</button>{' '}<button type="button" className="btn btn-default" aria-controls={id+'-panel-details'} onClick={()=>this.select(this.state.active==='details'?'content':'details')}>Email details</button></div>{this.props.saveStatus && <span role="status">{this.props.saveStatus}</span>}</div>
-        <div className="ed-studio-layout"><div className="ed-studio-canvas" data-editor-panel="content" hidden={preview}>{panels[1]}</div>{preview && <section className="ed-studio-preview" aria-label="Email preview">{this.props.preview}</section>}<aside className="ed-studio-details" id={id+'-panel-details'} data-editor-panel="details" aria-label="Email details"><h2>Email details</h2>{panels[0]}</aside></div>
+        <div className="ed-studio-toolbar"><div role="tablist" aria-label="Email workspace views">{[
+          {key:'content',label:'Write'},{key:'preview',label:'Preview'},{key:'details',label:'Email details'}
+        ].map(tab=><button key={tab.key} type="button" role="tab" id={id+'-tab-'+tab.key}
+          aria-controls={id+'-panel-'+tab.key} aria-selected={this.state.active===tab.key}
+          tabIndex={this.state.active===tab.key?0:-1} onKeyDown={event=>this.studioKeyDown(event,tab.key)}
+          className={'btn '+(this.state.active===tab.key?'btn-primary':'btn-default')}
+          onClick={()=>this.select(tab.key)}>{tab.label}</button>)}</div>{this.props.saveStatus && <span role="status">{this.props.saveStatus}</span>}</div>
+        <div className="ed-studio-layout">
+          <div className="ed-studio-canvas" id={id+'-panel-content'} role="tabpanel" aria-labelledby={id+'-tab-content'} data-editor-panel="content" hidden={preview || details}>{panels[1]}</div>
+          <section className="ed-studio-preview" id={id+'-panel-preview'} role="tabpanel" aria-labelledby={id+'-tab-preview'} hidden={!preview}>{preview && this.props.preview}</section>
+          <section className="ed-studio-details" id={id+'-panel-details'} role="tabpanel" aria-labelledby={id+'-tab-details'} data-editor-panel="details" hidden={!details}><h2>Email details</h2>{panels[0]}</section>
+        </div>
       </div>;
     }
     return <div className="persistent-editor-tabs" ref={root=>{this.root=root;}} onInvalidCapture={this.invalid}>

@@ -7,6 +7,7 @@ import update from 'immutability-helper';
 import _ from "underscore";
 import { Editor, EditorState, SelectionState, CompositeDecorator, ContentState, CharacterMetadata, RichUtils, Modifier, convertToRaw, convertFromRaw } from "draft-js";
 import { ColorControl, ColorPopup, FormControlPopup, LinkPopup } from "./PopupControls";
+import {linkActionAttributes} from "./linkActions";
 import { FormControlLabel, SelectLabel, CheckboxLabel } from "./FormControls";
 import LoaderIcon from "./LoaderIcon";
 import ImageLibraryButton from "./ImageLibraryButton";
@@ -437,7 +438,8 @@ class Link extends Component {
   render() {
     var props = this.props;
     const {style} = props;
-    let {url, color, underline} = props.contentState.getEntity(props.entityKey).getData();
+    const data = props.contentState.getEntity(props.entityKey).getData();
+    let {url, color, underline} = data;
     if (_.isUndefined(color)) {
       color = style.linkColor;
     }
@@ -445,7 +447,7 @@ class Link extends Component {
       underline = style.linkUnderline;
     }
     return (
-      <a href={url} target="_blank" style={{color: color, textDecoration: underline?'underline':'none', fontSize: 'inherit'}} onClick={this.doNothing}>
+      <a {...linkActionAttributes(data)} href={url} target="_blank" style={{color: color, textDecoration: underline?'underline':'none', fontSize: 'inherit'}} onClick={this.doNothing}>
         {props.children}
       </a>
     );
@@ -1066,15 +1068,15 @@ export class ImagePartDisplay extends Component {
   }
 
   onLink = () => {
-    return {url: this.props.link};
+    return {url: this.props.link, addTags: this.props.addTags, removeTags: this.props.removeTags};
   }
 
-  onLinkConfirm = urlValue => {
-    this.props.updatePart(this.props.id, {link: urlValue});
+  onLinkConfirm = (urlValue, color, underline, actions) => {
+    this.props.updatePart(this.props.id, {link: urlValue, ...actions});
   }
 
   onUnlink = () => {
-    this.props.updatePart(this.props.id, {link: ''});
+    this.props.updatePart(this.props.id, {link: '', addTags: [], removeTags: []});
   }
 
   showZoom = i => {
@@ -1184,7 +1186,7 @@ export class ImagePartDisplay extends Component {
         {
           imgsrc ?
             (link && (displayOnly || this.props.disabled)) ?
-              <a href={link} target="_blank" onDragStart={e=>e.preventDefault()}><img src={imgsrc} alt={p.alt || ""} style={imgstyle} width={width} height={height} /></a>
+              <a {...linkActionAttributes(p)} href={link} target="_blank" onDragStart={e=>e.preventDefault()}><img src={imgsrc} alt={p.alt || ""} style={imgstyle} width={width} height={height} /></a>
             :
               <img src={imgsrc} alt={p.alt || ""} style={imgstyle} width={width} height={height} onDragStart={e=>e.preventDefault()}/>
           :
@@ -1268,7 +1270,7 @@ export class ImagePartDisplay extends Component {
             <Button onClick={this.stockClick} disabled={this.state.isUploading}>Free Stock Art...</Button>
           </ButtonGroup>
           <ButtonGroup>
-            <LinkPopup onPopup={this.onLink} onConfirm={this.onLinkConfirm} nocolor />
+            <LinkPopup actions={!this.props.form} onPopup={this.onLink} onConfirm={this.onLinkConfirm} nocolor />
             <Button disabled={!link} onClick={this.onUnlink}><i className="fa fa-unlink"></i></Button>
           </ButtonGroup>
           <ButtonGroup>
@@ -1372,11 +1374,13 @@ export class TextPartDisplay extends Component {
 
     const style = this.props.getPartStyles(this.props);
 
-    let url = '', color = style.linkColor, underline = style.linkUnderline;
+    let url = '', color = style.linkColor, underline = style.linkUnderline, addTags = [], removeTags = [];
     if (linkKey) {
       const linkInstance = contentState.getEntity(linkKey);
       const data = linkInstance.getData();
       url = data.url;
+      addTags = data.addTags || [];
+      removeTags = data.removeTags || [];
       if (!_.isUndefined(data.color)) {
         color = data.color;
       }
@@ -1385,10 +1389,10 @@ export class TextPartDisplay extends Component {
       }
     }
 
-    return {url: url, color: color, underline: underline};
+    return {url: url, color: color, underline: underline, addTags, removeTags};
   }
 
-  onLinkConfirm = (urlValue, color, underline) => {
+  onLinkConfirm = (urlValue, color, underline, actions) => {
     const style = this.props.getPartStyles(this.props);
 
     if (color === style.linkColor) {
@@ -1403,7 +1407,7 @@ export class TextPartDisplay extends Component {
     const contentStateWithEntity = contentState.createEntity(
       'LINK',
       'MUTABLE',
-      {url: urlValue, color: color, underline: underline}
+      {url: urlValue, color: color, underline: underline, ...actions}
     );
 
     const entityKey = contentStateWithEntity.getLastCreatedEntityKey();
@@ -1554,6 +1558,7 @@ export class TextPartDisplay extends Component {
         attributes: {
           href: url,
           target: '_blank',
+          ...linkActionAttributes(entity.getData()),
         },
         style: {
           color: color,
@@ -1596,7 +1601,7 @@ export class TextPartDisplay extends Component {
       <InnerPartDisplay form={this.props.form} noDrag={this.props.footer} isInCol={this.props.isInCol} popupToolbarLeft={this.props.popupToolbarLeft} onBorderSelect={this.props.onBorderSelect} selected={selected} selectedCol={selectedCol} disabled={this.props.disabled} displayOnly={displayOnly} toolbar={
         <EditToolbar {...style} isInCol={this.props.isInCol} floating>
           <ButtonGroup>
-            <LinkPopup onPopup={this.onLink} onConfirm={this.onLinkConfirm}
+            <LinkPopup actions={!this.props.form} onPopup={this.onLink} onConfirm={this.onLinkConfirm}
               disabled={stateWithLinks.getSelection().isCollapsed()} />
             <Button disabled={stateWithLinks.getSelection().isCollapsed()} onClick={this.onUnlink}><i className="fa fa-unlink"></i></Button>
           </ButtonGroup>
@@ -2770,15 +2775,15 @@ class ButtonPartDisplay extends Component {
   }
 
   onLink = () => {
-    return {url: this.props.link};
+    return {url: this.props.link, addTags: this.props.addTags, removeTags: this.props.removeTags};
   }
 
-  onLinkConfirm = urlValue => {
-    this.props.updatePart(this.props.id, {link: urlValue});
+  onLinkConfirm = (urlValue, color, underline, actions) => {
+    this.props.updatePart(this.props.id, {link: urlValue, ...actions});
   }
 
   onUnlink = () => {
-    this.props.updatePart(this.props.id, {link: ''});
+    this.props.updatePart(this.props.id, {link: '', addTags: [], removeTags: []});
   }
 
   setFont = font => {
@@ -2867,7 +2872,7 @@ class ButtonPartDisplay extends Component {
           </ButtonGroup>
           { !this.props.form &&
           <ButtonGroup>
-            <LinkPopup onPopup={this.onLink} onConfirm={this.onLinkConfirm} nocolor />
+            <LinkPopup actions={!this.props.form} onPopup={this.onLink} onConfirm={this.onLinkConfirm} nocolor />
             <Button disabled={!link} onClick={this.onUnlink}><i className="fa fa-unlink"></i></Button>
           </ButtonGroup>
           }
@@ -2920,7 +2925,7 @@ class ButtonPartDisplay extends Component {
                      ...borderStyle(f),
                      ...backgroundStyle(f),
                      }} outerStyle={widthStyle(f)} isInCol={this.props.isInCol}>
-          <a onDragStart={e=>e.preventDefault()} href={link} onClick={this.handleClick} target="_blank" className={!buttonType?'edcom-button':'edcom-button-dismiss'} style={linkstyle}>
+          <a {...linkActionAttributes(this.props)} onDragStart={e=>e.preventDefault()} href={link} onClick={this.handleClick} target="_blank" className={!buttonType?'edcom-button':'edcom-button-dismiss'} style={linkstyle}>
             <table style={{display: 'inline-table', padding: 0, verticalAlign: 'top', textAlign: 'left', borderSpacing: 0, borderCollapse: 'separate', width: 'auto'}}>
               <tbody>
                 <tr style={{padding: 0, verticalAlign: 'top'}}>
