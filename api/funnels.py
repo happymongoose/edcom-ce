@@ -378,6 +378,16 @@ class Message(CRUDSingle):
         self.useronly = True
 
     def on_patch(self, req: falcon.Request, resp: falcon.Response, id: str) -> None:
+        from contextlib import nullcontext
+        from .shared.edit_revision import revision
+        db = req.context["db"]
+        with db.transaction() if db.conn.autocommit else nullcontext():
+            self._patch(req, resp, id)
+            saved = db.messages.get(id)
+            if saved is not None:
+                resp.set_header('ETag', revision(saved))
+
+    def _patch(self, req: falcon.Request, resp: falcon.Response, id: str) -> None:
         doc = None
         if "doc" in req.context:
             doc = req.context["doc"]
@@ -387,6 +397,9 @@ class Message(CRUDSingle):
             doc.pop("soft", None)
             doc.pop("opened", None)
             doc.pop("clicked", None)
+            doc.pop("opened_all", None)
+            doc.pop("clicked_all", None)
+            doc.pop("linkclicks", None)
             doc.pop("unsubscribed", None)
             doc.pop("complained", None)
             doc.pop("bounced", None)

@@ -57,9 +57,39 @@ class TestEditRevision(TestBase):
 
     def test_derived_delivery_counts_do_not_conflict_with_content_edits(self):
         original={'subject':'Same','rawText':'body','delivered':0,'linkurls':[]}
-        changed={**original,'delivered':10,'linkurls':['https://example.invalid']}
+        changed={**original,'delivered':10,'linkurls':['https://example.invalid'],
+                 'opened_all':17,'clicked_all':9,'linkclicks':[9]}
         self.assertEqual(revision(original),revision(changed))
         self.assertNotEqual(revision(original),revision({**original,'rawText':'new body'}))
+
+    def test_funnel_edit_survives_feedback_and_returns_final_revision(self):
+        ident=self.ident+'-message';cid=self.user_cookie['cid'];path='/api/messages/'+ident
+        self.db.execute('insert into messages(id,cid,data) values(%s,%s,%s)',ident,cid,
+            {'name':'Owned revision message','type':'raw','rawText':'<p>Original</p>',
+             'subject':'Owned','linkurls':[],'linkclicks':[],'opened_all':0,'clicked_all':0})
+        self.addCleanup(lambda:self.db.execute('delete from messages where id=%s',ident))
+        token=self.simulate_get(path,headers=self.headers).headers['etag']
+        # Real feedback may arrive while an editor is open. A full form payload
+        # must neither conflict with it nor overwrite its newer counters.
+        self.db.execute('update messages set data=data||%s where id=%s',
+                        {'opened_all':7,'clicked_all':3,'linkclicks':[3]},ident)
+        first=self.simulate_patch(path,headers={**self.headers,'If-Match':token},json={
+            'rawText':'<a href="https://example.invalid/owned">Owned</a>',
+            'opened_all':0,'clicked_all':0,'linkclicks':[]})
+        self.assertEqual(first.status_code,200,first.text)
+        saved=self.db.single('select data from messages where id=%s',ident)
+        self.assertEqual(saved['opened_all'],7);self.assertEqual(saved['clicked_all'],3)
+        # Changing destinations recomputes the heatmap and modified timestamp.
+        self.assertEqual(saved['linkclicks'],[0])
+        self.assertEqual(first.headers['etag'],revision(saved))
+        second=self.simulate_patch(path,headers={**self.headers,'If-Match':first.headers['etag']},
+            json={'subject':'Second save in the same window','opened_all':0,'clicked_all':0,'linkclicks':[99]})
+        self.assertEqual(second.status_code,200,second.text)
+        saved=self.db.single('select data from messages where id=%s',ident)
+        self.assertEqual((saved['opened_all'],saved['clicked_all'],saved['linkclicks']),(7,3,[0]))
+        self.assertEqual(second.headers['etag'],revision(saved))
+        stale=self.simulate_patch(path,headers={**self.headers,'If-Match':token},json={'subject':'Stale'})
+        self.assertEqual(stale.status_code,412,stale.text)
 
     def test_studio_protocol_requires_revision_and_preserves_legacy_record(self):
         path='/api/studio/broadcasts/'+self.ident

@@ -6,7 +6,8 @@ import falcon
 
 EDITABLE_TABLES = frozenset(('campaigns', 'messages', 'txntemplates', 'automation_emails'))
 DERIVED = frozenset(('id', 'cid', 'linkurls', 'delivered', 'send', 'hard', 'soft',
-                     'opened', 'clicked', 'unsubscribed', 'complained', 'bounced'))
+                     'opened', 'clicked', 'opened_all', 'clicked_all', 'linkclicks',
+                     'unsubscribed', 'complained', 'bounced'))
 
 
 def revision(document):
