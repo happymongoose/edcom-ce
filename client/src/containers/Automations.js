@@ -40,6 +40,7 @@ class Automations extends Component {
       automationId: null,
       name: '',
       isSaving: false,
+      cloningId: null,
     };
   }
 
@@ -52,6 +53,9 @@ class Automations extends Component {
     });
   }
 
+  componentDidMount() { this.mounted = true; }
+  componentWillUnmount() { this.mounted = false; }
+
   renameClicked = automation => {
     this.setState({
       showNameModal: true,
@@ -63,6 +67,21 @@ class Automations extends Component {
 
   openClicked = automation => {
     this.props.history.push('/automations/' + automation.id);
+  }
+
+  cloneClicked = async automation => {
+    if (this.state.cloningId) return;
+    this.setState({cloningId:automation.id});
+    try {
+      const result = await axios.post('/api/automations/' + automation.id + '/duplicate');
+      if (!this.mounted) return;
+      this.setState({cloningId:null});
+      this.props.history.push('/automations/' + result.data.id);
+    } catch (error) {
+      if (!this.mounted) return;
+      this.setState({cloningId:null});
+      notify.show(errorMessage(error, 'Unable to clone automation'), 'error');
+    }
   }
 
   closeNameModal = () => {
@@ -84,6 +103,7 @@ class Automations extends Component {
   saveName = async event => {
     event.preventDefault();
 
+    if (this.state.isSaving) return;
     const name = this.state.name.trim();
     if (!name) {
       return;
@@ -130,7 +150,7 @@ class Automations extends Component {
           </Modal.Header>
           <Modal.Body>
             <EDFormGroup space>
-              <label>Name</label>
+              <label htmlFor="name">Name</label>
               {' '}
               <FormControl
                 id="name"
@@ -214,6 +234,7 @@ class Automations extends Component {
                           >
                             <MenuItem onClick={this.openClicked.bind(this, automation)}>Open</MenuItem>
                             <MenuItem onClick={this.renameClicked.bind(this, automation)}>Rename</MenuItem>
+                            <MenuItem disabled={!!this.state.cloningId} onClick={this.cloneClicked.bind(this, automation)}>{this.state.cloningId === automation.id ? 'Cloning...' : 'Clone automation'}</MenuItem>
                           </ConfirmDropdown>
                         </td>
                       </EDTableRow>

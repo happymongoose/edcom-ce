@@ -3525,6 +3525,64 @@ class Automations(CRUDCollection):
         return CRUDCollection.on_post(self, req, resp)
 
 
+class AutomationDuplicate(object):
+    @_automation_state_transition
+    def on_post(self, req: falcon.Request, resp: falcon.Response, id: str) -> None:
+        db = req.context['db']
+        cid = db.get_cid()
+        source = db.automations.get(id)
+        # Serialise name allocation within this account; concurrent copies must
+        # not receive indistinguishable names or mix email revisions.
+        db.single('select id from companies where id=%s for update', cid)
+        base, number = get_orig(source.get('name') or 'Automation')
+        def clone_name():
+            suffix = ' (%s)' % number
+            return base[:1024-len(suffix)] + suffix
+        while db.single("select id from automations where cid=%s and data->>'name'=%s", cid, clone_name()):
+            number += 1
+        new_id = shortuuid.uuid()
+        document = {key: copy.deepcopy(source[key]) for key in ('entry', 'reentry', 'exit_rules') if key in source}
+        document['name'] = clone_name()
+        workflow = source.get('draft')
+        if workflow is None:
+            workflow = {'nodes': source.get('nodes') or (source.get('published') or {}).get('nodes') or []}
+        # Occupied-step migration decisions belong to the original publication.
+        document['draft'] = {'nodes': copy.deepcopy(workflow.get('nodes') or [])}
+        _prepare_doc(document, True)
+        # Materialise the entire result before issuing queries on this cursor.
+        emails = list(db.execute('''select e.id,coalesce(d.data,e.data)
+            from automation_emails e left join automation_email_drafts d
+            on d.cid=e.cid and d.automation_id=e.automation_id and d.email_id=e.id
+            where e.cid=%s and e.automation_id=%s order by e.id''', cid, id))
+        email_ids = {old_id: shortuuid.uuid() for old_id, _ in emails}
+        def remap(value):
+            if isinstance(value, list):
+                return [remap(item) for item in value]
+            if not isinstance(value, dict):
+                return value
+            result = {}
+            for key, item in value.items():
+                if key == 'automation_email_id':
+                    if not isinstance(item, str) or item not in email_ids:
+                        raise falcon.HTTPConflict(title='Automation references an unavailable email', description='Repair the saved draft before cloning it.')
+                    result[key] = email_ids[item]
+                elif key == 'automation_id' and item == id:
+                    result[key] = new_id
+                else:
+                    result[key] = remap(item)
+            return result
+        document['draft'] = remap(document['draft'])
+        db.execute('insert into automations(id,cid,data) values(%s,%s,%s)', new_id, cid, document)
+        allowed = AUTOMATION_EMAIL_CREATE_SCHEMA['properties']
+        for old_id, email in emails:
+            data = {key: copy.deepcopy(value) for key, value in email.items() if key in allowed}
+            data.update(created=document['created'], modified=document['modified'])
+            db.execute('insert into automation_emails(id,cid,automation_id,data) values(%s,%s,%s,%s)', email_ids[old_id], cid, new_id, data)
+        user_log(req, 'copy', 'cloned automation ', 'automations', new_id, '.')
+        resp.status = falcon.HTTP_201
+        req.context['result'] = db.automations.get(new_id)
+
+
 class Automation(CRUDSingle):
 
     def __init__(self) -> None:
