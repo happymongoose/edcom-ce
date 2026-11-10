@@ -126,6 +126,7 @@ function newPart(type, level, lists, segments, campaigns) {
 const DragHandle = SortableHandle(() => {
   return <Button style={{
     cursor: 'pointer',
+    marginRight: '3px',
   }}
   bsSize="xs"
   className="nopad"
