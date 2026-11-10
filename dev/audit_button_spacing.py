@@ -33,6 +33,8 @@ BUTTONS=r'''() => {
    const vertical=Math.min(x.bottom,y.bottom)-Math.max(x.top,y.top);
    const gap=Math.max(x.left,y.left)-Math.min(x.right,y.right);
    if(vertical>Math.min(x.height,y.height)/2 && gap>=-1 && gap<7)result.button_spacing_leads.push({a:label(a),b:label(b),gap:Math.round(gap)});
+   const horizontal=Math.min(x.right,y.right)-Math.max(x.left,y.left),verticalGap=Math.max(x.top,y.top)-Math.min(x.bottom,y.bottom);
+   if(horizontal>Math.min(x.width,y.width)/2 && verticalGap>=-1 && verticalGap<7)result.button_spacing_leads.push({a:label(a),b:label(b),gap:Math.round(verticalGap),direction:'vertical'});
  }
  return result;
 }'''

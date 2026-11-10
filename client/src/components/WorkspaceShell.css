@@ -332,3 +332,9 @@ body:has(.ed-workspace) .modal .ed-button-row + .help-block { margin-top:12px; }
 
 /* Error recovery actions need separation from Bootstrap's zero-margin copy. */
 .ed-workspace .alert > p + .btn { margin-top: 12px; }
+.ed-workspace .title-page .buttons-container .list-inline > li > span:has(> .btn, > .btn-group) {
+  display:flex; flex-wrap:wrap; align-items:center; gap:8px;
+}
+.ed-workspace .title-page .buttons-container .list-inline > li > span > .btn,
+.ed-workspace .title-page .buttons-container .list-inline > li > span > .btn-group { margin:0; }
+.ed-workspace .ed-button-row > label { margin-bottom:0; }

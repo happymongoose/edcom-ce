@@ -483,11 +483,11 @@ class Customer extends Component {
                 space
               />
               { this.props.credits && this.props.data.paid &&
-                <div style={{marginTop: '10px'}}>
-                  <div>
+                <div style={{marginTop: '10px', marginBottom: '16px', display:'grid', gap:'12px'}}>
+                  <div className="ed-button-row">
                     <label style={{width: '150px'}}>Unlimited Credits:</label> <span style={{display: 'inline-block', minWidth: '100px'}}>{this.props.credits.unlimited}</span> <Button onClick={this.updateCredits.bind(null, 'unlimited')}>Update</Button>
                   </div>
-                  <div>
+                  <div className="ed-button-row">
                     <label style={{width: '150px'}}>Monthly Credits:</label> <span style={{display: 'inline-block', minWidth: '100px'}}>{this.props.credits.expire}</span> <Button onClick={this.updateCredits.bind(null, 'expire')}>Update</Button>
                   </div>
                 </div>
