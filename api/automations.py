@@ -2308,7 +2308,7 @@ def _commit_automation_unsubscribe(db: DB, cid: str, automation_id: str,
     with db.transaction():
         recipient_lock(db, cid, enrolment['contact_email'])
         contacts.lock_exit_rule_changes(db, cid)
-        with _locked_automation(db, cid, automation_id):
+        with _locked_automation(db, cid, automation_id) as automation:
             current = db.row("select contact_id,contact_email,data from automation_enrolments where cid=%s and automation_id=%s and id=%s for update",
                              cid, automation_id, enrolment['id'])
             if not current or current[2].get('claim_token') != claim_token:
@@ -2319,6 +2319,12 @@ def _commit_automation_unsubscribe(db: DB, cid: str, automation_id: str,
                     or contact[0].lower() != enrolment['contact_email'].lower()
                     or current[1].lower() != contact[0].lower()):
                 raise falcon.HTTPConflict(title='Contact identity changed', description='No unsubscribe was committed.')
+            if exit_rules.apply(db, cid, automation, enrolment['id'], 'before_unsubscribe'):
+                success.update(status='skipped', action='unsubscribe_contact', unsubscribed=False,
+                               reason='exit_rule_observed_before_unsubscribe')
+                _patch_step_run(db, cid, run_id, success)
+                _advance_claimed_enrolment(db, cid, automation_id, enrolment['id'], claim_token, update)
+                return
             contacts.update(db, cid, {'email':contact[0], 'cmd':'unsub', 'campid':run_id})
             success.update(action='unsubscribe_contact', unsubscribed=True)
             _patch_step_run(db, cid, run_id, success)

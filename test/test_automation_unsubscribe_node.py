@@ -61,3 +61,20 @@ class TestUnsubscribeNode(unittest.TestCase):
         self.assertFalse(self.db.single('select props from contacts."contacts_'+self.cid+'" where email=%s',email).get('Unsubscribed'))
         result=self.f.simulate_patch('/api/automations/'+source['id'],json={'draft':{'nodes':[dict(self.nodes()[0],contact_email='foreign@example.com')]}},headers=self.f.headers())
         self.assertEqual(result.status_code,400)
+    def test_exit_condition_arriving_after_claim_prevents_unsubscribe_at_commit(self):
+        email=self.f.create_contact();source=self.f.create_automation(nodes=self.nodes())
+        self.f.user_patch('/api/automations/'+source['id'],json={'exit_rules':[{'type':'has_tag','tags':['stop-before-unsubscribe']}]})
+        review=self.f.user_get('/api/automations/'+source['id']+'/publish-impact')['review']
+        self.f.user_post('/api/automations/'+source['id']+'/publish',json={'request_id':'owned-late-exit-'+source['id'],'review':review,'resolutions':{},'accept_exit_rules':True})
+        enrol=self.f.enrol(source['id'],email)
+        original=a._commit_automation_unsubscribe
+        def late_exit(db,cid,aid,current,*args):
+            db.execute('insert into contacts."contact_values_'+cid+'"(contact_id,type,value) values(%s,%s,%s)',current['contact_id'],'tag','stop-before-unsubscribe')
+            return original(db,cid,aid,current,*args)
+        with patch('api.automations._commit_automation_unsubscribe',side_effect=late_exit):
+            result=self.f.run_next(source['id'],enrol['id'])
+        self.assertEqual(result.status_code,200,result.text)
+        self.assertEqual(result.json['enrolment']['status'],'exited')
+        self.assertEqual(result.json['step_run']['status'],'skipped')
+        self.assertFalse(self.db.single('select props from contacts."contacts_'+self.cid+'" where email=%s',email).get('Unsubscribed'))
+        self.assertFalse(self.db.single('select unsubscribed from unsublogs where cid=%s and email=%s',self.cid,email))
