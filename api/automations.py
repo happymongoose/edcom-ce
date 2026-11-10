@@ -682,6 +682,9 @@ EXIT_NODE_SCHEMA = {
     "additionalProperties": False,
 }
 
+UNSUBSCRIBE_NODE_SCHEMA = copy.deepcopy(EXIT_NODE_SCHEMA)
+UNSUBSCRIBE_NODE_SCHEMA['properties']['type']['enum'] = ['unsubscribe_contact']
+
 
 REENTRY_SCHEMA = {
     "type": "string",
@@ -826,6 +829,7 @@ DRAFT_SCHEMA = {
                     SEND_EMAIL_NODE_SCHEMA,
                     EMAIL_ENGAGEMENT_CONDITION_NODE_SCHEMA,
                     EXIT_NODE_SCHEMA,
+                    UNSUBSCRIBE_NODE_SCHEMA,
                 ],
             },
         },
@@ -2294,6 +2298,31 @@ def _remove_action_target(db: DB, source_id: str, target_id: str) -> JsonObj:
         _validation_error("Remove from another automation must target a published automation in this account.")
     # Cancellation does not execute or traverse the target graph.
     return target
+
+
+def _commit_automation_unsubscribe(db: DB, cid: str, automation_id: str,
+        enrolment: JsonObj, claim_token: str, run_id: str,
+        success: JsonObj, update: JsonObj) -> None:
+    """Suppression, journey exits and acknowledgement commit atomically."""
+    from .delivery_admission import recipient_lock
+    with db.transaction():
+        recipient_lock(db, cid, enrolment['contact_email'])
+        contacts.lock_exit_rule_changes(db, cid)
+        with _locked_automation(db, cid, automation_id):
+            current = db.row("select contact_id,contact_email,data from automation_enrolments where cid=%s and automation_id=%s and id=%s for update",
+                             cid, automation_id, enrolment['id'])
+            if not current or current[2].get('claim_token') != claim_token:
+                raise falcon.HTTPConflict(title='Automation execution claim was lost',
+                    description='No unsubscribe was committed. Review the held step.')
+            contact = db.row(f'select email from contacts."contacts_{cid}" where contact_id=%s for update', enrolment['contact_id'])
+            if (current[0] != enrolment['contact_id'] or not contact
+                    or contact[0].lower() != enrolment['contact_email'].lower()
+                    or current[1].lower() != contact[0].lower()):
+                raise falcon.HTTPConflict(title='Contact identity changed', description='No unsubscribe was committed.')
+            contacts.update(db, cid, {'email':contact[0], 'cmd':'unsub', 'campid':run_id})
+            success.update(action='unsubscribe_contact', unsubscribed=True)
+            _patch_step_run(db, cid, run_id, success)
+            _advance_claimed_enrolment(db, cid, automation_id, enrolment['id'], claim_token, update)
 
 
 def _commit_automation_removal_action(db: DB, cid: str, source_id: str,
@@ -6358,7 +6387,7 @@ def _run_next_automation_enrolment(
 
         node = nodes[node_index]
         node_type = node.get("type")
-        if node_type not in ("add_tag", "remove_tag", "add_to_list", "remove_from_list", "enrol_automation", "remove_automation", "wait_duration", "wait_calendar", "if_has_tag", "if_missing_tag", "if_conditions", "if_opened_email", "if_clicked_email", "go_to", "send_email", "exit", "split_traffic"):
+        if node_type not in ("add_tag", "remove_tag", "add_to_list", "remove_from_list", "enrol_automation", "remove_automation", "wait_duration", "wait_calendar", "if_has_tag", "if_missing_tag", "if_conditions", "if_opened_email", "if_clicked_email", "go_to", "send_email", "exit", "split_traffic", "unsubscribe_contact"):
             raise falcon.HTTPBadRequest(
                 title="Unsupported automation node",
                 description=(
@@ -6944,7 +6973,9 @@ def _run_next_automation_enrolment(
         enrolment_update["visited_node_ids"] = visited
         if "cross_automation_visits" in enrolment:
             enrolment_update["cross_automation_visits"] = inherited
-        if node_type == "remove_automation":
+        if node_type == "unsubscribe_contact":
+            _commit_automation_unsubscribe(db, cid, id, enrolment, claim_token, run_id, success_data, enrolment_update)
+        elif node_type == "remove_automation":
             _commit_automation_removal_action(db, cid, id, enrolment, node, claim_token,
                 run_id, success_data, enrolment_update)
         elif node_type == "enrol_automation":

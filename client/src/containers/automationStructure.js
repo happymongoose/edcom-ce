@@ -1,6 +1,6 @@
 // These operations edit the existing ordered workflow, never a visual model.
 export const isBranch = node => /^if_/.test(node.type) || node.type === 'split_traffic';
-export const fallsThrough = node => node && node.type !== 'exit' && node.type !== 'go_to' && !isBranch(node);
+export const fallsThrough = node => node && node.type !== 'exit' && node.type !== 'unsubscribe_contact' && node.type !== 'go_to' && !isBranch(node);
 export const targetFields = node => node.type === 'split_traffic' ? ['path_a_node_id','path_b_node_id','path_c_node_id'].slice(0,node.path_count || 2) : isBranch(node) ? ['yes_node_id', 'no_node_id'] : node.type === 'go_to' ? ['target_node_id'] : [];
 export const movableNode = node => ['add_tag', 'remove_tag', 'add_to_list', 'remove_from_list', 'send_email', 'wait_duration', 'wait_calendar'].includes(node.type);
 export const incomingTargets = (nodes, id) => nodes.filter(node => node.id !== id)
@@ -113,7 +113,7 @@ export function insertOnPath(nodes, location, type, create) {
 export function removeStep(nodes, id, replacement, create) {
   const selected = uniqueNode(nodes, id);
   const index = nodes.indexOf(selected);
-  const boundary = selected.type === 'exit' || selected.type === 'go_to';
+  const boundary = selected.type === 'exit' || selected.type === 'unsubscribe_contact' || selected.type === 'go_to';
   const incoming = incomingTargets(nodes, id);
   let ending = null;
   if (create) {

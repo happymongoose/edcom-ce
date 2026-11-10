@@ -130,11 +130,13 @@ import SignupSettings from "./containers/SignupSettings";
 import WorkspaceDirectory from './containers/WorkspaceDirectory';
 import Images from './containers/Images';
 import WorkspaceSearch from './containers/WorkspaceSearch';
+import CustomerConnections from './containers/CustomerConnections';
 
 export default ({ childProps }) => {
   return (
   <Switch>
     <AppliedRoute path="/images" exact component={Images} props={childProps} />
+    <AppliedRoute path="/settings/connections" exact component={CustomerConnections} props={childProps} />
     <AppliedRoute path="/workspace/emails" exact component={WorkspaceEmails} props={childProps} />
     <AppliedRoute path="/workspace/search" exact component={WorkspaceSearch} props={childProps} />
     <AppliedRoute path="/workspace/:view" exact component={WorkspaceDirectory} props={childProps} />

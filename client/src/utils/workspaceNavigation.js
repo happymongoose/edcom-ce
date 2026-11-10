@@ -25,6 +25,7 @@ export const destinations = [
   ['Settings', 'Domain throttles', '/domainthrottles', 'customer'],
   ['Settings', 'API connection', '/connect', 'customer'],
   ['Settings', 'SMTP connection', '/connect/smtp', 'customer'],
+  ['Settings', 'Postmark and ntfy connections', '/settings/connections', 'customer'],
   ['Settings', 'Webhooks', '/webhooks', 'customer'],
   ['Settings', 'Zapier', '/zapier', 'customer'],
   ['Settings', 'Pabbly', '/pabbly', 'customer'],

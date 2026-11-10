@@ -107,3 +107,4 @@ config/dmarc-managed.json
 
 # Private Outlook deliverability test account
 /docs/outlook-mailbox-setup-private.md
+config/customer-connections.key

@@ -11,7 +11,7 @@ GROUPS = {
     'administration': ('frontends','gallerytemplates','formtemplates','beefreetemplates','signupsettings','customers'),
     'delivery settings': ('policies','domaingroups','servers','dkim','warmups','mailgun','ses','sparkpost','easylink','smtprelays','routes'),
     'operational reporting': ('emaildelivery','ipreputation','ipdelivery','adminlog','backups','dmarc-reporting','deliverability','custbcs','custbcsbybc','statmsgs'),
-    'account settings': ('user','changepass','openticket','customdomains','domainthrottles'),
+    'account settings': ('settings','user','changepass','openticket','customdomains','domainthrottles'),
     'people': ('contacts','segments','suppression','exclusion','exports'),
     'emails': ('broadcasts','transactional'),
     'automations': ('funnels','automations'),

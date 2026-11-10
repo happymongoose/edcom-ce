@@ -19,7 +19,10 @@ import AutomationGoToConnections from './AutomationGoToConnections';
 import AutomationViewport from './AutomationViewport';
 import {fallsThrough, targetFields, incomingTargets, uniqueNode, insertOnPath, removeStep, structureError, branchFallsIntoSibling, movableNode, moveOnPath, movePlacement, deleteCondition, retargetGoTo} from './automationStructure';
 
+const AlertUnsubscribeNotice = () => <p className="help-block">This unsubscribes the current contact from marketing across this customer account and ends their active automation journeys. Messages already submitted cannot be recalled. Saving a draft does not unsubscribe anyone.</p>;
+
 export function automationNodeTypeLabel(type) {
+  if (type === 'unsubscribe_contact') return 'Unsubscribe contact';
   if (type === 'split_traffic') return 'Split traffic';
   if (type === 'remove_automation') return 'Remove from another automation';
   if (type === 'enrol_automation') return 'Enrol in another automation';
@@ -120,6 +123,7 @@ export function automationNodeTargetOptions(nodes, node) {
 
 export function automationAddNodeMenuItems(hasEmails, hasLists) {
   return _.sortBy([
+    {type: 'unsubscribe_contact', label: 'Unsubscribe contact'},
     {type: 'add_tag', label: 'Add tag'},
     {type: 'add_to_list', label: 'Add to list', disabled: !hasLists},
     {type: 'enrol_automation', label: 'Enrol in another automation'},
@@ -243,6 +247,7 @@ function conditionItemSummary(item, options) {
 }
 
 export function automationNodeSummary(node, options) {
+  if (node.type === 'unsubscribe_contact') return 'Unsubscribe from marketing and end active journeys';
   if (node.type === 'split_traffic') return 'Random split across ' + node.path_count + ' paths | ' + automationBranchLanes(node).map(lane => lane.label + ' -> ' + targetSummary((options || {}).nodes || [],node,node[lane.field])).join(' | ');
   const opts = options || {};
   const nodes = opts.nodes || [];
@@ -410,7 +415,7 @@ export function automationWorkflowPreviewItems(nodes, options) {
       terminal_label: '',
     };
 
-    if (node.type === 'exit') {
+    if (node.type === 'exit' || node.type === 'unsubscribe_contact') {
       item.terminal_label = 'Terminal exit';
     } else if (node.type === 'go_to') {
       item.connections.push({
@@ -534,7 +539,7 @@ function automationWorkflowPreviewItemForNode(workflowNodes, node, options) {
     nested_branch_stop: false,
   };
 
-  if (node.type === 'exit') {
+  if (node.type === 'exit' || node.type === 'unsubscribe_contact') {
     item.terminal_label = '';
   } else if (node.type === 'go_to') {
     item.connections.push({
@@ -631,7 +636,7 @@ function automationWorkflowPreviewPath(workflowNodes, startId, options, visited,
       item: item,
     });
 
-    if (node.type === 'exit') {
+    if (node.type === 'exit' || node.type === 'unsubscribe_contact') {
       return blocks;
     }
     if (node.type === 'go_to') {
@@ -706,7 +711,7 @@ export function automationWorkflowPreviewFlow(nodes, options) {
       branch = automationWorkflowPreviewBranch(workflowNodes,item,opts,laneVisited,depth+1);
       break;
     }
-    if (node.type === 'exit') {
+    if (node.type === 'exit' || node.type === 'unsubscribe_contact') {
       break;
     }
     if (node.type === 'go_to') {
@@ -765,7 +770,7 @@ export function createAutomationNode(type, options) {
   const node = {
     id: generateId(),
     type: type,
-    label: type === 'remove_automation' ? 'Remove from another automation' : type === 'enrol_automation' ? 'Enrol in another automation' : type === 'add_tag' ? 'Add tag' : type === 'remove_tag' ? 'Remove tag' : type === 'add_to_list' ? 'Add to list' : type === 'remove_from_list' ? 'Remove from list' : type === 'wait_duration' ? 'Wait' : type === 'if_has_tag' ? 'If contact has tag' : type === 'if_missing_tag' ? 'If contact does not have tag' : type === 'if_opened_email' ? 'If opened email' : type === 'if_clicked_email' ? 'If clicked email' : type === 'if_conditions' ? 'If conditions' : type === 'go_to' ? 'Go to' : type === 'send_email' ? 'Send email' : 'Exit automation',
+    label: type === 'unsubscribe_contact' ? 'Unsubscribe contact' : type === 'remove_automation' ? 'Remove from another automation' : type === 'enrol_automation' ? 'Enrol in another automation' : type === 'add_tag' ? 'Add tag' : type === 'remove_tag' ? 'Remove tag' : type === 'add_to_list' ? 'Add to list' : type === 'remove_from_list' ? 'Remove from list' : type === 'wait_duration' ? 'Wait' : type === 'if_has_tag' ? 'If contact has tag' : type === 'if_missing_tag' ? 'If contact does not have tag' : type === 'if_opened_email' ? 'If opened email' : type === 'if_clicked_email' ? 'If clicked email' : type === 'if_conditions' ? 'If conditions' : type === 'go_to' ? 'Go to' : type === 'send_email' ? 'Send email' : 'Exit automation',
   };
 
   if (type === 'split_traffic') Object.assign(node,{label:'Split traffic',path_count:2,path_a_node_id:'',path_b_node_id:''});
@@ -1426,7 +1431,7 @@ class AutomationWorkflowEditor extends Component {
               inModal
             />}
             {fieldError && <p id={fieldId + '-error'} className="help-block text-danger" role="alert">{fieldError}</p>}
-            {isEmail && this.props.onEditEmail && <p><button type="button" className="btn btn-default" disabled={!!fieldError || !!targetError || edit.automation_email_id!==(edit.original || {}).automation_email_id || this.state.nodeSaving} onClick={()=>this.props.onEditEmail(edit.automation_email_id,edit.id)}>Edit email draft</button><small style={{display:'block'}}>Save a changed email selection before opening its content. Return here after editing.</small></p>}
+            {isEmail && this.props.onEditEmail && <p style={{marginTop:12}}><button type="button" className="btn btn-default" style={{marginBottom:8}} disabled={!!fieldError || !!targetError || edit.automation_email_id!==(edit.original || {}).automation_email_id || this.state.nodeSaving} onClick={()=>this.props.onEditEmail(edit.automation_email_id,edit.id)}>Edit email draft</button><small style={{display:'block'}}>Save a changed email selection before opening its content. Return here after editing.</small></p>}
             <p className="help-block">Save applies this configuration to the draft. Use the page Save button to persist the automation.</p>
           </div>}
         </Modal.Body>
@@ -1439,6 +1444,7 @@ class AutomationWorkflowEditor extends Component {
   }
 
   renderNodeConfig(node, index) {
+    if (node.type === 'unsubscribe_contact') return <AlertUnsubscribeNotice />;
     if (node.type === 'split_traffic') return <div>
       <label htmlFor={'split-count-' + node.id}>Number of paths</label>
       <FormControl id={'split-count-' + node.id} componentClass="select" value={node.path_count}
@@ -2541,7 +2547,7 @@ class AutomationWorkflowEditor extends Component {
     const summary = item.type === 'go_to' ? ((selection ? selection.nodes : this.props.nodes || []).find(node => node.id === targetId) || {}).label || 'Select destination' : item.summary;
     const inlineSummary = automationWorkflowPreviewSummaryInline(item.type);
     const compound = item.type === 'if_conditions';
-    const structural = compound || item.type === 'go_to';
+    const structural = compound || item.type === 'go_to' || item.type === 'unsubscribe_contact';
     const editable = structural || _.contains(['wait_duration', 'wait_calendar', 'add_tag', 'remove_tag', 'send_email', 'add_to_list', 'remove_from_list', 'enrol_automation', 'remove_automation'], item.type);
     const editLabel = automationNodeTypeLabel(item.type);
     const Card = editable ? 'button' : 'div';
@@ -2771,6 +2777,7 @@ class AutomationWorkflowEditor extends Component {
           {fallsThrough(block.item.node) && this.renderPathInsertion('Add after step ' + block.item.step, block.item.id)}
           {fallsThrough(block.item.node) && block.item.terminal_label &&
             <div className="automation-path-end-label"><i className="fa fa-ban" aria-hidden="true" /> Automation ends</div>}
+          {block.item.type === 'unsubscribe_contact' && <div className="automation-path-end-label"><i className="fa fa-ban" aria-hidden="true" /> Automation ends</div>}
           {block.item.type === 'go_to' && this.renderPathInsertion('Add on Go to path of step ' + block.item.step, block.item.id, 'target_node_id', true)}
           {automationBranchNode(block.item.type) && !block.branch && !opts.suppressBranchPanel && automationBranchLanes(block.item.node).map(({label}) =>
             <div key={label}>{label}{this.renderPathInsertion('Add on ' + label + ' path', block.item.id, automationLaneField(block.item.node,label), true)}</div>)}

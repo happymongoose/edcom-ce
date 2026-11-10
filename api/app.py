@@ -68,6 +68,7 @@ from .backup_health import BackupHealth
 from .deliverability_monitor import Overview as DeliverabilityOverview, RunDetail as DeliverabilityRunDetail, Action as DeliverabilityAction
 from .dmarc_reporting import Overview as DmarcOverview, Action as DmarcAction, ReportDetail as DmarcReportDetail
 from .backup_admin import BackupOverview, BackupAction, BackupOAuthCallback
+from .customer_connections import Connections as CustomerConnections, Connection as CustomerConnection, RemoveConnection
 
 import logging
 
@@ -122,7 +123,7 @@ class JSONTranslator(object):
         ):
             return
 
-        private_backup_request = req.path.startswith('/api/admin/backups/') or req.path.startswith('/api/admin/deliverability/') or req.path.startswith('/api/dmarc-reporting')
+        private_backup_request = req.path.startswith('/api/admin/backups/') or req.path.startswith('/api/admin/deliverability/') or req.path.startswith('/api/dmarc-reporting') or req.path.startswith('/api/customer-connections')
         private_host_request = req.path.startswith('/api/host-health/')
         private_feedback_request = private_host_request or req.path.startswith(('/api/events/','/api/delivery-admissions/'))
         if private_feedback_request:
@@ -4031,6 +4032,9 @@ app.add_route("/api/easylink", backends.Easylinks())
 app.add_route("/api/easylink/{id}", backends.Easylink())
 app.add_route("/api/smtprelays", backends.SMTPRelays())
 app.add_route("/api/smtprelays/{id}", backends.SMTPRelay())
+app.add_route('/api/customer-connections', CustomerConnections())
+app.add_route('/api/customer-connections/{provider}', CustomerConnection())
+app.add_route('/api/customer-connections/{provider}/remove', RemoveConnection())
 app.add_route("/api/userlogs", UserLogs())
 app.add_route("/api/approvecompanies", ApproveCompanies())
 app.add_route("/api/bancompanies", BanCompanies())
