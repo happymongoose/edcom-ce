@@ -35,7 +35,11 @@ def main():
                 section(provider).get_by_role('button',name='Test connection',exact=True).click();expect(section(provider)).to_contain_text('login check passed')
             assert len(calls)==2
             page.get_by_label('SMTP username / access key',exact=True).fill('unsaved-owned-key');expect(section('postmark').get_by_role('button',name='Test connection',exact=True)).to_be_disabled();section('postmark').get_by_role('button',name='Cancel changes',exact=True).click()
-            section('postmark').get_by_role('button',name='Webhook setup',exact=True).click();modal=page.get_by_role('dialog',name='Postmark delivery feedback setup',exact=True);expect(modal).to_be_visible();password=modal.get_by_label('HTTP Basic password',exact=True);expect(password).to_have_attribute('type','password');assert len(password.input_value())==64;modal.get_by_role('button',name='Close',exact=True).click();expect(page.locator('#postmark-webhook-password')).to_have_count(0)
+            section('postmark').get_by_role('button',name='Webhook setup',exact=True).click();expect(section('postmark').get_by_role('alert')).to_contain_text('HTTPS is required')
+            # This local HTTP install must reject setup. Exercise the modal with
+            # synthetic data; the real HTTPS/setup contract is a backend test.
+            page.route('**/api/customer-connections/postmark/webhook-setup',lambda r:r.fulfill(status=200,content_type='application/json',body=json.dumps({'url':'https://edcom.fixture.invalid/api/customer-postmark-feedback/owned','username':'owned','password':'x'*64,'events':['Delivery','Bounce','SpamComplaint'],'include_content':False})))
+            section('postmark').get_by_role('button',name='Webhook setup',exact=True).click();modal=page.get_by_role('dialog',name='Postmark delivery feedback setup',exact=True);expect(modal).to_be_visible();password=modal.get_by_label('HTTP Basic password',exact=True);expect(password).to_have_attribute('type','password');assert len(password.input_value())==64;modal.locator('.modal-footer').get_by_role('button',name='Close',exact=True).click();expect(page.locator('#postmark-webhook-password')).to_have_count(0)
             page.screenshot(path=str(args.results/'connections.png'),full_page=True)
             source=api('post','/automations',{'name':'Owned provider browser acceptance '+str(time.time_ns())});aid=source['id']
             email=api('post','/automations/'+aid+'/emails',{'name':'Owned provider draft','type':'raw'})
@@ -48,7 +52,7 @@ def main():
             for width in (1440,390):
                 page.set_viewport_size({'width':width,'height':1000 if width==1440 else 844});page.screenshot(path=str(args.results/('workflow-'+str(width)+'.png')),full_page=True)
             assert not errors,errors
-            (args.results/'report.json').write_text(json.dumps({'automation_id':aid,'immutable_candidate':True,'saved_revision_test_buttons':True,'authentication_ui_response':'isolated intercepted response; actual TLS covered separately','dirty_test_disabled':True,'webhook_masked_and_cleared':True,'postmark_and_ntfy_draft_save_readback':True,'notification_validation':True,'desktop_and_mobile':True,'no_publication_or_messages':True,'console_errors':errors},indent=2))
+            (args.results/'report.json').write_text(json.dumps({'automation_id':aid,'immutable_candidate':True,'saved_revision_test_buttons':True,'authentication_ui_response':'isolated intercepted response; actual TLS covered separately','dirty_test_disabled':True,'webhook_http_guard_and_synthetic_modal_masking':True,'postmark_and_ntfy_draft_save_readback':True,'notification_validation':True,'desktop_and_mobile':True,'no_publication_or_messages':True,'console_errors':errors},indent=2))
         except Exception:
             page.screenshot(path=str(args.results/'failure.png'),full_page=True);print(page.locator('body').inner_text()[-1800:],flush=True);raise
         finally:

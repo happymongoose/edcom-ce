@@ -329,3 +329,6 @@ body:has(.ed-workspace) .modal-footer > .btn + .btn { margin:0; }
 .ed-workspace .test-panel .panel-title > .ed-button-row { float:none; flex-shrink:0; }
 .ed-workspace .ed-button-row + .help-block,
 body:has(.ed-workspace) .modal .ed-button-row + .help-block { margin-top:12px; }
+
+/* Error recovery actions need separation from Bootstrap's zero-margin copy. */
+.ed-workspace .alert > p + .btn { margin-top: 12px; }
