@@ -1,6 +1,6 @@
 # Editor experiments implementation and acceptance
 
-Deployment remains pending. The previous production runtime is active. The owner authorised deployment after feature acceptance, encrypted backup to the existing pCloud destination, and final Mac sleep.
+Final application source `fc5908575095cbdd7e57b7a128e4eb64ade80008` is deployed. Live editor and owned-mail acceptance completed; see [final live acceptance](edcom-ui-live-acceptance-2026-11-10.md) for current evidence, recovery and documented limits. Earlier pending gates below are historical checkpoints superseded by that final record.
 
 ## Implemented behaviour
 
@@ -47,3 +47,7 @@ Candidate `a69b6d5efdd3c743ff773b47ec0ca8b36f06431d` activated through guarded m
 Live concurrent clicking exposed missing total-click/heatmap fields in editor revision exclusions. The fix excludes derived counters, preserves incoming counters against stale full-form payloads and returns the final funnel revision after link-map recomputation. A focused disposable-Docker regression checkpoint passed **25 tests**, including two successive funnel saves, feedback arriving while editing and retained stale-writer denial. Final full backend/server checks and a further guarded activation remain pending.
 
 Private acceptance-fixture failures are retained separately: initial sends stopped before transport because nested legacy fixture transactions rolled back routing; invalid fixture tags were corrected after zero-admission checks. The first received-mail helper expected literal tracking types, while actual application bodies correctly use word-based types; MIME inspection reconciled the actual format. A later tracked-click run hit a TCP connection timeout after six bulk clicks and one funnel click. Durable by-ID counters were read independently before continuing. These failed attempts are not counted as completed acceptance.
+
+## Final outcome
+
+The complete final backend checkpoint passed **2,938 tests**. The final server image passed 25 focused regressions, all 705 frontend tests and preserved-runtime compatibility. All four classic editors passed connected-Chrome save/reopen/readback; the corrected funnel saved after actual incoming feedback and retained its click totals. Eighteen owned deliveries passed independent received MIME/DKIM, 37 tracked redirects, tag/condition readback, exact delivery/feedback/account statistics and restored burner safety state. Final public assets, exact installed roles/topology, scheduler/queues and independently restored encrypted pCloud recovery passed. The final live record explicitly retains source-map/legacy form diagnostics and vendor/coverage limits. No arbitrary 100-percent guarantee is inferred.
