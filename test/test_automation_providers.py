@@ -193,3 +193,13 @@ class TestAutomationProviders(unittest.TestCase):
             for _ in range(3):
                 result=self.f.run_next(source['id'],enrol['id']);self.assertEqual(result.status_code,200,result.text)
             self.assertEqual(send.call_count,2);self.assertEqual(result.json['step_run']['provider_attempt_state'],'accepted')
+    def test_late_pause_uses_canonical_status_and_prevents_both_provider_handoffs(self):
+        for provider in ('ntfy','postmark'):
+            source=self.workflow(provider);email,enrol=self.enrol(source);original=p.execute
+            def pause_before_submission(db,cid,aid,current,*args,**kwargs):
+                paused=self.f.simulate_post('/api/automations/'+aid+'/pause',headers=self.f.headers())
+                self.assertEqual(paused.status_code,200,paused.text);self.assertEqual(paused.json['status'],'paused')
+                return original(db,cid,aid,current,*args,**kwargs)
+            with patch('api.automation_providers.execute',side_effect=pause_before_submission),patch('api.provider_transport.ntfy_publish') as notify,patch('api.provider_transport.postmark_submit') as mail:
+                result=self.f.run_next(source['id'],enrol['id']);self.assertEqual(result.status_code,400,result.text);notify.assert_not_called();mail.assert_not_called()
+            runs=self.f.step_runs(source['id'],enrol['id']);self.assertEqual(runs[-1][-1]['provider_attempt_state'],'not_sent')
