@@ -194,7 +194,7 @@ export default class Backups extends Component {
       <Table responsive striped><thead><tr><th>Started</th><th>Operation</th><th>State</th><th>Result / actions</th></tr></thead><tbody>
         {view.jobs.map(job => <tr key={job.id}><td>{date(job.created_at)}</td><td>{label(job.operation)}<br /><code>{job.id}</code></td><td>{label(job.phase)}</td><td>
           {job.message && <Alert bsStyle="warning">{job.message}</Alert>}
-          {job.result && <details><summary>Details</summary><pre className="backup-result">{JSON.stringify(job.result, null, 2)}</pre></details>}
+          {job.result && <details><summary title="Expand or collapse this section">Details</summary><pre className="backup-result">{JSON.stringify(job.result, null, 2)}</pre></details>}
           {['queued','waiting_for_lock','waiting_for_maintenance'].includes(job.phase) && this.button('Cancel waiting job', 'cancel-job', { job_id: job.id })}
           {job.phase === 'complete' && job.operation === 'test-restore' && this.button('Prepare production recovery plan', 'restore-plan', { test_job: job.id }, true)}
           {job.phase === 'complete' && job.operation === 'cleanup-preview' && this.button('Apply this cleanup plan', 'cleanup-apply', { preview_job: job.id, approval: job.result.approval_sha256 }, true, !view.settings || !view.settings.deletion_enabled)}

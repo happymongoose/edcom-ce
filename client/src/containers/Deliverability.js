@@ -207,7 +207,7 @@ export default class Deliverability extends Component {
         {copy.action && <p><strong>What to do next:</strong> {copy.action}</p>}
         <p>Responsible: {row.responsible_party}</p>
         {safeGuidance(row.guidance_url) && <p><a href={row.guidance_url} target="_blank" rel="noopener noreferrer">Official guidance / provider review</a></p>}
-        <details><summary>Technical details</summary><p>{row.title} · Result: {row.status}</p>{row.recommendation && <p>{row.recommendation}</p>}<pre>{JSON.stringify(row.evidence, null, 2)}</pre></details>
+        <details><summary title="Expand or collapse this section">Technical details</summary><p>{row.title} · Result: {row.status}</p>{row.recommendation && <p>{row.recommendation}</p>}<pre>{JSON.stringify(row.evidence, null, 2)}</pre></details>
         {incident && <p>First observed {londonDate(incident.first_observed)} · Last observed {londonDate(incident.last_observed)} · Occurrences: {incident.episode_count}</p>}
         {!historical && incident && (incident.acknowledgement ? <p className="text-muted">Acknowledged by {incident.acknowledgement.actor} at {londonDate(incident.acknowledgement.at)}: {incident.acknowledgement.reason}. Still unresolved.</p> :
           <div className="deliverability-ack">

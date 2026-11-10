@@ -2080,8 +2080,8 @@ class Automation extends Component {
               initialTab="workflow" tabs={[{key:'workflow',label:this.props.workspacePreview?'Build':'Workflow'},{key:'settings',label:'Settings'},{key:'activity',label:'Activity'}]}>
               <div>
             {this.props.workspacePreview && <div className="ed-automation-state" role="status"><strong>{data.published_at?(data.status==='paused'?'Paused':'Live')+' · revision '+(data.published_revision || 1):'Draft · not published'}</strong><p>Changes here edit the draft. Review and publish deliberately to update the running journey.</p><p>This journey stops if someone unsubscribes or cannot receive these emails. This safeguard cannot be disabled.</p></div>}
-            {this.props.workspacePreview?<details className="ed-journey-emails"><summary>Journey emails</summary>{this.renderEmails()}</details>:this.renderEmails()}
-            {this.props.workspacePreview?<details className="ed-journey-emails"><summary>Sending readiness and route evidence</summary>{this.renderPreflight()}</details>:this.renderPreflight()}
+            {this.props.workspacePreview?<details className="ed-journey-emails"><summary title="Expand or collapse this section">Journey emails</summary>{this.renderEmails()}</details>:this.renderEmails()}
+            {this.props.workspacePreview?<details className="ed-journey-emails"><summary title="Expand or collapse this section">Sending readiness and route evidence</summary>{this.renderPreflight()}</details>:this.renderPreflight()}
             <AutomationWorkflowEditor
               workspacePreview={this.props.workspacePreview}
               returnNodeId={this.props.workspacePreview?parse(this).step:undefined}
