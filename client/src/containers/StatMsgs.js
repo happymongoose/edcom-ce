@@ -86,7 +86,7 @@ export class StatMsgs extends Component {
   render() {
     var p = parse(this);
     if(!validMessageFilters(p))return <section><h1>Delivery messages</h1><p role="alert">Choose a message type and date range from the delivery report to view these details.</p><button onClick={this.goBack}>Back to report</button></section>;
-    if(this.state.error)return <section><h1>Delivery messages</h1><p role="alert">Messages could not be loaded. Please retry.</p><button onClick={()=>this.reload()}>Retry</button><button onClick={this.goBack}>Back to report</button></section>;
+    if(this.state.error)return <section><h1>Delivery messages</h1><p role="alert">Messages could not be loaded. Please retry.</p><div className="ed-button-row"><button className="btn btn-default" onClick={()=>this.reload()}>Retry</button><button className="btn btn-default" onClick={this.goBack}>Back to report</button></div></section>;
 
     var sinknames = {};
     _.each(this.props.sinks, s => {

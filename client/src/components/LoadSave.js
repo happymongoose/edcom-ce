@@ -221,7 +221,7 @@ export default ({extend: ExtendedComponent, initial, get, extra, extramerge, pos
         return <div className="container space-top">
           <Alert bsStyle="danger">
             <p>{this.state.loadError}</p>
-            <p>
+            <p className="ed-button-row">
               <Button onClick={this.retryLoad}>Retry</Button>{' '}
               {this.props.history && typeof this.props.history.goBack === 'function' &&
                 <Button onClick={() => this.props.history.goBack()}>Back</Button>}

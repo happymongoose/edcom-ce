@@ -1,5 +1,6 @@
 """Customer-bound Postmark feedback; no mail submission and no unsigned callbacks."""
 import base64,hashlib,hmac,re
+from datetime import datetime
 import falcon
 from . import customer_connections as connections
 from .delivery_admission import recipient_lock
@@ -68,7 +69,7 @@ class Feedback:
                         raise falcon.HTTPForbidden(title='Invalid Postmark feedback scope')
                     if data.get('provider_stream_id') and doc.get('MessageStream')!=data['provider_stream_id']:
                         raise falcon.HTTPForbidden(title='Invalid Postmark message stream')
-                    kind='delivery' if record=='Delivery' else 'complaint' if record=='SpamComplaint' or doc.get('Type')=='SpamComplaint' else 'hard_bounce' if doc.get('Type')=='HardBounce' else 'soft_bounce'
+                    kind='delivery' if record=='Delivery' else 'complaint' if record=='SpamComplaint' or doc.get('Type')=='SpamComplaint' else 'hard_bounce' if doc.get('Type')=='HardBounce' else 'provider_error' if doc.get('Type') in ('SMTPApiError','SMTPAPIError') else 'soft_bounce'
                     received=dict(data.get('provider_feedback') or {})
                     if kind in received:
                         req.context['result']={'status':'duplicate'};return
@@ -76,9 +77,10 @@ class Feedback:
                     update={'provider_feedback':received,'provider_message_id':message_id,'provider_attempt_state':'accepted','email_delivery_status':'accepted','sent':True}
                     if not data.get('provider_metrics_recorded'):
                         providers.record_acceptance(db,owner,run_id,connection_id,row[1]);update['provider_metrics_recorded']=True
-                    if kind=='delivery':update.update(delivery_confirmed=True,provider_delivery_status='complaint' if 'complaint' in received else 'hard_bounce' if 'hard_bounce' in received else 'delivered')
+                    update['provider_delivery_status']='complaint' if 'complaint' in received else 'hard_bounce' if 'hard_bounce' in received else 'delivered' if 'delivery' in received else kind
+                    if kind=='delivery':update['delivery_confirmed']=True
                     else:
-                        update['provider_delivery_status']=kind
+                        events.hourstats_insert(db,owner,owner,datetime.utcnow(),'postmark',row[1].rsplit('@',1)[-1],'pool',connection_id,run_id,int(kind=='complaint'),0,0,0,soft=int(kind=='soft_bounce'),hard=int(kind=='hard_bounce'),err=int(kind=='provider_error'))
                         if kind in ('hard_bounce','complaint'):
                             if not events.apply_automation_unsubscribe(db,run_id,'',sender_cid=owner,contact_email=row[1],event_type='hard' if kind=='hard_bounce' else 'complaint',tracking_id=tracking_id):
                                 raise falcon.HTTPForbidden(title='Invalid Postmark suppression scope')

@@ -41,9 +41,12 @@ class TestPostmarkFeedback(unittest.TestCase):
             self.assertTrue(self.db.single('select '+field+' from unsublogs where cid=%s and email=%s',self.cid,self.email))
             self.assertEqual(self.post(doc).json['status'],'duplicate')
         self.assertFalse(self.db.single('select true from unsublogs where cid=%s and email=%s and (bounced or complained or unsubscribed)',self.cid,control))
+        self.assertEqual(self.db.row("select sum(send),sum(hard),sum(complaint) from hourstats where cid=%s and campid=%s and sinkid='postmark'",self.cid,self.run['id']),(1,1,1))
     def test_smtp_configuration_error_is_recorded_without_withdrawing_consent(self):
         result=self.post({**self.doc,'RecordType':'Bounce','Type':'SMTPApiError','Email':self.email});self.assertEqual(result.status_code,200,result.text)
-        self.assertEqual(self.data()['provider_delivery_status'],'soft_bounce')
+        self.assertEqual(self.data()['provider_delivery_status'],'provider_error')
+        self.assertEqual(self.db.single("select sum(err) from hourstats where cid=%s and campid=%s and sinkid='postmark'",self.cid,self.run['id']),1)
+        self.assertEqual(self.db.single("select sum(soft+hard+complaint) from hourstats where cid=%s and campid=%s and sinkid='postmark'",self.cid,self.run['id']),0)
         self.assertFalse(self.db.single('select true from unsublogs where cid=%s and email=%s and (bounced or complained or unsubscribed)',self.cid,self.email))
     def test_feedback_can_settle_uncertain_receipt_without_resuming_the_journey(self):
         self.db.execute('update automation_step_runs set data=data||%s where id=%s',{'provider_attempt_state':'uncertain','email_delivery_status':'uncertain','sent':False},self.run['id'])
@@ -71,3 +74,14 @@ class TestPostmarkFeedback(unittest.TestCase):
             oversized=self.f.simulate_post('/api/customer-postmark-feedback/'+self.ident,json={**self.doc,'Details':'x'*(128*1024)},headers=self.headers)
             self.assertEqual(oversized.status_code,400)
             self.assertNotIn('private callback malformed',repr(log.mock_calls));self.assertNotIn(self.headers['Authorization'],repr(log.mock_calls))
+    def test_soft_bounce_updates_owned_counter_once_without_suppressing(self):
+        doc={**self.doc,'RecordType':'Bounce','Type':'SoftBounce','Email':self.email}
+        self.assertEqual(self.post(doc).json['status'],'applied');self.assertEqual(self.post(doc).json['status'],'duplicate')
+        self.assertEqual(self.db.row("select sum(send),sum(soft),sum(hard),sum(complaint) from hourstats where cid=%s and campid=%s and sinkid='postmark'",self.cid,self.run['id']),(1,1,0,0))
+        self.assertFalse(self.db.single('select true from unsublogs where cid=%s and email=%s and (bounced or complained or unsubscribed)',self.cid,self.email))
+    def test_late_delivery_or_transient_feedback_cannot_hide_a_permanent_complaint(self):
+        for changed in ({'RecordType':'SpamComplaint','Email':self.email},{'RecordType':'Bounce','Type':'HardBounce','Email':self.email},{'RecordType':'Bounce','Type':'SoftBounce','Email':self.email},{'RecordType':'Delivery'}):
+            result=self.post({**self.doc,**changed});self.assertEqual(result.status_code,200,result.text)
+            self.assertEqual(self.data()['provider_delivery_status'],'complaint')
+        self.assertTrue(self.data()['delivery_confirmed'])
+        self.assertEqual(self.db.row("select sum(send),sum(soft),sum(hard),sum(complaint) from hourstats where cid=%s and campid=%s and sinkid='postmark'",self.cid,self.run['id']),(1,1,1,1))

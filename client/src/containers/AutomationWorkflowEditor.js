@@ -3134,8 +3134,8 @@ class AutomationWorkflowEditor extends Component {
             <p>The destination and shared paths are kept. Live contacts stay at their published steps until you publish and resolve their destinations.</p>
           </div>}
           {(this.state.goToError || this.goToSelectionError()) && <p role="alert" className="text-danger">{this.state.goToError || this.goToSelectionError()}</p>}
-          <Button type="button" onClick={this.closeGoToSelection}>Cancel</Button>{' '}
-          <Button type="button" bsStyle="primary" disabled={!!this.goToSelectionError()} onClick={this.confirmGoToSelection}>Confirm</Button>
+          <div className="ed-button-row"><Button type="button" onClick={this.closeGoToSelection}>Cancel</Button>{' '}
+          <Button type="button" bsStyle="primary" disabled={!!this.goToSelectionError()} onClick={this.confirmGoToSelection}>Confirm</Button></div>
         </div>}
       </EDFormBox>
     );

@@ -339,3 +339,14 @@ body:has(.ed-workspace) .modal .ed-button-row + .help-block { margin-top:12px; }
 .ed-workspace .title-page .buttons-container .list-inline > li > span > .btn-group { margin:0; }
 .ed-workspace .ed-button-row > label { margin-bottom:0; }
 .ed-workspace .ed-chart-data + p { margin-top:12px; }
+.ed-workspace #save-sec > span:has(> .btn, > .btn-group),
+.ed-workspace #save-sec2 > span:has(> .btn, > .btn-group) {
+  display:flex; flex-wrap:wrap; align-items:center; gap:8px; max-width:100%;
+}
+.ed-workspace #save-sec > span > .btn,
+.ed-workspace #save-sec > span > .btn-group,
+.ed-workspace #save-sec2 > span > .btn,
+.ed-workspace #save-sec2 > span > .btn-group { margin:0; }
+.ed-workspace .btn + .help-block,
+body:has(.ed-workspace) .modal .btn + .help-block { margin-top:12px; }
+.ed-workspace .alert .ed-button-row { margin-top:12px; }

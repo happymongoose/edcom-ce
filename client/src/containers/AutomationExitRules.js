@@ -57,7 +57,7 @@ export default class AutomationExitRules extends Component {
       <h4>Exit rules</h4>
       <p>Contacts exit and cannot enter while <strong>any</strong> rule matches. Changes take effect when you publish.</p>
       {!value.length && <p className="help-block">No exit rules.</p>}
-      {value.map((rule, index) => <div key={index} className="form-group">
+      {value.map((rule, index) => <div key={index} className="form-group ed-button-row">
         <strong>{exitRuleSummary(rule, lists)}</strong>{' '}
         <Button bsSize="small" disabled={disabled} onClick={() => this.open(index)}>Edit rule {index + 1}</Button>{' '}
         <Button bsSize="small" disabled={disabled} onClick={() => this.props.onChange(value.filter((_, i) => i !== index))}>Remove rule {index + 1}</Button>

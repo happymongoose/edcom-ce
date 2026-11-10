@@ -24,7 +24,7 @@ export default class ContactConsent extends Component {
       <h3>Consent history</h3>{s.loading && <p role="status">Loading consent history…</p>}{s.error && <div role="alert"><p>Consent history is unavailable. This does not mean no consent events exist.</p><button type="button" className="btn btn-default" onClick={()=>this.load(s.page)}>Retry</button></div>}
       {!s.loading && !s.error && !s.events.length && <p>No dated consent events were recorded for this person. Older profile data may not establish when consent was given.</p>}
       <ol>{s.events.map((event,index)=><li key={event.occurred_at+':'+index}><strong>{event.type==='withdrawn'?'Consent withdrawn':event.type==='consented'?'Consent recorded with evidence':event.type}</strong><span> · {moment(event.occurred_at).format('D MMM YYYY, HH:mm Z')}</span>{event.source && <p>Source: {event.source}</p>}{event.basis && <p>Evidence basis: {event.basis}</p>}</li>)}</ol>
-      {(s.page>1 || s.hasMore) && <div><button type="button" className="btn btn-default" disabled={s.loading || s.page===1} onClick={()=>this.load(s.page-1)}>Newer events</button>{' '}<button type="button" className="btn btn-default" disabled={s.loading || !s.hasMore} onClick={()=>this.load(s.page+1)}>Older events</button></div>}
+      {(s.page>1 || s.hasMore) && <div className="ed-button-row"><button type="button" className="btn btn-default" disabled={s.loading || s.page===1} onClick={()=>this.load(s.page-1)}>Newer events</button>{' '}<button type="button" className="btn btn-default" disabled={s.loading || !s.hasMore} onClick={()=>this.load(s.page+1)}>Older events</button></div>}
     </section>;
   }
 }

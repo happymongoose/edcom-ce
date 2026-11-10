@@ -138,8 +138,8 @@ export default class ImageLibrary extends Component {
             <label>Category<input className="form-control" value={s.editCategory} maxLength={80} onChange={e=>this.setState({editCategory:e.target.value})}/></label>
             <label>Tags (comma separated)<input className="form-control" value={s.editTags} onChange={e=>this.setState({editTags:e.target.value})}/></label>
           </div>
-          <button className="btn btn-default" disabled={s.saving || !s.name.trim() || !s.editCategory.trim()} onClick={this.save}>Save image details</button>{' '}
-          <button className="btn btn-link" disabled={s.saving} onClick={this.archive}>{selected.archived?'Restore to library':'Archive image'}</button>
+          <div className="ed-button-row" style={{marginTop:8}}><button className="btn btn-default" disabled={s.saving || !s.name.trim() || !s.editCategory.trim()} onClick={this.save}>Save image details</button>{' '}
+          <button className="btn btn-link" disabled={s.saving} onClick={this.archive}>{selected.archived?'Restore to library':'Archive image'}</button></div>
           {!standalone && <label style={{display:'block',marginTop:10}}>Alternative text for this email<input className="form-control" value={s.alt} disabled={s.decorative} maxLength={500} onChange={e=>this.setState({alt:e.target.value})}/></label>}
           {!standalone && <label style={{display:'block',marginTop:10}}><input type="checkbox" checked={s.decorative} onChange={e=>this.setState({decorative:e.target.checked})}/> This image is decorative</label>}
           {!standalone && <small>Describe meaningful images, or explicitly mark decoration. Save image details before inserting if you changed them.</small>}
