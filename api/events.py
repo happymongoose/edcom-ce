@@ -944,6 +944,7 @@ class Events(object):
                 for ev in evlist:
                     t = ev.get("t", "")
                     c = ev.get("c", "")
+                    source_send_id = c
                     if t == "attempt":
                         from .delivery_admission import finish
                         attempt_id,outcome=ev.get("g"),ev.get("m")
@@ -1101,6 +1102,10 @@ class Events(object):
                                 linkobj = links[linkid]
                                 if linkobj is not None:
                                     link_url, index, track = linkobj
+
+                            if t == 'click' and track and linkid:
+                                from .link_tag_actions import apply as apply_link_tags
+                                apply_link_tags(db,source_send_id,linkid,email,sendingsink['cid'])
                             if write_automation_engagement_event(
                                 db,
                                 email,
@@ -1834,6 +1839,7 @@ def process_track_event(
     link_id: str | None = None,
     link_url: str | None = None,
     tracking_id: str | None = None,
+    source_send_id: str | None = None,
 ) -> bool:
     camp = None
     is_camp = True
@@ -1877,6 +1883,9 @@ def process_track_event(
             if cid is None:
                 log.info("event error: %s (api account not found)", settingsid)
             else:
+                if t == 'click' and track and link_id:
+                    from .link_tag_actions import apply as apply_link_tags
+                    apply_link_tags(db,source_send_id or c,link_id,email,cid)
                 if write_automation_engagement_event(
                     db,
                     email,
@@ -1969,6 +1978,7 @@ class Track(object):
 
         t = req.get_param("t")
         c = req.get_param("c")
+        source_send_id = c
         u = req.get_param("u")
         linkid = req.get_param("l")
         tr = req.get_param("r")
@@ -2114,6 +2124,7 @@ class Track(object):
                                                     "link_id": linkid,
                                                     "link_url": url,
                                                     "tracking_id": tr,
+                                                    "source_send_id": source_send_id,
                                                     "added": datetime.utcnow().isoformat()
                                                     + "Z",
                                                 }
@@ -2157,6 +2168,7 @@ class Track(object):
                     link_id=linkid,
                     link_url=url,
                     tracking_id=tr,
+                    source_send_id=source_send_id,
                 )
 
             if t == "open":
@@ -2612,6 +2624,7 @@ def process_sp_webhook(db: DB, rdb: redis.StrictRedis, jsonobj: JsonObj) -> None
                     link_id=evo.get("link_id"),
                     link_url=evo.get("link_url"),
                     tracking_id=evo.get("tracking_id"),
+                    source_send_id=evo.get("source_send_id"),
                 )
     elif msgtype in ("hard", "complaint"):
         trackrow = db.row("select ip, ts from sptracking where id = %s", trackingid)
@@ -2866,6 +2879,7 @@ def process_mg_webhook(db: DB, rdb: redis.StrictRedis, jsonobj: JsonObj) -> None
                     link_id=evo.get("link_id"),
                     link_url=evo.get("link_url"),
                     tracking_id=evo.get("tracking_id"),
+                    source_send_id=evo.get("source_send_id"),
                 )
     elif msgtype in ("hard", "complaint"):
         trackrow = db.row("select ip, ts from mgtracking where id = %s", trackingid)

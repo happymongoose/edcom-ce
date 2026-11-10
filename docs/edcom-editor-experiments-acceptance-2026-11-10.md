@@ -1,0 +1,41 @@
+# Editor experiments implementation and acceptance
+
+Deployment remains pending. The previous production runtime is active. The owner authorised deployment after feature acceptance, encrypted backup to the existing pCloud destination, and final Mac sleep.
+
+## Implemented behaviour
+
+- Classic link dialogs have optional comma-separated tags to add/remove on click. Rules are immutable for each compiled tracked link. Later edits get a new link identity. Actions do not run on save, preview or open. Contact ownership, sender ownership, automation recipient identity and sent state are validated. Consent is unchanged. Ordinary links retain their existing protocol and identity format.
+- Split traffic supports two or three distinct immediate paths. Every visit draws independently with equal probability. Re-entry can choose the same path again. A durable choice protects retries of one step; advancing clears it. This is random allocation, not a quota or sticky contact assignment.
+- Both any-email click conditions inspect recorded clicks in the contact's current enrolment only. Earlier enrolments, other automations/accounts/contacts and opens alone are excluded.
+
+## Executed evidence
+
+All application tests run in EDCOM Docker. Destructive cases use isolated disposable PostgreSQL/cache services and private temporary buckets.
+
+| Check | Observed result |
+| --- | --- |
+| Complete backend/security suite | Final release checkpoint: **2,937 passed**, 5 warnings, 165.48 seconds. Private log `/private/tmp/edcom-experiments-backend-release.log`. |
+| Final focused backend features | 18 passed, including fresh random outcomes, same-path re-entry, concurrency, stale claims, transaction rollback, corrupted choice, positive/negative click conditions, opens-only control, immutable link rules, invalid metadata, recipient/provider denial, Native duplicates, transactional canonicalisation, and provider click tagging/untagging for both funnel messages and bulk broadcasts. |
+| Actual Native binary with real EDCOM HTTP/database | Real selector/audience encoder and `/send-lists`; received MIME; delivered tracking URL clicked twice; tags independently read back; 3 sent admissions, 1 blocked admission, no unexplained feedback batches; independently verified DKIM; unsubscribe, control recipient and process restart passed. No public egress. Private receipt `/private/tmp/edcom-link-actions-native.json`. |
+| Classic editor in Docker Chromium | Actual Summernote Lite dialog, insertion, one-command undo/redo, autosave, hard reload, editing/removing actions, overlap validation and visible action footer at 1440/768/390 passed. No page errors. |
+| Connected Chrome | Administrator selected the owned local fixture and entered impersonation; classic link dialog/readback inspected. Changed split from 2 to 3, saved step, explicitly saved draft, stayed in draft, hard refreshed, independently observed all 3 paths and used Fit to view. No publication or real mail sent. |
+| Frontend suite | Final complete run: **705 passed across 62 suites**, 109.943 seconds. The earlier stale option-count expectation was corrected to assert both new choices. Includes condition dialog save/readback and unique label association. |
+| Automation browser journeys | At 1440/768/390: three-path configuration, intended responsive rendering, changing to two paths, explicit page save, independent authenticated API readback and hard reload passed. Both any-email condition options render; changing to the negative condition persists with no individual email binding. No page errors. |
+| Four editor contexts | Actual classic link dialog, adding/removing metadata, normal save actions, independent authenticated readback and reload passed for broadcasts, funnel messages, automation drafts and transactional templates. Inactive/unpublished local fixtures only; no browser send actions. |
+| Four Native delivery identities | `dev/run_link_actions_matrix.sh` passed bulk, funnel, automation and transactional cases in separate disposable environments. Each verifies add/remove after a received MIME link click, duplicates, signed unsubscribe, exact sender attribution and independent transport counters. Automation engagement is checked in `automation_email_events` and satisfies both new conditions correctly; transactional totals are reconciled in `txnstats`. Campaign/message and transactional unique clicks are 1, total clicks 2. Automation engagement does not increment campaign click counters. |
+
+The browser checks exposed and repaired a clipped link-dialog footer, a resize override of an explicitly selected graph view, duplicate condition field IDs which associated labels with the wrong select, and a clipped desktop condition name. Phone workflows intentionally use the list editor below the graph's supported width. Screenshot review covers the actual intended mode, not a hidden graph.
+
+The final local immutable image is `edcom-ui-local:20261110-final10`, ID `sha256:14a800137a19ae123fe07ceda97410ce00ca2c070b419c732cd4d419aac034bc`, at `http://localhost:13001`. Before and after activation, exact HTTPS digest/MIME checks verified 25 candidate runtime assets and 20 fallback runtime assets, with missing static paths returning 404. Previous hashed assets were preserved. The runtime uses UID/GID 101, a read-only root and all capabilities dropped.
+
+A fresh independently seeded log-only customer passed all 15 critical browser checks and 20 same-document navigation circuits against this exact image, with zero console errors. The network log contains 14 navigation/unmount cancellations and the deliberately malformed security image blocked by Chromium ORB. Image-library cancellation follows its explicit unmount abort logic. These are recorded as observed requests, not reported as zero failed requests. Private report: `/private/tmp/edcom-final10-isolated-regression/report.json`.
+
+Connected Chrome additionally changed and reloaded broadcast, funnel and automation links, displaying the saved add/remove values. Transactional editing and its normal Save and Close completed; a separate authenticated API readback confirmed exactly `transactional clicked, chrome checked` and `transactional pending`. Its extra Chrome reload inspection was interrupted by shared clipboard/focus interference, so that particular UI observation is not claimed. The Chrome extension's tab navigation also reports a tooling error; browser work must account for that limitation.
+
+All three existing owned burner mailboxes were reachable through read-only IMAP with verified TLS 1.3 on 10 November. Credentials came from the existing ignored private testing document and were not printed, committed or included in screenshots. External delivery of the new feature candidate remains a separate pending gate.
+
+## Remaining release gates
+
+Review final PNGs, build and check an immutable candidate, complete owned burner acceptance, commit/upload the exact source, run server checks, make a fresh encrypted pCloud backup and independently restore it, activate through guarded maintenance, verify public assets and browser journeys, then record recovery/runtime evidence and sleep the Mac. Historical results above do not establish those pending gates.
+
+Do not commit raw mailbox messages, session credentials, signed tracking URLs or backup credentials. Preserve failed attempts and previous recovery assets.

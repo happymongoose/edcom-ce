@@ -649,6 +649,21 @@ EMAIL_ENGAGEMENT_CONDITION_NODE_SCHEMA = {
 }
 
 
+SPLIT_TRAFFIC_NODE_SCHEMA = {
+    'type':'object', 'required':['id','type','label','path_count','path_a_node_id','path_b_node_id'],
+    'properties': {
+        'id':NODE_ID_SCHEMA, 'type':{'enum':['split_traffic']},
+        'label':{'type':'string','minLength':1,'maxLength':1024},
+        'path_count':{'type':'integer','enum':[2,3]},
+        **{key:{'type':'string','maxLength':64} for key in ('path_a_node_id','path_b_node_id','path_c_node_id')},
+    }, 'additionalProperties':False,
+}
+CONDITION_ITEM_SCHEMA['oneOf'].append({
+    'type':'object','required':['type'],
+    'properties':{'type':{'enum':['clicked_any_automation_email','not_clicked_any_automation_email']}},
+    'additionalProperties':False,
+})
+
 EXIT_NODE_SCHEMA = {
     "type": "object",
     "required": ["id", "type", "label"],
@@ -774,7 +789,7 @@ MOVE_PLACEMENT_SCHEMA = {
         "previous": {"type": ["string", "null"]}, "next": {"type": ["string", "null"]},
         "incoming": {"type": "array", "items": {
             "type": "object", "required": ["id", "field"],
-            "properties": {"id": NODE_ID_SCHEMA, "field": {"enum": ["yes_node_id", "no_node_id", "target_node_id"]}},
+            "properties": {"id": NODE_ID_SCHEMA, "field": {"enum": ["yes_node_id", "no_node_id", "target_node_id", "path_a_node_id", "path_b_node_id", "path_c_node_id"]}},
             "additionalProperties": False,
         }},
     }, "additionalProperties": False,
@@ -806,6 +821,7 @@ DRAFT_SCHEMA = {
                     IF_HAS_TAG_NODE_SCHEMA,
                     IF_MISSING_TAG_NODE_SCHEMA,
                     IF_CONDITIONS_NODE_SCHEMA,
+                    SPLIT_TRAFFIC_NODE_SCHEMA,
                     GO_TO_NODE_SCHEMA,
                     SEND_EMAIL_NODE_SCHEMA,
                     EMAIL_ENGAGEMENT_CONDITION_NODE_SCHEMA,
@@ -1382,6 +1398,8 @@ def _validate_conditions_node(db: DB, automation: JsonObj, node: JsonObj, node_i
             if "tags" not in item and not (item.get("tag") or "").strip():
                 _validation_error("%s must select a tag." % label)
             _condition_selection(item, "tag", "tags")
+        elif item_type in ('clicked_any_automation_email','not_clicked_any_automation_email'):
+            pass
         elif item_type in ("opened_email", "not_opened_email", "clicked_email", "not_clicked_email"):
             automation_email_id = item.get("automation_email_id")
             if not automation_email_id:
@@ -1862,6 +1880,10 @@ def _published_snapshot(db: DB, automation: JsonObj) -> JsonObj:
             _validate_tag_condition_node(node, node_ids, "If missing tag")
         if node.get("type") == "if_conditions":
             _validate_conditions_node(db, automation, node, node_ids)
+        if node.get('type') == 'split_traffic':
+            from .automation_traffic import paths
+            if any(target not in node_ids for target in paths(node)):
+                _validation_error('Every traffic split path must target an existing draft step.')
         if node.get("type") in ("if_opened_email", "if_clicked_email"):
             node_label = "If opened email" if node.get("type") == "if_opened_email" else "If clicked email"
             automation_email_id = node.get("automation_email_id")
@@ -4380,7 +4402,7 @@ def _move_placement(nodes: List[JsonObj], node_id: str) -> JsonObj:
         "next": nodes[index + 1]["id"] if index + 1 < len(nodes) else None,
         "incoming": sorted([
             {"id": node["id"], "field": field} for node in nodes
-            for field in ("yes_node_id", "no_node_id", "target_node_id") if node.get(field) == node_id
+            for field in ("yes_node_id", "no_node_id", "target_node_id", "path_a_node_id", "path_b_node_id", "path_c_node_id") if node.get(field) == node_id
         ], key=lambda item: (item["id"], item["field"])),
     }
 
@@ -5938,6 +5960,12 @@ def _evaluate_automation_condition_item(
         result = in_list if item_type == "in_list" else not in_list
         metadata.update({"in_list": in_list})
         metadata.update({"list_ids": list_ids} if "list_ids" in item else {"list_id": list_ids[0]})
+    elif item_type in ('clicked_any_automation_email','not_clicked_any_automation_email'):
+        clicked=bool(db.single('''select 1 from automation_email_events
+            where cid=%s and automation_id=%s and enrolment_id=%s and contact_id=%s
+            and event_type='click' limit 1''',cid,automation_id,enrolment_id,contact_id))
+        result=clicked if item_type=='clicked_any_automation_email' else not clicked
+        metadata.update({'scope':'current_enrolment','clicked':clicked})
     elif item_type in ("opened_email", "not_opened_email"):
         automation_email_id = item.get("automation_email_id") or ""
         automation_email = _automation_email_condition_metadata(db, cid, automation_id, automation_email_id)
@@ -6198,7 +6226,7 @@ def _run_next_automation_enrolment(
 
         node = nodes[node_index]
         node_type = node.get("type")
-        if node_type not in ("add_tag", "remove_tag", "add_to_list", "remove_from_list", "enrol_automation", "remove_automation", "wait_duration", "wait_calendar", "if_has_tag", "if_missing_tag", "if_conditions", "if_opened_email", "if_clicked_email", "go_to", "send_email", "exit"):
+        if node_type not in ("add_tag", "remove_tag", "add_to_list", "remove_from_list", "enrol_automation", "remove_automation", "wait_duration", "wait_calendar", "if_has_tag", "if_missing_tag", "if_conditions", "if_opened_email", "if_clicked_email", "go_to", "send_email", "exit", "split_traffic"):
             raise falcon.HTTPBadRequest(
                 title="Unsupported automation node",
                 description=(
@@ -6486,6 +6514,13 @@ def _run_next_automation_enrolment(
                 "current_node_id": target_node_id,
                 "modified": now,
             }
+        elif node_type == 'split_traffic':
+            from .automation_traffic import paths,assign
+            if any(_node_by_id(nodes,target) is None for target in paths(node)):
+                raise falcon.HTTPBadRequest(title='Traffic split target is missing')
+            selected,target=assign(db,cid,id,automation['published_revision'],node,enrolment_id,claim_token)
+            success_data.update({'action':'split_traffic','path_index':selected,'path_count':node['path_count'],'target_node_id':target})
+            enrolment_update={'status':'ready','current_node_id':target,'modified':now,'traffic_split_choice':None}
         elif node_type == "if_conditions":
             group_result = _evaluate_automation_condition_group(
                 db,

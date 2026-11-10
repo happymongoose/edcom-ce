@@ -28,7 +28,7 @@ UI_API=$(docker create --memory 768m --cpus 1 --network "$UI_NETWORK" --label ed
   -e EDCOM_DISPOSABLE_PROGRESS_TEST=1 -e EDCOM_DISPOSABLE_ONLINE_TEST=1 \
   -e PROGRESS_TEST_DSN=postgres://edcom:edcom@database:5432/progress_fixture \
   -e EDCOM_UI_REAL_NATIVE_CALLER=1 -e EDCOM_REAL_COUPLED_FIXTURE=1 -e EDCOM_ISOLATED_VELOCITY_FIXTURE=1 -e EDCOM_FIXTURE_DKIM=1 \
-  -e UI_TRANSPORT="${UI_TRANSPORT:-}" -e UI_TEST_MODULES="${UI_TEST_MODULES:-}" \
+  -e UI_TRANSPORT="${UI_TRANSPORT:-}" -e UI_TEST_MODULES="${UI_TEST_MODULES:-}" -e UI_LINK_ACTION_KIND="${UI_LINK_ACTION_KIND:-bulk}" \
   -v "$UI_ROOT/api:/api:ro" -v "$UI_ROOT/scripts:/scripts:ro" -v "$UI_ROOT/test:/test:ro" \
   -v "$UI_ROOT:/workspace:ro" -v "$UI_ROOT/dev:/devtools:ro" -v "$UI_ROOT/data/setup:/setup:ro" \
   -v "$UI_ROOT/config/crontab:/config/crontab:ro" --tmpfs /logs:size=64m --tmpfs /buckets:size=128m \
@@ -45,6 +45,8 @@ UI_API=$(docker create --memory 768m --cpus 1 --network "$UI_NETWORK" --label ed
       python /devtools/deliverability_audit/run_coupled_service.py /ui-results/edcom-ui-velocity
     elif [ "$UI_TRANSPORT" = lists ]; then
       python /devtools/deliverability_audit/run_coupled_priority_load.py /ui-results/edcom-ui-velocity
+    elif [ "$UI_TRANSPORT" = link-actions ]; then
+      python /devtools/deliverability_audit/run_coupled_link_actions.py /ui-results/edcom-ui-velocity
     elif [ -n "$UI_TRANSPORT" ]; then
       exit 2
     elif [ -n "$UI_TEST_MODULES" ]; then

@@ -2,9 +2,9 @@
 # Run inside the Docker CLI driver; leaves a loopback-only local review candidate.
 set -eu
 UI_ROOT=/Users/admin/Documents/Docker/edcom-ce
-UI_EXTRACT=/private/tmp/edcom-ui-extracted-visual-final-7
+UI_EXTRACT=/private/tmp/edcom-ui-extracted-editor-final-10
 UI_PREVIOUS=/private/tmp/edcom-ui-build-20261109
-UI_IMAGE=edcom-ui-local:20261109
+UI_IMAGE=edcom-ui-local:20261110-final10
 mkdir -p "$UI_EXTRACT"
 UI_EXTRACT_ID=$(docker create --network none --entrypoint true "$UI_IMAGE")
 trap 'docker rm -f "$UI_EXTRACT_ID" >/dev/null 2>&1 || true' EXIT

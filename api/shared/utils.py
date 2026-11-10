@@ -839,6 +839,9 @@ def newlink(
     url = m.group(2)
     rest = m.group(3)
 
+    from ..link_tag_actions import actions_from_anchor,cache_scope,STRIP
+    actions=actions_from_anchor(m.group(0))
+
     t = randomwords.random_word(cid, clickletters)
     track = True
 
@@ -866,15 +869,20 @@ def newlink(
         url = "http://%s" % url
 
     if not nolinks:
+        if actions and (not track or not url or unsubmatch or unsublinkre.search(m.group(2))):
+            raise falcon.HTTPBadRequest(title='Link actions require an ordinary tracked destination')
         l = db.single(
             """insert into links (id, url, campaign, index, track) values (%s, %s, %s, %s, %s)
                          on conflict (url, campaign, index, track) do update set track = excluded.track returning id""",
-            shortuuid.uuid(),
+            ('la-'+shortuuid.uuid()) if actions else shortuuid.uuid(),
             url,
-            campid,
+            cache_scope(cid,campid,actions) if actions else campid,
             len(linkurls),
             track,
         )
+        if actions:
+            db.execute('''insert into link_tag_actions(link_id,cid,message_id,actions)
+                values(%s,%s,%s,%s) on conflict do nothing''',l,cid,campid,actions)
     else:
         l = "nl"
 
@@ -897,7 +905,7 @@ def newlink(
     for var in paramre.findall(url):
         returl += "&p=%s" % (var,)
 
-    return "%s%s%s" % (tag, returl, rest)
+    return "%s%s%s" % (STRIP.sub('',tag), returl, STRIP.sub('',rest))
 
 
 def raw_to_html(

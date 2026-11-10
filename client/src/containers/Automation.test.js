@@ -72,7 +72,8 @@ describe('automation enrolment display helpers', () => {
     const labels = _.pluck(items, 'label');
 
     expect(labels).toEqual(labels.slice().sort((a, b) => a.localeCompare(b)));
-    expect(labels).toEqual(['Add tag', 'Add to list', 'Enrol in another automation', 'Exit automation', 'Go to', 'If conditions', 'Remove from another automation', 'Remove from list', 'Remove tag', 'Send email', 'Wait']);
+    expect(labels).toEqual(['Add tag', 'Add to list', 'Enrol in another automation', 'Exit automation', 'Go to', 'If conditions', 'Remove from another automation', 'Remove from list', 'Remove tag', 'Send email',
+      'Split traffic', 'Wait']);
     expect(items.filter(item => item.type.indexOf('if_') === 0).map(item => item.type)).toEqual(['if_conditions']);
   });
 

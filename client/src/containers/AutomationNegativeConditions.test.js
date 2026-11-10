@@ -12,7 +12,7 @@ const tick = () => new Promise(resolve => setTimeout(resolve, 0));
 const click = node => TestUtils.Simulate.click(node);
 const button = (root, text) => Array.from(root.querySelectorAll('button')).find(node => node.textContent.trim() === text);
 const dialog = () => document.querySelector('.modal[role="dialog"]');
-const change = (id, value) => TestUtils.Simulate.change(dialog().querySelector('#' + id), {target: {id, value}});
+const change = (id, value) => TestUtils.Simulate.change(dialog().querySelector(id==='type'?'[id^="condition-type-"]':'#' + id), {target: {id, value}});
 const lists = [{id: 'list-a', name: 'Customers'}, {id: 'list-b', name: 'Paid'}];
 const emails = [{id: 'email-a', name: 'Welcome'}, {id: 'email-b', name: 'Follow up'}];
 let container, owner, stored;
@@ -79,10 +79,22 @@ async function mount(item) {
 
 it('orders the condition choices alphabetically by their displayed labels', async () => {
   await mount({type: 'has_tag', tag: 'legacy'});
-  const labels = Array.from(dialog().querySelector('#type').options).map(option => option.textContent);
-  expect(labels.length).toBe(8);
+  const labels = Array.from(dialog().querySelector('[id^="condition-type-"]').options).map(option => option.textContent);
+  expect(labels.length).toBe(10);
+  expect(labels).toContain('Clicked any automation email');
+  expect(labels).toContain('No automation email clicks');
   expect(labels).toEqual(labels.slice().sort((a, b) => a.localeCompare(b)));
 });
+['clicked_any_automation_email','not_clicked_any_automation_email'].forEach(type => it('edits and persists '+type+' without requiring one email',async()=>{
+  await mount({type:'has_tag',tag:'old'});
+  change('type',type);
+  expect(dialog().textContent).toContain('current enrolment');
+  expect(dialog().querySelector('#automation_email_id')).toBe(null);
+  expect(button(dialog(),'Save step').disabled).toBe(false);
+  click(button(dialog(),'Save step'));
+  await owner.saveData();await owner.reloadData();
+  expect(stored.draft.nodes[0].condition.items).toEqual([{type}]);
+}));
 
 ['opened_email', 'not_opened_email', 'clicked_email', 'not_clicked_email'].forEach(type => {
   it('edits ' + type + ' through the shared email/link controls', async () => {

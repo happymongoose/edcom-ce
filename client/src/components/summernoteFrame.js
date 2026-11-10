@@ -31,7 +31,7 @@ export function htmlSession(source, sanitize) {
   };
 }
 
-export function frameRuntime(makeSession) {
+export function frameRuntime(makeSession,installActions,parseTags) {
   var channel = 'edcom-summernote-v1';
   var parentWindow = window.parent;
   var editor = window.jQuery('#editor');
@@ -146,6 +146,7 @@ export function frameRuntime(makeSession) {
       initialized = true;
       // Source view must be sanitized before the vendor copies it into live DOM.
       var context=editor.data('summernote');
+      if(installActions)installActions(context,parseTags,function(){return !readOnly;},function(){return revision;});
       var view=context.modules.codeview;
       var sync=view.sync;
       view.sync=function(html) {
@@ -159,6 +160,8 @@ export function frameRuntime(makeSession) {
         return deactivate.apply(view,arguments);
       };
     }
+    var linkDialog=editor.data('summernote').modules.linkDialog;
+    if(linkDialog && linkDialog.$dialog && linkDialog.ui)linkDialog.ui.hideDialog(linkDialog.$dialog);
     editor.summernote('code', session.body);
     editor.summernote('commit');
     // Preserve original bytes on no-op saves, and restore them when undo returns to this baseline.

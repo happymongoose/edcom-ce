@@ -1,7 +1,7 @@
 // These operations edit the existing ordered workflow, never a visual model.
-export const isBranch = node => /^if_/.test(node.type);
+export const isBranch = node => /^if_/.test(node.type) || node.type === 'split_traffic';
 export const fallsThrough = node => node && node.type !== 'exit' && node.type !== 'go_to' && !isBranch(node);
-export const targetFields = node => isBranch(node) ? ['yes_node_id', 'no_node_id'] : node.type === 'go_to' ? ['target_node_id'] : [];
+export const targetFields = node => node.type === 'split_traffic' ? ['path_a_node_id','path_b_node_id','path_c_node_id'].slice(0,node.path_count || 2) : isBranch(node) ? ['yes_node_id', 'no_node_id'] : node.type === 'go_to' ? ['target_node_id'] : [];
 export const movableNode = node => ['add_tag', 'remove_tag', 'add_to_list', 'remove_from_list', 'send_email', 'wait_duration', 'wait_calendar'].includes(node.type);
 export const incomingTargets = (nodes, id) => nodes.filter(node => node.id !== id)
   .reduce((refs, node) => refs.concat(targetFields(node).filter(field => node[field] === id)
@@ -9,12 +9,12 @@ export const incomingTargets = (nodes, id) => nodes.filter(node => node.id !== i
 
 export function branchFallsIntoSibling(nodes, source, field) {
   const start = source[field];
-  const sibling = source[field === 'yes_node_id' ? 'no_node_id' : 'yes_node_id'];
-  if (!start || start === sibling) return false; // Explicit shared destination.
+  const siblings = targetFields(source).filter(key => key !== field).map(key => source[key]);
+  if (!start || siblings.includes(start)) return false; // Explicit shared destination.
   let index = nodes.findIndex(node => node.id === start);
   while (index >= 0 && fallsThrough(nodes[index]) && nodes[index + 1]) {
     index += 1;
-    if (nodes[index].id === sibling) return true;
+    if (siblings.includes(nodes[index].id)) return true;
   }
   return false;
 }
@@ -84,7 +84,7 @@ export function insertOnPath(nodes, location, type, create) {
       result.splice(index + 1, 0, added);
     }
   }
-  if (isBranch(added) && continuation && continuation.type === 'exit') {
+  if (isBranch(added) && added.type !== 'split_traffic' && continuation && continuation.type === 'exit') {
     // An existing terminal is already a path boundary: retain its stable ID
     // for Yes and create a separate No terminal, rather than routing through
     // generated Go tos which hide the continuation from the tree preview.
@@ -95,7 +95,7 @@ export function insertOnPath(nodes, location, type, create) {
   } else if (isBranch(added)) {
     // Each new lane has its own explicit boundary. Never let array order
     // make the Yes lane fall into the No lane.
-    const ends = ['yes_node_id', 'no_node_id'].map(field => {
+    const ends = targetFields(added).map(field => {
       const end = make(continuation ? 'go_to' : 'exit');
       if (continuation) end.target_node_id = continuation.id;
       added[field] = end.id;
@@ -165,7 +165,7 @@ export function moveOnPath(nodes, id, location, create) {
 
 export function deleteCondition(nodes, id, choice, create) {
   const condition = uniqueNode(nodes, id);
-  if (!isBranch(condition) || !['yes', 'no', 'both'].includes(choice)) throw new Error('Choose which condition paths to keep.');
+  if (!isBranch(condition) || !(condition.type === 'split_traffic' ? targetFields(condition).concat('both') : ['yes','no','both']).includes(choice)) throw new Error('Choose which condition paths to keep.');
   const edges = node => fallsThrough(node) ? (nodes[nodes.indexOf(node) + 1] ? [nodes[nodes.indexOf(node) + 1].id] : []) : targetFields(node).map(field => node[field]);
   const reachable = start => {
     const found = new Set();
@@ -179,10 +179,12 @@ export function deleteCondition(nodes, id, choice, create) {
     }
     return found;
   };
-  const yes = reachable(condition.yes_node_id), no = reachable(condition.no_node_id);
-  const candidates = new Set();
-  if (choice !== 'yes') yes.forEach(target => {if (!no.has(target)) candidates.add(target);});
-  if (choice !== 'no') no.forEach(target => {if (!yes.has(target)) candidates.add(target);});
+  const fields=targetFields(condition), paths=fields.map(field => reachable(condition[field]));
+  const kept=choice==='both' ? new Set() : paths[fields.indexOf(condition.type==='split_traffic' ? choice : choice==='yes' ? 'yes_node_id' : 'no_node_id')];
+  const candidates=new Set();
+  paths.forEach(path => path.forEach(target => {
+    if (!kept.has(target) && paths.filter(other => other.has(target)).length===1) candidates.add(target);
+  }));
   // Preserve shared continuations and anything entered from outside the removed
   // branch. Reachability follows canonical edges, including nested conditions.
   const protectedIds = new Set();
@@ -204,7 +206,7 @@ export function deleteCondition(nodes, id, choice, create) {
   if (choice === 'both') {
     target = make('exit'); remaining.splice(position, 0, target);
   } else {
-    target = uniqueNode(remaining, condition[choice === 'yes' ? 'yes_node_id' : 'no_node_id']);
+    target = uniqueNode(remaining, condition[condition.type==='split_traffic' ? choice : choice === 'yes' ? 'yes_node_id' : 'no_node_id']);
     if (remaining.indexOf(target) < position) throw new Error('Keeping this earlier target requires explicit restructuring in Edit list. Nothing was deleted.');
     if (!remaining[position] || remaining[position].id !== target.id) {
       const route = make('go_to'); route.target_node_id = target.id; remaining.splice(position, 0, route);

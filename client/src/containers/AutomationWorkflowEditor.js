@@ -20,6 +20,7 @@ import AutomationViewport from './AutomationViewport';
 import {fallsThrough, targetFields, incomingTargets, uniqueNode, insertOnPath, removeStep, structureError, branchFallsIntoSibling, movableNode, moveOnPath, movePlacement, deleteCondition, retargetGoTo} from './automationStructure';
 
 export function automationNodeTypeLabel(type) {
+  if (type === 'split_traffic') return 'Split traffic';
   if (type === 'remove_automation') return 'Remove from another automation';
   if (type === 'enrol_automation') return 'Enrol in another automation';
   if (type === 'add_tag') {
@@ -129,11 +130,14 @@ export function automationAddNodeMenuItems(hasEmails, hasLists) {
     {type: 'remove_from_list', label: 'Remove from list', disabled: !hasLists},
     {type: 'remove_tag', label: 'Remove tag'},
     {type: 'send_email', label: 'Send email', disabled: !hasEmails},
+    {type: 'split_traffic', label: 'Split traffic'},
     {type: 'wait_duration', label: 'Wait'},
   ], item => item.label.toLowerCase());
 }
 
 export function automationConditionItemTypeLabel(type) {
+  if (type === 'clicked_any_automation_email') return 'Clicked any automation email';
+  if (type === 'not_clicked_any_automation_email') return 'No automation email clicks';
   if (type === 'has_tag') {
     return 'Has any of these tags';
   }
@@ -156,6 +160,7 @@ export function automationConditionItemTypeLabel(type) {
 }
 
 export function createAutomationConditionItem(type, options) {
+  if (['clicked_any_automation_email','not_clicked_any_automation_email'].includes(type)) return {type};
   const opts = options || {};
   const emails = opts.emails || [];
   if (['opened_email', 'not_opened_email'].includes(type)) {
@@ -205,6 +210,7 @@ function durationSummary(duration) {
 }
 
 function conditionItemSummary(item, options) {
+  if (['clicked_any_automation_email','not_clicked_any_automation_email'].includes(item.type)) return automationConditionItemTypeLabel(item.type) + ' (current enrolment)';
   const opts = options || {};
   const emailOptions = automationEmailOptions(opts.emails || []);
   const listOptions = automationListOptions(opts.lists || []);
@@ -237,6 +243,7 @@ function conditionItemSummary(item, options) {
 }
 
 export function automationNodeSummary(node, options) {
+  if (node.type === 'split_traffic') return 'Random split across ' + node.path_count + ' paths | ' + automationBranchLanes(node).map(lane => lane.label + ' -> ' + targetSummary((options || {}).nodes || [],node,node[lane.field])).join(' | ');
   const opts = options || {};
   const nodes = opts.nodes || [];
   const emailOptions = automationEmailOptions(opts.emails || []);
@@ -330,6 +337,7 @@ export function automationNodeSummaryWarning(summary) {
 }
 
 function automationBranchNode(type) {
+  if (type === 'split_traffic') return true;
   return _.contains([
     'if_has_tag',
     'if_missing_tag',
@@ -337,6 +345,15 @@ function automationBranchNode(type) {
     'if_clicked_email',
     'if_conditions',
   ], type);
+}
+
+export function automationBranchLanes(node) {
+  return node.type === 'split_traffic' ? targetFields(node).map((field,index) => ({field,label:'Path ' + String.fromCharCode(65+index)})) :
+    [{field:'yes_node_id',label:'Yes'},{field:'no_node_id',label:'No'}];
+}
+function automationLaneField(node,label) {
+  const lane=automationBranchLanes(node).find(item => item.label===label);
+  return lane ? lane.field : '';
 }
 
 function automationPreviewTarget(nodes, id) {
@@ -402,16 +419,7 @@ export function automationWorkflowPreviewItems(nodes, options) {
         target: automationPreviewTarget(workflowNodes, node.target_node_id),
       });
     } else if (automationBranchNode(node.type)) {
-      item.connections.push({
-        kind: 'branch',
-        label: 'Yes',
-        target: automationPreviewTarget(workflowNodes, node.yes_node_id),
-      });
-      item.connections.push({
-        kind: 'branch',
-        label: 'No',
-        target: automationPreviewTarget(workflowNodes, node.no_node_id),
-      });
+      item.connections=automationBranchLanes(node).map(lane => ({kind:'branch',label:lane.label,target:automationPreviewTarget(workflowNodes,node[lane.field])}));
     } else if (workflowNodes[index + 1]) {
       item.connections.push({
         kind: 'linear',
@@ -440,6 +448,7 @@ function automationPreviewTargetStepSummary(nodes, id) {
 }
 
 function automationWorkflowPreviewSummary(node, options) {
+  if (node.type === 'split_traffic') return node.path_count + ' random paths, equal probability';
   const opts = options || {};
   const nodes = opts.nodes || [];
   const emailOptions = automationEmailOptions(opts.emails || []);
@@ -534,16 +543,7 @@ function automationWorkflowPreviewItemForNode(workflowNodes, node, options) {
       target: automationPreviewTarget(workflowNodes, node.target_node_id),
     });
   } else if (automationBranchNode(node.type)) {
-    item.connections.push({
-      kind: 'branch',
-      label: 'Yes',
-      target: automationPreviewTarget(workflowNodes, node.yes_node_id),
-    });
-    item.connections.push({
-      kind: 'branch',
-      label: 'No',
-      target: automationPreviewTarget(workflowNodes, node.no_node_id),
-    });
+    item.connections=automationBranchLanes(node).map(lane => ({kind:'branch',label:lane.label,target:automationPreviewTarget(workflowNodes,node[lane.field])}));
   }
 
   if (_.some(item.connections, connection => connection.target.missing)) {
@@ -579,8 +579,8 @@ function automationWorkflowPreviewNodeIndex(workflowNodes, nodeId) {
 }
 
 function automationWorkflowPreviewBranch(workflowNodes, item, options, visited, depth) {
-  return {item, lanes: ['Yes', 'No'].map(label => ({label,
-    blocks: automationWorkflowPreviewPath(workflowNodes, item.node[label === 'Yes' ? 'yes_node_id' : 'no_node_id'],
+  return {item, lanes: automationBranchLanes(item.node).map(({label,field}) => ({label,
+    blocks: automationWorkflowPreviewPath(workflowNodes, item.node[field],
       options, visited, depth),
   }))};
 }
@@ -703,19 +703,7 @@ export function automationWorkflowPreviewFlow(nodes, options) {
 
     if (automationBranchNode(node.type)) {
       const laneVisited = {...visited};
-      branch = {
-        item: item,
-        lanes: [
-          {
-            label: 'Yes',
-            blocks: automationWorkflowPreviewPath(workflowNodes, node.yes_node_id, opts, laneVisited, depth + 1),
-          },
-          {
-            label: 'No',
-            blocks: automationWorkflowPreviewPath(workflowNodes, node.no_node_id, opts, laneVisited, depth + 1),
-          },
-        ],
-      };
+      branch = automationWorkflowPreviewBranch(workflowNodes,item,opts,laneVisited,depth+1);
       break;
     }
     if (node.type === 'exit') {
@@ -761,6 +749,8 @@ export function createAutomationNode(type, options) {
     type: type,
     label: type === 'remove_automation' ? 'Remove from another automation' : type === 'enrol_automation' ? 'Enrol in another automation' : type === 'add_tag' ? 'Add tag' : type === 'remove_tag' ? 'Remove tag' : type === 'add_to_list' ? 'Add to list' : type === 'remove_from_list' ? 'Remove from list' : type === 'wait_duration' ? 'Wait' : type === 'if_has_tag' ? 'If contact has tag' : type === 'if_missing_tag' ? 'If contact does not have tag' : type === 'if_opened_email' ? 'If opened email' : type === 'if_clicked_email' ? 'If clicked email' : type === 'if_conditions' ? 'If conditions' : type === 'go_to' ? 'Go to' : type === 'send_email' ? 'Send email' : 'Exit automation',
   };
+
+  if (type === 'split_traffic') Object.assign(node,{label:'Split traffic',path_count:2,path_a_node_id:'',path_b_node_id:''});
 
   if (type === 'add_tag' || type === 'remove_tag') {
     node.draft_tag = '';
@@ -857,6 +847,7 @@ class AutomationWorkflowEditor extends Component {
 
   componentDidMount() {
     document.addEventListener('keydown', this.cancelGoToOnEscape);
+    this.layoutWidth=window.innerWidth;
     if(this.props.workspacePreview)window.addEventListener('resize',this.narrowLayout);
     this.loadVisibleClickedEmailLinks();
     if(this.props.workspacePreview && this.props.returnNodeId){
@@ -874,7 +865,9 @@ class AutomationWorkflowEditor extends Component {
   }
 
   narrowLayout=()=>{
-    if(window.innerWidth<900 && this.state.workflowView==='preview' && !this.state.goToSelection)this.setState({workflowView:'edit'});
+    const width=window.innerWidth,wasWide=this.layoutWidth>=900;
+    this.layoutWidth=width;
+    if(width<900 && wasWide && !this.workflowViewChosen && this.state.workflowView==='preview' && !this.state.goToSelection)this.setState({workflowView:'edit'});
   };
 
   cancelGoToOnEscape = event => {
@@ -1220,6 +1213,7 @@ class AutomationWorkflowEditor extends Component {
   }
 
   showWorkflowView = view => {
+    this.workflowViewChosen=true;
     this.setState({
       workflowView: view,
     });
@@ -1438,6 +1432,19 @@ class AutomationWorkflowEditor extends Component {
   }
 
   renderNodeConfig(node, index) {
+    if (node.type === 'split_traffic') return <div>
+      <label htmlFor={'split-count-' + node.id}>Number of paths</label>
+      <FormControl id={'split-count-' + node.id} componentClass="select" value={node.path_count}
+        onChange={event => {
+          const count=Number(event.target.value),nodes=this.props.nodes.slice(),patch={...node,path_count:count};
+          if (count===3 && !patch.path_c_node_id) {const end=createAutomationNode('exit');end.label='Path C exit';patch.path_c_node_id=end.id;nodes.splice(index+1,0,end);}
+          if (count===2) delete patch.path_c_node_id;
+          nodes[index]=patch;this.props.update({draft:{nodes:{$set:nodes}}});
+        }}><option value={2}>2 paths — 50% each</option><option value={3}>3 paths — one third each</option></FormControl>
+      <p className="help-block">Each pass makes a fresh random choice with equal probability for every path. Retries of the same step keep their choice. Small groups may not split evenly.</p>
+      {!this.props.hideBranchTargets && automationBranchLanes(node).map(lane => <SelectLabel key={lane.field} id={lane.field} label={lane.label} obj={node}
+        onChange={this.nodeTargetChange.bind(this,index)} options={this.nodeTargetOptions(node)} emptyVal="Select target" />)}
+    </div>;
     if (['enrol_automation', 'remove_automation'].includes(node.type)) {
       return <AutomationTargetField action={node.type} id="automation_id" value={node.automation_id}
         options={this.targetAutomationOptions(node.type)} onChange={this.nodeTargetChange.bind(this, index)} />;
@@ -1738,30 +1745,28 @@ class AutomationWorkflowEditor extends Component {
         }}
       >
         <div className="row">
-          <div className="col-sm-3">
-            <label className="control-label" htmlFor="type">Condition</label>
+          <div className="col-sm-12" style={{marginBottom:'12px'}}>
+            <label className="control-label" htmlFor={'condition-type-'+node.id+'-'+itemIndex}>Condition</label>
             <FormControl
-              id="type"
+              id={'condition-type-'+node.id+'-'+itemIndex}
               componentClass="select"
               value={item.type || 'has_tag'}
               onChange={this.conditionItemTypeChange.bind(this, index, itemIndex)}
             >
-              {['has_tag', 'missing_tag', 'in_list', 'not_in_list', 'opened_email', 'not_opened_email', 'clicked_email', 'not_clicked_email']
+              {['has_tag', 'missing_tag', 'in_list', 'not_in_list', 'opened_email', 'not_opened_email', 'clicked_email', 'not_clicked_email','clicked_any_automation_email','not_clicked_any_automation_email']
                 .map(type => ({type, label: automationConditionItemTypeLabel(type)}))
                 .sort((a, b) => a.label.localeCompare(b.label))
                 .map(option => <option key={option.type} value={option.type}>{option.label}</option>)}
             </FormControl>
           </div>
-          <div className="col-sm-7">
+          <div className="col-sm-12">
             {this.renderConditionItemFields(index, itemIndex, item, emailOptions, listOptions, clickMatch, discoveredLinks, selectedDiscoveredLink)}
           </div>
-          <div className="col-sm-2">
-            <label className="control-label">&nbsp;</label>
+          <div className="col-sm-12" style={{textAlign:'right'}}>
             <Button
               bsSize="small"
               onClick={this.removeConditionItem.bind(this, index, itemIndex)}
               disabled={((node.condition || {}).items || []).length <= 1}
-              block
             >
               Remove
             </Button>
@@ -1772,6 +1777,7 @@ class AutomationWorkflowEditor extends Component {
   }
 
   renderConditionItemFields(index, itemIndex, item, emailOptions, listOptions, clickMatch, discoveredLinks, selectedDiscoveredLink) {
+    if (['clicked_any_automation_email','not_clicked_any_automation_email'].includes(item.type)) return <p className="help-block">Checks recorded link clicks in any email during this contact’s current enrolment in this automation. Earlier enrolments and other automations are excluded.</p>;
     if (item.type === 'has_tag' || item.type === 'missing_tag') {
       return <AutomationTagsField id={'condition-tags-' + index + '-' + itemIndex}
         inModal={!!this.props.configurationOnly} data={this.tagData()}
@@ -1971,6 +1977,10 @@ class AutomationWorkflowEditor extends Component {
     if (edit.mode === 'add' && !edit.selected) return 'Choose a step type.';
     const node = edit.nodes.find(item => item.id === edit.id);
     if (!node || !(node.label || '').trim()) return 'Enter a step label.';
+    if (node.type === 'split_traffic') {
+      if (![2,3].includes(node.path_count)) return 'Choose two or three paths.';
+      if (new Set(targetFields(node).map(field => node[field])).size !== node.path_count) return 'Choose a different target for each traffic path.';
+    }
     if (['enrol_automation', 'remove_automation'].includes(node.type)) return automationTargetError(node.automation_id, this.targetAutomationOptions(node.type));
     if (['wait_duration', 'wait_calendar'].includes(node.type)) return automationWaitError(node.duration, node.wait_until, node.wait_calendar);
     if (['add_tag', 'remove_tag'].includes(node.type)) return automationTagsError(automationTags(node));
@@ -2103,7 +2113,7 @@ class AutomationWorkflowEditor extends Component {
           {!(this.props.publishedNodes || []).some(item => item.id === edit.id) && <p className="help-block">This draft-only step has no live contacts.</p>}
         </div>}
         {edit.selected && automationBranchNode(node.type) && <p className="help-block">
-          New Yes and No paths end independently. An existing non-ending continuation is preserved through Go to steps. Use Edit list to inspect target references.
+          New paths end independently. An existing non-ending continuation is preserved through Go to steps. Use Edit list to inspect target references.
         </p>}
         {(edit.mode === 'edit' || edit.selected) && <AutomationWorkflowEditor
           {...this.props} nodes={edit.nodes} configurationOnly={edit.id}
@@ -2116,9 +2126,8 @@ class AutomationWorkflowEditor extends Component {
             <label htmlFor="condition-delete-choice">Paths after deletion</label>
             <FormControl componentClass="select" id="condition-delete-choice" value={edit.deleteChoice} onChange={this.chooseConditionDeletion}>
               <option value="">Choose what to keep</option>
-              <option value="yes">Keep the Yes path</option>
-              <option value="no">Keep the No path</option>
-              <option value="both">Delete both paths</option>
+              {automationBranchLanes(node).map(lane => <option key={lane.field} value={node.type === 'split_traffic' ? lane.field : lane.label.toLowerCase()}>Keep the {lane.label} path</option>)}
+              <option value="both">Delete all paths</option>
             </FormControl>
             {edit.deletePlan && <div><p>{edit.deletePlan.removed.length} steps will be removed:</p>
               <ul>{edit.deletePlan.removed.map(item => <li key={item.id}>{item.label} (step {edit.original.findIndex(original => original.id === item.id) + 1})</li>)}</ul>
@@ -2752,8 +2761,8 @@ class AutomationWorkflowEditor extends Component {
           {fallsThrough(block.item.node) && block.item.terminal_label &&
             <div className="automation-path-end-label"><i className="fa fa-ban" aria-hidden="true" /> Automation ends</div>}
           {block.item.type === 'go_to' && this.renderPathInsertion('Add on Go to path of step ' + block.item.step, block.item.id, 'target_node_id', true)}
-          {automationBranchNode(block.item.type) && !block.branch && !opts.suppressBranchPanel && ['Yes', 'No'].map(label =>
-            <div key={label}>{label}{this.renderPathInsertion('Add on ' + label + ' path', block.item.id, label === 'Yes' ? 'yes_node_id' : 'no_node_id', true)}</div>)}
+          {automationBranchNode(block.item.type) && !block.branch && !opts.suppressBranchPanel && automationBranchLanes(block.item.node).map(({label}) =>
+            <div key={label}>{label}{this.renderPathInsertion('Add on ' + label + ' path', block.item.id, automationLaneField(block.item.node,label), true)}</div>)}
         </div>}
       </div>;
     return <div key={(block.item || block.target || {}).id || block.kind + '-' + index}>
@@ -2827,7 +2836,7 @@ class AutomationWorkflowEditor extends Component {
             style={{
               position: 'absolute',
               left: widths[0] / 2,
-              right: widths[1] / 2,
+              right: widths[widths.length-1] / 2,
               top: '31px',
               height: '2px',
               background: connectorColor,
@@ -2887,8 +2896,8 @@ class AutomationWorkflowEditor extends Component {
                   padding: '0',
                 }}
               >
-                {this.renderPathInsertion('Add on ' + lane.label + ' path of step ' + branch.item.step, branch.item.id, lane.label === 'Yes' ? 'yes_node_id' : 'no_node_id')}
-                {branchFallsIntoSibling(this.props.nodes || [], branch.item.node, lane.label === 'Yes' ? 'yes_node_id' : 'no_node_id') &&
+                {this.renderPathInsertion('Add on ' + lane.label + ' path of step ' + branch.item.step, branch.item.id, automationLaneField(branch.item.node,lane.label))}
+                {branchFallsIntoSibling(this.props.nodes || [], branch.item.node, automationLaneField(branch.item.node,lane.label)) &&
                   <p className="text-warning" role="note">This saved path continues into the other branch by step order. Add an Exit at the end of this path to separate them.</p>}
                 {
                   lane.blocks.length ?
