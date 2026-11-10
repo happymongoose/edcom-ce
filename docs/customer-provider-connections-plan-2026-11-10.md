@@ -1,6 +1,6 @@
 # Customer Postmark and ntfy connections and automation actions
 
-Prepared 10 November 2026. Status: stage 1 implementation and verification in progress. Owner requests two separately delivered stages. Preserve the uncommitted Edit email draft spacing fix for the next agreed bundle and preserve unrelated documentation.
+Prepared 10 November 2026. Status: stage 1 deployed and browser acceptance completed on 10 November; stage 2 awaits customer credential entry and owned test destinations. Owner requests two separately delivered stages. The additional Unsubscribe contact node and Edit email draft spacing fix are bundled with stage 1. Preserve unrelated documentation. Release evidence is in [stage 1 acceptance](customer-connections-stage1-acceptance-2026-11-10.md).
 
 ## Outcome and scope
 
@@ -14,7 +14,7 @@ ntfy initially means a notification to the customer's configured team/topic. Per
 
 ## Decisions and stage boundaries
 
-- Stage 1 is a complete separately tested/deployed customer connection-settings release. No automation transport or execution change.
+- Stage 1 is a complete separately tested/deployed customer connection-settings release. Provider transport actions remain stage 2; the separately requested Unsubscribe contact action is included in stage 1.
 - Customers enter secrets in EDCOM after stage 1. Never request credentials in chat, Git, screenshots or issue descriptions.
 - Stage 2 follows stage 1 acceptance and credential entry. Implement both automation actions, then validate with disposable transport fixtures and explicitly identified owned live test destinations before activation of a real journey.
 - Approved ntfy support: ntfy.sh and publicly reachable self-hosted HTTPS servers; access-token and username/password authentication. Owner confirmed both server types and both authentication options.
