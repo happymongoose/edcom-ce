@@ -261,6 +261,7 @@ def get_contact_data(db: DB, cid: str, email: str) -> JsonObj:
         select c.props ||
             jsonb_build_object(
                 'Email', jsonb_build_array(c.email),
+                '!!contact_id', c.contact_id,
                 '!!added_at', jsonb_build_array(c.added),
                 '!!lists', array_agg(distinct l.list_id),
                 '!!open_logs', coalesce(op.open_logs, '{{}}'),
@@ -281,7 +282,7 @@ def get_contact_data(db: DB, cid: str, email: str) -> JsonObj:
         left join click_logs cl on cl.contact_id = c.contact_id
         left join send_logs s on s.contact_id = c.contact_id
         left join values v on v.contact_id = c.contact_id
-        group by c.email, c.added, c.props, op.open_logs, cl.click_logs, s.send_logs, v.tags, v.device, v.os, v.browser, v.country, v.region, v.zip
+        group by c.contact_id, c.email, c.added, c.props, op.open_logs, cl.click_logs, s.send_logs, v.tags, v.device, v.os, v.browser, v.country, v.region, v.zip
         """,
         email,
     )
@@ -1229,6 +1230,10 @@ class ListFeed(object):
         req.context["result"] = {
             "email": email,
             "result": "ok",
+            "contact_id": db.single(
+                f'select contact_id from contacts."contacts_{l["cid"]}" where email = %s',
+                email,
+            ),
         }
         if doc.get("resubscribe",False):
             from .delivery_admission import blocked

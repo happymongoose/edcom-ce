@@ -273,6 +273,20 @@ paths:
       responses:
         '200':
           description: Success
+          schema:
+            type: object
+            properties:
+              email:
+                type: string
+                example: ted@domain.com
+              result:
+                type: string
+                example: ok
+              contact_id:
+                type: integer
+                x-nullable: true
+                description: Contact ID, unique within the account. Null if no contact exists after the request (for example, when an excluded address is skipped).
+                example: 123
         '400':
           description: Invalid input document
         '403':
@@ -2031,6 +2045,10 @@ definitions:
   contactdata:
     type: object
     properties:
+      contact_id:
+        type: integer
+        description: Contact ID, unique within the account.
+        example: 123
       email:
         type: string
         example: "contact@test.domain"
