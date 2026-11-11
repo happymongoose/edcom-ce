@@ -519,6 +519,8 @@ class Automation extends Component {
       isSearchingEnrolments: false,
       isCreatingEmail: false,
       deletingEmailId: null,
+      emailToDelete: null,
+      emailDeleteError: null,
       duplicatingEmailId: null,
       showEmailCopyModal: false,
       emailCopySources: [],
@@ -1002,15 +1004,41 @@ class Automation extends Component {
     }
   }
 
+  requestDeleteEmail = email => {
+    if (this.state.emailToDelete || this.state.isCreatingEmail || this.state.deletingEmailId || this.state.duplicatingEmailId || this.state.copyingEmailSourceId) return;
+    this._emailDeleteFocusId = 'automation-email-actions-' + email.id;
+    this.setState({emailToDelete: email, emailDeleteError: null});
+  }
+
+  restoreEmailActionFocus = () => {
+    if (!this._emailDeleteFocusId) return;
+    const target = document.getElementById(this._emailDeleteFocusId) || document.getElementById('automation-email-create-dropdown');
+    this._emailDeleteFocusId = null;
+    if (target && !target.disabled) target.focus();
+  }
+
+  cancelDeleteEmail = () => {
+    if (!this._deletingEmail) this.setState({emailToDelete: null, emailDeleteError: null});
+  }
+
   deleteEmail = async email => {
+    if (this._deletingEmail || !email || !this.state.emailToDelete || this.state.emailToDelete.id !== email.id) return;
+    if (!(this.props.emails || []).some(current => current.id === email.id)) {
+      this.setState({emailDeleteError: 'This email is no longer available. Cancel and refresh the list.'});
+      return;
+    }
+    this._deletingEmail = true;
     this.setState({deletingEmailId: email.id});
     try {
       await axios.delete('/api/automations/' + this.props.id + '/emails/' + email.id);
+      this.setState({emailToDelete: null, emailDeleteError: null});
       notify.show('Automation email deleted', 'success');
       await this.props.reloadExtra();
     } catch (error) {
+      this.setState({emailDeleteError: errorMessage(error, 'Unable to delete automation email')});
       notify.show(errorMessage(error, 'Unable to delete automation email'), 'error');
     } finally {
+      this._deletingEmail = false;
       this.setState({deletingEmailId: null});
     }
   }
@@ -1465,7 +1493,7 @@ class Automation extends Component {
 
   renderEmails() {
     const emails = this.props.emails || [];
-    const busy = this.state.isCreatingEmail || this.state.deletingEmailId || this.state.duplicatingEmailId || this.state.copyingEmailSourceId;
+    const busy = !!(this.state.isCreatingEmail || this.state.deletingEmailId || this.state.duplicatingEmailId || this.state.copyingEmailSourceId || this.state.emailToDelete);
 
     return (
       <EDFormBox space>
@@ -1485,56 +1513,44 @@ class Automation extends Component {
           </DropdownButton>
         </div>
         {this.renderEmailCopyModal()}
+        <Modal show={!!this.state.emailToDelete} onHide={this.cancelDeleteEmail} onExited={this.restoreEmailActionFocus} aria-labelledby="automation-email-delete-title">
+          <Modal.Header closeButton><Modal.Title id="automation-email-delete-title">Delete automation email?</Modal.Title></Modal.Header>
+          <Modal.Body>
+            <p>Are you sure you want to permanently delete <strong>{this.state.emailToDelete && this.state.emailToDelete.name}</strong>?</p>
+            <p>Emails used by draft or published steps cannot be deleted.</p>
+            {this.state.emailDeleteError && <p role="alert" className="text-danger">{this.state.emailDeleteError}</p>}
+          </Modal.Body>
+          <Modal.Footer>
+            <Button onClick={this.cancelDeleteEmail} disabled={!!this.state.deletingEmailId} autoFocus>Cancel</Button>
+            <Button bsStyle="danger" onClick={() => this.deleteEmail(this.state.emailToDelete)} disabled={!!this.state.deletingEmailId}>
+              {this.state.deletingEmailId ? 'Deleting…' : 'Delete email'}
+            </Button>
+          </Modal.Footer>
+        </Modal>
         {
           emails.length ?
-            <EDTable className="growing-margin-left" minWidth="600px" maxWidth="1024px">
-              <thead>
-                <tr>
-                  <th>Name</th>
-                  <th>Subject</th>
-                  <th>Modified</th>
-                  <th></th>
-                </tr>
-              </thead>
+            <div className="automation-journey-email-list" role="list" aria-label="Journey emails">
               {
-                _.map(emails, (email, index) =>
-                  <EDTableRow key={email.id} index={index}>
-                    <td><h4 style={{whiteSpace: 'nowrap'}}>{email.name}</h4></td>
-                    <td><h4 style={{whiteSpace: 'nowrap'}}>{email.subject}</h4></td>
-                    <td>
-                      <h4 style={{whiteSpace: 'nowrap'}}>
-                        {email.modified ? moment(email.modified).format('lll') : ''}
-                      </h4>
-                    </td>
-                    <td className="last-cell" style={{minWidth: '240px'}}>
-                      <Button
-                        bsSize="small"
-                        disabled={busy}
-                        onClick={this.editEmail.bind(this, email)}
-                      >
-                        Edit
-                      </Button>
-                      {' '}
-                      <Button
-                        bsSize="small"
-                        disabled={busy}
-                        onClick={this.duplicateEmail.bind(this, email)}
-                      >
-                        {this.state.duplicatingEmailId === email.id ? 'Duplicating...' : 'Duplicate'}
-                      </Button>
-                      {' '}
-                      <Button
-                        bsSize="small"
-                        disabled={busy}
-                        onClick={this.deleteEmail.bind(this, email)}
-                      >
-                        {this.state.deletingEmailId === email.id ? 'Deleting...' : 'Delete'}
-                      </Button>
-                    </td>
-                  </EDTableRow>
+                _.map(emails, email =>
+                  <div key={email.id} className="automation-journey-email-row" role="listitem">
+                    <div className="automation-journey-email-content">
+                      <h4>{email.name}</h4>
+                      <p><span className="sr-only">Subject: </span>{email.subject}</p>
+                    </div>
+                    <div className="automation-journey-email-modified">{email.modified ? 'Modified ' + moment(email.modified).format('lll') : 'Not modified yet'}</div>
+                    <div className="automation-journey-email-actions">
+                      <DropdownButton id={'automation-email-actions-' + email.id} title={this.state.duplicatingEmailId === email.id ? 'Duplicating…' : 'Actions'}
+                        aria-label={'Actions for ' + email.name} bsSize="small" pullRight disabled={busy}>
+                        <MenuItem onClick={this.editEmail.bind(this, email)}>Edit</MenuItem>
+                        <MenuItem onClick={this.duplicateEmail.bind(this, email)}>Duplicate</MenuItem>
+                        <MenuItem divider />
+                        <MenuItem onClick={this.requestDeleteEmail.bind(this, email)}>Delete</MenuItem>
+                      </DropdownButton>
+                    </div>
+                  </div>
                 )
               }
-            </EDTable>
+            </div>
           :
             <div className="text-center space-top-sm">
               <h4>No automation emails yet.</h4>

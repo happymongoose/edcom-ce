@@ -22,6 +22,11 @@ import {fallsThrough, targetFields, incomingTargets, uniqueNode, insertOnPath, r
 
 const AlertUnsubscribeNotice = () => <p className="help-block">This unsubscribes the current contact from marketing across this customer account and ends their active automation journeys. Messages already submitted cannot be recalled. Saving a draft does not unsubscribe anyone.</p>;
 
+function automationNodeTone(type) {
+  return type === 'go_to' ? {background: '#eef2ff', border: '#a5b4fc'} :
+    type === 'unsubscribe_contact' ? {background: '#fff0f4', border: '#e8a0b4'} : null;
+}
+
 export function automationNodeTypeLabel(type) {
   if (type === 'send_ntfy') return 'Send ntfy notification';
   if (type === 'unsubscribe_contact') return 'Unsubscribe contact';
@@ -2252,11 +2257,13 @@ class AutomationWorkflowEditor extends Component {
     const expanded = !!this.state.expandedNodeIds[node.id];
     const summary = this.nodeSummary(node);
     const summaryWarning = automationNodeSummaryWarning(summary);
+    const tone = automationNodeTone(node.type);
     return (
       <div
         key={node.id}
+        data-list-node-type={node.type}
         style={{
-          border: '1px solid #dfe5ef',
+          border: '1px solid ' + (tone ? tone.border : '#dfe5ef'),
           borderRadius: '6px',
           marginTop: index === 0 ? '20px' : '14px',
           background: '#fff',
@@ -2273,7 +2280,7 @@ class AutomationWorkflowEditor extends Component {
             padding: '14px 16px',
             flexWrap: 'wrap',
             borderBottom: expanded ? '1px solid #eef1f5' : '0',
-            background: '#fbfcfe',
+            background: tone ? tone.background : '#fbfcfe',
           }}
         >
           <div
@@ -2308,6 +2315,7 @@ class AutomationWorkflowEditor extends Component {
                   fontSize: '11px',
                   textTransform: 'uppercase',
                   marginBottom: '3px',
+                  color: tone ? '#52606d' : undefined,
                 }}
               >
                 Step {index + 1} {this.props.renderNodeContactCount(node, {compact: true})}
@@ -2318,7 +2326,7 @@ class AutomationWorkflowEditor extends Component {
                     display: 'inline-block',
                     padding: '4px 9px',
                     borderRadius: '4px',
-                    background: summaryWarning ? '#f8eeee' : '#eef2f8',
+                    background: summaryWarning ? '#f8eeee' : tone ? tone.background : '#eef2f8',
                     color: summaryWarning ? '#a94442' : undefined,
                     fontWeight: 600,
                     fontSize: '13px',
@@ -2560,6 +2568,7 @@ class AutomationWorkflowEditor extends Component {
     const inlineSummary = automationWorkflowPreviewSummaryInline(item.type);
     const compound = item.type === 'if_conditions';
     const structural = compound || item.type === 'go_to' || item.type === 'unsubscribe_contact';
+    const tone = automationNodeTone(item.type);
     const editable = structural || _.contains(['wait_duration', 'wait_calendar', 'add_tag', 'remove_tag', 'send_email', 'send_postmark', 'send_ntfy', 'add_to_list', 'remove_from_list', 'enrol_automation', 'remove_automation'], item.type);
     const editLabel = automationNodeTypeLabel(item.type);
     const Card = editable ? 'button' : 'div';
@@ -2583,9 +2592,9 @@ class AutomationWorkflowEditor extends Component {
           color: editable ? 'inherit' : undefined,
           font: editable ? 'inherit' : undefined,
           cursor: editable ? 'pointer' : undefined,
-          border: '1px solid ' + (item.warning ? '#ebcccc' : '#dfe5ef'),
+          border: '1px solid ' + (item.warning ? '#ebcccc' : tone ? tone.border : '#dfe5ef'),
           borderRadius: '6px',
-          background: item.warning ? '#fffafa' : '#fff',
+          background: item.warning ? '#fffafa' : tone ? tone.background : '#fff',
           boxShadow: '0 1px 2px rgba(18, 32, 58, 0.04)',
           padding: '14px 80px 14px 16px',
         }}
@@ -2616,6 +2625,7 @@ class AutomationWorkflowEditor extends Component {
                   fontSize: '11px',
                   textTransform: 'uppercase',
                   marginBottom: '5px',
+                  color: tone ? '#52606d' : undefined,
                 }}
               >
                 {
@@ -2756,7 +2766,7 @@ class AutomationWorkflowEditor extends Component {
         </div>
       </div>;
     } else if (block.kind === 'node') {
-      rendered = <div className="automation-visual-card" data-preview-node-id={block.item.id} draggable={!this.state.goToSelection && movableNode(block.item.node)}
+      rendered = <div className="automation-visual-card" data-preview-node-id={block.item.id} data-preview-node-type={block.item.type} draggable={!this.state.goToSelection && movableNode(block.item.node)}
         onDragStart={event => {if (movableNode(block.item.node)) this.startMoving(block.item.id, event);}}
         onDragEnd={() => {this.suppressNodeClickUntil = Date.now() + 300; this.setState({moving: null});}}>
         {this.renderPreviewNodeCard(block.item, {...opts, suppressBranchPanel: opts.suppressBranchPanel || !!block.branch})}
@@ -2790,7 +2800,6 @@ class AutomationWorkflowEditor extends Component {
           {fallsThrough(block.item.node) && block.item.terminal_label &&
             <div className="automation-path-end-label"><i className="fa fa-ban" aria-hidden="true" /> Automation ends</div>}
           {block.item.type === 'unsubscribe_contact' && <div className="automation-path-end-label"><i className="fa fa-ban" aria-hidden="true" /> Automation ends</div>}
-          {block.item.type === 'go_to' && this.renderPathInsertion('Add on Go to path of step ' + block.item.step, block.item.id, 'target_node_id', true)}
           {automationBranchNode(block.item.type) && !block.branch && !opts.suppressBranchPanel && automationBranchLanes(block.item.node).map(({label}) =>
             <div key={label}>{label}{this.renderPathInsertion('Add on ' + label + ' path', block.item.id, automationLaneField(block.item.node,label), true)}</div>)}
         </div>}

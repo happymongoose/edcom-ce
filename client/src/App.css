@@ -1133,3 +1133,17 @@ div.ed-table.extra-pad {
 .automation-go-to-choice { padding: 8px; cursor: pointer; }
 .automation-visual-card > .automation-go-to-choice { position: absolute; top: 8px; right: 12px; }
 .automation-go-to-choice input { width: 20px; height: 20px; cursor: pointer; }
+.automation-journey-email-list { width:100%; min-width:0; margin-top:16px; }
+.automation-journey-email-row { display:grid; grid-template-columns:minmax(0,1fr) 150px 100px; align-items:center; gap:16px; padding:16px 0; border-bottom:1px solid #dee3ea; }
+.automation-journey-email-content { min-width:0; overflow-wrap:anywhere; }
+.automation-journey-email-content h4 { margin:0; font-size:16px; line-height:24px; }
+.automation-journey-email-content p { margin:4px 0 0; color:#52606d; }
+.automation-journey-email-modified { color:#52606d; font-size:13px; overflow-wrap:anywhere; }
+.automation-journey-email-actions { justify-self:end; align-self:start; }
+.automation-journey-email-actions > .dropdown > .btn { min-width:96px; }
+@media(max-width:600px) {
+  .automation-journey-email-row { grid-template-columns:minmax(0,1fr) 100px; gap:8px 12px; }
+  .automation-journey-email-content { grid-column:1; }
+  .automation-journey-email-modified { grid-column:1; grid-row:2; }
+  .automation-journey-email-actions { grid-column:2; grid-row:1 / span 2; }
+}
