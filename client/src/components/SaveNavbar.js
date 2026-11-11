@@ -16,7 +16,7 @@ export default class SaveNavbar extends Component {
     return (
       <div className="save-navbar">
         <Navbar fluid className={props.isAdmin ? 'backend' : undefined}>
-          <div className="flex-items space-between">
+          <div className="ed-save-toolbar flex-items space-between">
             <Navbar.Text>
               {props.onBack && <button type="button" className="ed-back-button" aria-label="Back" onClick={props.onBack}><i className="back-arrow fa fa-arrow-left" aria-hidden="true"/></button>}
               <span className="title-text" role="heading" aria-level="1">{props.title}</span>

@@ -178,9 +178,15 @@
 .ed-workspace #save-sec2 .left-side { width:auto; flex:1 1 180px; min-width:0; }
 .ed-workspace #save-sec2 .right-side { max-width:100%; min-width:0; }
 .ed-workspace #save-sec2 .navbar-brand { float:none; white-space:normal; height:auto; padding:0; margin:0; }
-.ed-workspace .save-navbar .navbar > .container-fluid > .flex-items { flex-wrap:wrap; gap:12px; }
+.ed-workspace .save-navbar > .navbar > .container-fluid { padding:16px 20px; }
+.ed-workspace .save-navbar .ed-save-toolbar { flex-wrap:wrap; gap:16px; }
 .ed-workspace .save-navbar .navbar-text { min-width:0; margin:0; }
 .ed-workspace .save-navbar .navbar-default .navbar-text { flex:1 1 240px; color:var(--ed-text); padding:0; font:600 20px/28px Inter,-apple-system,sans-serif; }
+.ed-workspace .ed-save-toolbar > .navbar-text { display:flex; align-items:center; gap:12px; }
+.ed-workspace .ed-save-toolbar .title-text { min-width:0; }
+.ed-workspace .ed-save-toolbar .ed-back-button { display:inline-flex; align-items:center; justify-content:center; flex:0 0 40px; width:40px; height:40px; padding:0; border-radius:8px; }
+.ed-workspace .ed-save-toolbar .ed-back-button:hover { background:var(--ed-selection); }
+.ed-workspace .save-navbar .navbar-default .navbar-text .back-arrow { font-size:20px; line-height:1; margin:0; }
 .ed-workspace .save-navbar .nav-buttons { display:flex; flex-wrap:wrap; gap:8px; margin:0; float:none !important; }
 .ed-workspace .save-navbar .nav-buttons > li > a { padding:0 !important; }
 .ed-workspace .ed-warmup-limits { table-layout:fixed; width:100%; }
