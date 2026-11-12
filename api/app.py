@@ -224,7 +224,6 @@ class RateLimit(object):
 
 
 allowedpaths = [
-    re.compile(r"^/api/customer-replies/[A-Za-z0-9_-]{1,64}$"),
     re.compile(r"^/api/customer-postmark-feedback/[A-Za-z0-9_-]{1,64}$"),
     re.compile(r"^/api/host-health/[a-z][a-z0-9-]{0,31}$"),
     re.compile(r"^/api/admin/backups/oauth/callback$"),
@@ -4272,6 +4271,5 @@ app.add_route('/api/studio/automations/{id}/emails/{email_id}/links', automation
 app.add_route('/api/studio/automations/{id}/emails/{email_id}/duplicate', automations.AutomationEmailDuplicate(draft=True))
 app.add_route('/api/studio/automations/{id}/emails/from-source', automations.AutomationEmailFromSource(draft=True))
 
-from .replies import Settings as ReplySettings, Inbound as ReplyInbound
-app.add_route('/api/customer-connections/postmark/replies', ReplySettings())
-app.add_route('/api/customer-replies/{connection_id}', ReplyInbound())
+from .reply_mailbox import Settings as ReplySettings
+app.add_route('/api/customer-connections/replies', ReplySettings())

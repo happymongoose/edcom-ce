@@ -1,11 +1,12 @@
-import base64,json,os,tempfile
-from pathlib import Path
-from unittest.mock import patch
+import json
+from contextlib import contextmanager
+from email import policy
+from email.message import EmailMessage
+from email.parser import BytesParser
+from unittest.mock import patch,MagicMock
 import shortuuid
-from cryptography.fernet import Fernet
 import test_base
-from api import replies as r, automations as a, customer_connections as c
-from api import provider_transport as transport
+from api import replies as r,reply_mailbox as m,automations as a,customer_connections as c
 import test_automation_cross_enrolment as fixtures
 
 class TestReplies(test_base.TestBase):
@@ -16,27 +17,19 @@ class TestReplies(test_base.TestBase):
     state=fixtures.TestCrossAutomationEnrolment.state
     headers=fixtures.TestCrossAutomationEnrolment.headers
     def setUp(self):
-        super().setUp();self.cid=self.user_cookie['cid'];self.db.set_cid(self.cid)
-        self.ids=[];self.contacts=[];self.connection=shortuuid.uuid()
-        self.temp=tempfile.TemporaryDirectory();self.addCleanup(self.temp.cleanup)
-        key=Path(self.temp.name)/'key';key.write_bytes(Fernet.generate_key());key.chmod(0o600)
-        env=patch.dict(os.environ,{'CUSTOMER_CONNECTIONS_KEY_FILE':str(key)});env.start();self.addCleanup(env.stop)
-        self.original=c.current(self.db,self.cid,'postmark')
-        self.db.execute("delete from customer_connections where owner_cid=%s and provider='postmark'",self.cid)
-        config=dict(c.DEFAULTS['postmark'],username='fixture-token')
-        secret=c.seal(self.cid,self.connection,'postmark',config,'fixture-token')
-        self.db.execute('insert into customer_connections(id,owner_cid,provider,revision,config,secret) values(%s,%s,%s,1,%s,%s)',self.connection,self.cid,'postmark',config,secret)
-        self.db.execute('insert into automation_reply_settings(cid,connection_id,data) values(%s,%s,%s) on conflict(cid) do update set connection_id=excluded.connection_id,data=excluded.data',self.cid,self.connection,{'inbound_address':'fixture@inbound.postmarkapp.com'})
+        super().setUp();self.cid=self.user_cookie['cid'];self.db.set_cid(self.cid);self.ids=[];self.contacts=[]
+        self.connection='a'*32
+        self.cfg={'id':'b'*32,'reply_address':'replies@edcom.example.invalid','imap_host':'imap.example.invalid','smtp_host':'smtp.example.invalid','username':'central','secret':'PRIVATE'}
+        mock=patch.object(m,'configuration',return_value=self.cfg);mock.start();self.addCleanup(mock.stop)
+        self.db.execute('insert into automation_reply_settings(cid,connection_id,data) values(%s,%s,%s) on conflict(cid) do update set connection_id=excluded.connection_id,data=excluded.data',self.cid,self.connection,{'mode':'central_imap','mailbox_id':self.cfg['id'],'enabled':True,'revision':1})
+        self.db.execute('insert into automation_reply_settings(cid,connection_id,data) values(%s,%s,%s) on conflict(cid) do update set connection_id=excluded.connection_id,data=excluded.data',m.CENTRAL,self.cfg['id'],{'mode':'central_imap_cursor','uid_validity':'1','last_uid':0})
         self.addCleanup(self.cleanup)
     def cleanup(self):
         for table in ('automation_replies','automation_reply_routes','automation_reply_settings'):
             self.db.execute('delete from '+table+' where cid=%s',self.cid)
+        self.db.execute('delete from automation_reply_settings where cid=%s',m.CENTRAL)
         self.db.execute('delete from automation_email_events where cid=%s and automation_id=any(%s)',self.cid,self.ids)
         self.db.execute('delete from automation_emails where cid=%s and automation_id=any(%s)',self.cid,self.ids)
-        self.db.execute("delete from customer_connections where owner_cid=%s and provider='postmark'",self.cid)
-        if self.original:
-            ident,revision,config,secret=self.original
-            self.db.execute('insert into customer_connections(id,owner_cid,provider,revision,config,secret) values(%s,%s,%s,%s,%s,%s)',ident,self.cid,'postmark',revision,config,secret)
         self.db.execute('delete from automation_trigger_events where cid=%s and contact_id=any(%s)',self.cid,self.contacts)
         self.db.execute(f'delete from contacts."contact_values_{self.cid}" where contact_id=any(%s)',self.contacts)
         fixtures.TestCrossAutomationEnrolment.cleanup(self)
@@ -47,80 +40,108 @@ class TestReplies(test_base.TestBase):
         self.db.execute('insert into automation_emails(id,cid,automation_id,data) values(%s,%s,%s,%s)',email['id'],self.cid,doc['id'],{'name':'Resource offer','subject':'Offer'})
         address=r.route_reply(self.db,self.cid,doc,email,enrol,{'id':'send'},shortuuid.uuid(),'owner@example.invalid','Owner <owner@example.invalid>')
         return doc,enrol,email,address
-    def inbound(self,address,sender,extra=None,auth=True):
-        doc={'OriginalRecipient':address,'From':sender,'MessageID':'fixture-message-id','Subject':'Gift please','TextBody':'YES','Headers':[]}
-        doc.update(extra or {})
-        headers={'Authorization':'Basic '+base64.b64encode((self.connection+':'+r.password(self.cid,self.connection)).encode()).decode()} if auth else {}
-        return self.simulate_post('/api/customer-replies/'+self.connection,json=doc,headers=headers)
-    def test_real_callback_contract_attributes_reply_forwards_and_deduplicates(self):
+    def raw(self,address,sender,extra=None):
+        extra=extra or {};msg=EmailMessage(policy=policy.SMTP)
+        msg['From']=sender;msg['To']=address;msg['Message-ID']=extra.get('MessageID','<owned-reply@example.invalid>');msg['Subject']='Re: Gift'
+        for header in extra.get('Headers',[]):msg[header['Name']]=header['Value']
+        msg.set_content(extra.get('TextBody','NO — a human reply still counts.'))
+        if extra.get('attachment'):msg.add_attachment(b'owned attachment',maintype='application',subtype='octet-stream',filename='owned.txt')
+        return msg.as_bytes()
+    def inbound(self,address,sender,extra=None):
+        raw=self.raw(address,sender,extra)
+        return m.ingest_headers(self.db,self.cfg,raw.split(b'\r\n\r\n',1)[0]+b'\r\n\r\n',1,'1',lambda:raw)
+    def test_received_reply_attributes_tags_forwards_and_deduplicates(self):
         doc,enrol,email,address=self.route(tags=['requested_gift'])
-        with patch.object(transport,'postmark_submit',return_value={'accepted':True}) as send:
-            response=self.inbound(address,enrol['contact_email']);self.assertEqual(response.status_code,200,response.text)
-            replay=self.inbound(address,enrol['contact_email'],{'TextBody':'changed replay','From':'other@example.invalid'})
-            self.assertEqual(replay.status_code,200,replay.text);self.assertEqual(send.call_count,1)
-            wire=send.call_args.args[2];self.assertIn(b'Reply-To: '+enrol['contact_email'].encode(),wire)
-            self.assertIn(b'To: owner@example.invalid',wire);self.assertIn(b'YES',wire);self.assertNotIn(b'changed replay',wire)
+        with patch.object(m,'smtp_forward',return_value='accepted') as send:
+            self.assertEqual(self.inbound(address,enrol['contact_email'],{'attachment':True}),1)
+            self.assertEqual(self.inbound(address,'other@example.invalid',{'TextBody':'changed replay'}),1)
+            self.assertEqual(send.call_count,1)
+            message=BytesParser(policy=policy.default).parsebytes(send.call_args.args[1])
+            self.assertEqual(message['Reply-To'],enrol['contact_email']);self.assertEqual(message['To'],'owner@example.invalid')
+            self.assertIn('via EDCOM Replies',message['From'])
+            original=next(p for p in message.walk() if p.get_content_type()=='message/rfc822').get_payload(0)
+            self.assertEqual(next(original.iter_attachments()).get_payload(decode=True),b'owned attachment')
         self.assertTrue(r.has_reply(self.db,self.cid,doc['id'],enrol,email['id']))
         self.assertFalse(r.has_reply(self.db,self.cid,doc['id'],enrol,'different-email'))
         self.assertEqual(self.db.single("select count(*) from automation_email_events where cid=%s and event_type='reply'",self.cid),1)
         self.assertTrue(a._contact_has_tag(self.db,self.cid,enrol['contact_id'],'requested_gift'))
-        self.assertEqual(self.state(enrol)['status'],'ready') # Tracking alone does not stop.
-    def test_automatic_and_unrelated_sender_replies_forward_without_qualifying(self):
+        self.assertEqual(self.state(enrol)['status'],'ready')
+        saved=self.db.single('select data from automation_replies where cid=%s',self.cid)
+        self.assertNotIn('text',saved);self.assertNotIn('attachments',saved)
+    def test_automatic_replies_are_not_qualifying_or_forwarded(self):
+        doc,enrol,email,address=self.route(tags=['requested_gift'])
+        cases=[('Auto-Submitted','auto-replied'),('X-Autoreply','yes'),('Precedence','bulk'),('Content-Type','multipart/report; report-type=delivery-status'),('Content-Type','multipart/report; report-type=disposition-notification')]
+        with patch.object(m,'smtp_forward') as send:
+            for i,(name,value) in enumerate(cases):
+                raw=(f'From: {enrol["contact_email"]}\r\nTo: {address}\r\nMessage-ID: <automatic-{i}@example.invalid>\r\nSubject: Automatic\r\n{name}: {value}\r\n\r\n').encode()
+                self.assertEqual(m.ingest_headers(self.db,self.cfg,raw,i+1,'1',lambda:self.fail('Automatic reply body should not be fetched')),1)
+            send.assert_not_called()
+        self.assertFalse(r.has_reply(self.db,self.cid,doc['id'],enrol));self.assertFalse(a._contact_has_tag(self.db,self.cid,enrol['contact_id'],'requested_gift'))
+    def test_unknown_and_wrong_aliases_never_fetch_or_mutate(self):
         doc,enrol,email,address=self.route()
-        for index,extra in enumerate([{'Headers':[{'Name':'Auto-Submitted','Value':'auto-replied'}]},{'From':'someone-else@example.invalid'}]):
-            extra['MessageID']='ignored-'+str(index)
-            with patch.object(transport,'postmark_submit',return_value={'accepted':True}):
-                response=self.inbound(address,enrol['contact_email'],extra);self.assertEqual(response.status_code,200,response.text)
-        self.assertFalse(r.has_reply(self.db,self.cid,doc['id'],enrol))
-    def test_authentication_and_unknown_route_do_not_change_contacts_or_send(self):
-        doc,enrol,email,address=self.route()
-        with patch.object(transport,'postmark_submit') as send:
-            self.assertEqual(self.inbound(address,enrol['contact_email'],auth=False).status_code,401)
-            self.assertEqual(self.inbound('fixture+'+'x'*24+'@inbound.postmarkapp.com',enrol['contact_email']).status_code,200)
+        with patch.object(m,'smtp_forward') as send:
+            for target in (address.replace('replies+','unrelated+'),'replies+edcom-'+'c'*24+'@edcom.example.invalid'):
+                raw=self.raw(target,enrol['contact_email'])
+                self.assertEqual(m.ingest_headers(self.db,self.cfg,raw,1,'1',lambda:self.fail('Unknown mail body should not be fetched')),0)
             send.assert_not_called()
         self.assertEqual(self.db.single('select count(*) from automation_replies where cid=%s',self.cid),0)
+    def test_changed_contact_identity_is_forwarded_without_automation_side_effects(self):
+        doc,enrol,email,address=self.route(tags=['requested_gift'])
+        self.db.execute(f'update contacts."contacts_{self.cid}" set email=%s where contact_id=%s','changed-'+enrol['contact_email'],enrol['contact_id'])
+        with patch.object(m,'smtp_forward',return_value='accepted') as sender:self.inbound(address,enrol['contact_email']);self.assertEqual(sender.call_count,1)
+        self.assertFalse(r.has_reply(self.db,self.cid,doc['id'],enrol));self.assertFalse(a._contact_has_tag(self.db,self.cid,enrol['contact_id'],'requested_gift'))
     def test_reply_stops_waiting_contact_and_linked_engage_but_not_unrelated_workflow(self):
         excite,enrol,email,address=self.route();engage=self.create();other=self.create()
         current=self.enrol(engage,enrol['contact_email']);unrelated=self.enrol(other,enrol['contact_email'])
-        for doc,sources in [(excite,[]),(engage,[excite['id']])]:
-            self.db.automations.patch(doc['id'],{'published':{**doc['published'],'stop_on_reply':True,'reply_stop_sources':sources}})
+        for doc,sources in [(excite,[]),(engage,[excite['id']])]:self.db.automations.patch(doc['id'],{'published':{**doc['published'],'stop_on_reply':True,'reply_stop_sources':sources}})
         self.step(excite,enrol);self.assertEqual(self.state(enrol)['status'],'waiting')
-        with patch.object(transport,'postmark_submit',return_value={'accepted':True}):
-            response=self.inbound(address,enrol['contact_email']);self.assertEqual(response.status_code,200,response.text)
-        self.assertEqual(self.state(enrol)['status'],'exited');self.assertEqual(self.state(current)['status'],'exited')
-        self.assertEqual(self.state(unrelated)['status'],'ready')
+        with patch.object(m,'smtp_forward',return_value='accepted'):self.inbound(address,enrol['contact_email'])
+        self.assertEqual(self.state(enrol)['status'],'exited');self.assertEqual(self.state(current)['status'],'exited');self.assertEqual(self.state(unrelated)['status'],'ready')
         self.assertEqual(self.state(enrol)['exit_metadata']['rule_type'],'replied')
     def test_reply_conditions_use_current_enrolment_and_specific_email(self):
         doc,enrol,email,address=self.route()
-        with patch.object(transport,'postmark_submit',return_value={'accepted':True}):self.inbound(address,enrol['contact_email'])
+        with patch.object(m,'smtp_forward',return_value='accepted'):self.inbound(address,enrol['contact_email'])
         condition={'type':'replied_email','automation_email_id':email['id']}
-        result=a._evaluate_automation_condition_item(self.db,self.cid,doc['id'],enrol['id'],enrol['contact_id'],condition,0)
-        self.assertTrue(result['result'])
-        result=a._evaluate_automation_condition_item(self.db,self.cid,doc['id'],'new-enrolment',enrol['contact_id'],condition,0)
-        self.assertFalse(result['result'])
-        result=a._evaluate_automation_condition_item(self.db,self.cid,doc['id'],enrol['id'],enrol['contact_id'],{'type':'not_replied_email'},0)
-        self.assertFalse(result['result'])
-    def test_definite_failure_retries_but_uncertain_forward_never_blindly_resends(self):
+        self.assertTrue(a._evaluate_automation_condition_item(self.db,self.cid,doc['id'],enrol['id'],enrol['contact_id'],condition,0)['result'])
+        self.assertFalse(a._evaluate_automation_condition_item(self.db,self.cid,doc['id'],'new-enrolment',enrol['contact_id'],condition,0)['result'])
+        self.assertFalse(a._evaluate_automation_condition_item(self.db,self.cid,doc['id'],enrol['id'],enrol['contact_id'],{'type':'not_replied_email'},0)['result'])
+    def test_failed_forward_retries_while_uncertain_never_blindly_resends(self):
         doc,enrol,email,address=self.route()
-        with patch.object(transport,'postmark_submit',side_effect=transport.TransportError('unavailable',retryable=True)):
-            self.assertEqual(self.inbound(address,enrol['contact_email']).status_code,503)
-        with patch.object(transport,'postmark_submit',side_effect=transport.TransportError('uncertain',uncertain=True)) as send:
-            self.assertEqual(self.inbound(address,enrol['contact_email']).status_code,200)
-            self.assertEqual(self.inbound(address,enrol['contact_email']).status_code,200)
-            self.assertEqual(send.call_count,1)
-        self.assertEqual(self.db.single('select data->>\'forward_status\' from automation_replies where cid=%s',self.cid),'uncertain')
-    def test_setup_preserves_existing_inbound_integration_and_confirms_new_routing(self):
-        headers={**self.headers(),c.ACTION_HEADER:'1'}
-        with patch.object(r,'get_webroot',return_value='https://esp.example.com'),patch.object(r,'postmark_api',return_value={'InboundAddress':'fixture@inbound.postmarkapp.com','InboundHookUrl':'https://existing.example.com/hook'}) as api:
-            response=self.simulate_post('/api/customer-connections/postmark/replies',headers=headers,json={'revision':1})
-            self.assertEqual(response.status_code,409);self.assertEqual(api.call_count,1)
-        credential=r.password(self.cid,self.connection)
-        target='https://'+self.connection+':'+credential+'@esp.example.com/api/customer-replies/'+self.connection
-        server={'InboundAddress':'fixture@inbound.postmarkapp.com','InboundHookUrl':''}
-        with patch.object(r,'get_webroot',return_value='https://esp.example.com'),patch.object(r,'postmark_api',side_effect=[server,{},dict(server,InboundHookUrl=target)]) as api:
-            response=self.simulate_post('/api/customer-connections/postmark/replies',headers=headers,json={'revision':1})
-            self.assertEqual(response.status_code,200,response.text);self.assertNotIn(credential,response.text)
-            self.assertEqual(api.call_args_list[1].args[1],'PUT')
+        with patch.object(m,'smtp_forward',return_value='failed'):
+            with self.assertRaises(m.mailbox.MailboxError):self.inbound(address,enrol['contact_email'])
+        with patch.object(m,'smtp_forward',return_value='uncertain') as send:
+            self.inbound(address,enrol['contact_email']);self.inbound(address,enrol['contact_email']);self.assertEqual(send.call_count,1)
+        self.assertEqual(self.db.single("select data->>'forward_status' from automation_replies where cid=%s",self.cid),'uncertain')
+        self.assertEqual(self.db.single("select count(*) from automation_email_events where cid=%s and event_type='reply'",self.cid),1)
+    def test_postmark_is_not_tracked_even_without_reply_connection(self):
+        doc=self.create();enrol=self.enrol(doc);self.db.execute('delete from automation_reply_settings where cid=%s',self.cid)
+        self.assertEqual(r.route_reply(self.db,self.cid,doc,{'track_replies':True},enrol,{'delivery_service':'postmark'},'run','owner@example.invalid','Owner <owner@example.invalid>'),'owner@example.invalid')
+        self.assertEqual(self.db.single('select count(*) from automation_reply_routes where cid=%s',self.cid),0)
+    def test_disabling_tracking_keeps_forwarding_old_routes_without_new_actions(self):
+        doc,enrol,email,address=self.route(tags=['requested_gift'])
+        self.db.execute('update automation_reply_settings set data=data||%s where cid=%s',{'enabled':False},self.cid)
+        with patch.object(m,'smtp_forward',return_value='accepted') as send:self.inbound(address,enrol['contact_email']);self.assertEqual(send.call_count,1)
+        self.assertFalse(r.has_reply(self.db,self.cid,doc['id'],enrol))
+    def test_customer_settings_expose_neither_credentials_nor_global_route_control(self):
+        response=self.simulate_post('/api/customer-connections/replies',headers={**self.headers(),c.ACTION_HEADER:'1'},json={'revision':1,'enabled':False}).json
+        self.assertFalse(response['enabled']);self.assertEqual(response['revision'],2)
+        self.assertNotIn('PRIVATE',json.dumps(response));self.assertNotIn('username',response);self.assertNotIn('imap_host',response)
+        self.assertEqual(self.simulate_post('/api/customer-connections/replies',headers={**self.headers(),c.ACTION_HEADER:'1'},json={'revision':1,'enabled':True}).status_code,409)
+        self.assertEqual(self.simulate_post('/api/customer-connections/replies',headers={**self.headers(),c.ACTION_HEADER:'1'},json={'revision':2,'enabled':True,'smtp_host':'attacker.invalid'}).status_code,400)
+        self.assertIn(self.simulate_get('/api/customer-replies/old-postmark').status_code,(401,404))
+    def test_imap_fetch_is_header_only_and_never_marks_mail_read(self):
+        client=MagicMock();client.uid.return_value=('OK',[(b'1',b'From: owned@example.invalid\r\n\r\n'),b')'])
+        self.assertEqual(m.fetch_headers(client,7),b'From: owned@example.invalid\r\n\r\n')
+        self.assertIn('BODY.PEEK[HEADER.FIELDS',client.uid.call_args.args[2]);self.assertEqual(client.uid.call_args.args[:2],('FETCH','7'))
+    def test_uid_cursor_does_not_advance_past_a_forward_failure(self):
+        doc,enrol,email,address=self.route();raw=self.raw(address,enrol['contact_email'])
+        client=MagicMock();client.capabilities=(b'UIDPLUS',)
+        @contextmanager
+        def connection(*args,**kwargs):yield client
+        with patch.object(m.mailbox,'connect',connection),patch.object(m,'secret',return_value='owned'),patch.object(m.mailbox,'uid_validity',return_value='1'),patch.object(m.mailbox,'pending_uids',return_value=[1]),patch.object(m,'fetch_headers',return_value=raw),patch.object(m.mailbox,'fetch_message',return_value=raw),patch.object(m,'smtp_forward',return_value='failed'):
+            state=m.collect(self.db)
+        self.assertEqual(state['error_code'],'reply_forward_failed')
+        self.assertEqual(m.current(self.db,m.CENTRAL)[1]['last_uid'],0)
 
     def test_normal_sender_uses_tracked_replyto_and_reply_branch_rejoins(self):
         doc=self.create(publish=False)
@@ -140,12 +161,12 @@ class TestReplies(test_base.TestBase):
             with patch.object(a,'_automation_execution_route',return_value={'id':'owned-route'}),patch.object(a,'send_backend_mail') as sender:
                 result=self.step(doc,enrol)
                 address=sender.call_args.args[7]
-                self.assertIn('+',address);self.assertTrue(address.endswith('@inbound.postmarkapp.com'))
+                self.assertIn('+',address);self.assertTrue(address.endswith('@edcom.example.invalid'))
                 self.step(doc,enrol) # Begin the real two-day wait.
                 if should_reply:
-                    with patch.object(transport,'postmark_submit',return_value={'accepted':True}):
+                    with patch.object(m,'smtp_forward',return_value='accepted'):
                         response=self.inbound(address,enrol['contact_email'],{'MessageID':'branch-'+enrol['id']})
-                        self.assertEqual(response.status_code,200,response.text)
+                        self.assertEqual(response,1)
                 a._run_next_automation_enrolment(self.db,self.cid,doc['id'],enrol['id'],skip_wait=True)
                 decision=self.step(doc,enrol)
                 self.assertEqual(decision['enrolment']['current_node_id'],'gift' if should_reply else 'joined')
@@ -154,29 +175,19 @@ class TestReplies(test_base.TestBase):
                 self.assertTrue(a._contact_has_tag(self.db,self.cid,enrol['contact_id'],'reply_branch_joined'))
                 self.assertEqual(sender.call_count,2 if should_reply else 1)
 
-    def test_existing_reply_address_survives_later_inbound_setting_changes(self):
-        doc,enrol,email,address=self.route()
-        self.db.execute('update automation_reply_settings set data=%s where cid=%s',{'inbound_address':'changed@inbound.postmarkapp.com'},self.cid)
-        with patch.object(transport,'postmark_submit',return_value={'accepted':True}) as sender:
-            response=self.inbound(address,enrol['contact_email']);self.assertEqual(response.status_code,200,response.text)
-            self.assertEqual(sender.call_count,1)
-        self.assertTrue(r.has_reply(self.db,self.cid,doc['id'],enrol))
+    def test_permanent_delete_targets_one_uid_and_never_uses_global_expunge(self):
+        client=MagicMock();client.capabilities=('UIDPLUS',);client.uid.return_value=('OK',[])
+        m.delete_message(client,17)
+        self.assertEqual(client.uid.call_args_list[0].args,('STORE','17','+FLAGS.SILENT','(\\Deleted)'))
+        self.assertEqual(client.uid.call_args_list[1].args,('EXPUNGE','17'))
+        client.expunge.assert_not_called()
+        client.capabilities=()
+        with self.assertRaises(m.mailbox.MailboxError):m.delete_message(client,18)
 
-    def test_wrong_inbound_prefix_and_malformed_attachments_do_not_record_reply(self):
-        doc,enrol,email,address=self.route()
-        with patch.object(transport,'postmark_submit') as sender:
-            response=self.inbound(address.replace('fixture+','unrelated+'),enrol['contact_email'])
-            self.assertEqual(response.status_code,200)
-            response=self.inbound(address,enrol['contact_email'],{'Attachments':[{'Name':'bad','Content':'not base64'}]})
-            self.assertEqual(response.status_code,400)
-            sender.assert_not_called()
-        self.assertFalse(r.has_reply(self.db,self.cid,doc['id'],enrol))
-
-    def test_changed_contact_identity_is_forwarded_without_automation_side_effects(self):
+    def test_cross_account_route_cannot_change_this_contact(self):
         doc,enrol,email,address=self.route(tags=['requested_gift'])
-        self.db.execute(f'update contacts."contacts_{self.cid}" set email=%s where contact_id=%s','changed-'+enrol['contact_email'],enrol['contact_id'])
-        with patch.object(transport,'postmark_submit',return_value={'accepted':True}) as sender:
-            response=self.inbound(address,enrol['contact_email']);self.assertEqual(response.status_code,200,response.text)
-            self.assertEqual(sender.call_count,1)
-        self.assertFalse(r.has_reply(self.db,self.cid,doc['id'],enrol))
-        self.assertFalse(a._contact_has_tag(self.db,self.cid,enrol['contact_id'],'requested_gift'))
+        self.db.execute('update automation_reply_routes set cid=%s where cid=%s','synthetic-unconfigured-owner',self.cid)
+        try:
+            with patch.object(m,'smtp_forward') as send:self.assertEqual(self.inbound(address,enrol['contact_email']),0);send.assert_not_called()
+            self.assertFalse(r.has_reply(self.db,self.cid,doc['id'],enrol))
+        finally:self.db.execute('update automation_reply_routes set cid=%s where cid=%s',self.cid,'synthetic-unconfigured-owner')

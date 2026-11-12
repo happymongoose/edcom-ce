@@ -1,4 +1,4 @@
-"""Read-only, public-host IMAP transport and context-bound credential encryption."""
+"""Public-host IMAP transport with read-only defaults and context-bound encryption."""
 from contextlib import contextmanager
 import imaplib
 import ipaddress
@@ -88,7 +88,7 @@ class PinnedIMAP(imaplib.IMAP4_SSL):
         return super().read(size)
 
 @contextmanager
-def connect(host,username,password):
+def connect(host,username,password,readonly=True):
     host,addresses=public_addresses(host)
     client=None
     try:
@@ -96,7 +96,7 @@ def connect(host,username,password):
         client.literal_bytes=0
         status,_=client.login(imaplib.IMAP4._quote(client,username),password)
         if status!='OK':raise MailboxError('mail_login_failed')
-        status,_=client.select('INBOX',readonly=True)
+        status,_=client.select('INBOX',readonly=readonly)
         if status!='OK':raise MailboxError('mail_inbox_unavailable')
         yield client
     except MailboxError:raise

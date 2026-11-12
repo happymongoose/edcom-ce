@@ -1826,7 +1826,7 @@ class AutomationWorkflowEditor extends Component {
       <SelectLabel id="automation_email_id" label="Reply to" obj={{automation_email_id: item.automation_email_id || ''}}
         onChange={this.conditionItemChange.bind(this, index, itemIndex)}
         options={[{id: '', name: 'Any email in this automation'}].concat(emailOptions)} />
-      <p className="help-block">Checks replies received during the current enrolment by the time this step runs. Add a Wait step first. Later replies do not revisit a completed branch. Any human reply counts; its wording is not interpreted.</p>
+      <p className="help-block">Checks human replies to Velocity emails received during the current enrolment by the time this step runs. Automatic replies and Postmark replies are ignored. Add a Wait step first. Later replies do not revisit a completed branch. Any human reply counts; its wording is not interpreted.</p>
     </div>;
 
     if (clickHistoryTypes.includes(item.type)) return <EmailClickHistoryFields id={'condition-history-' + index + '-' + itemIndex}

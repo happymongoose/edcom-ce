@@ -3190,7 +3190,7 @@ def _automation_email_preflight(
     automation = db.automations.get(automation_id)
     candidate = {**automation, 'published': {**(automation.get('published') or {}),
         **({'nodes': (automation.get('draft') or {}).get('nodes', []), 'stop_on_reply': automation.get('stop_on_reply', False)} if draft else {})}}
-    if replies.tracking_required(candidate, email_doc) and not replies.setting(db, cid):
+    if node.get('delivery_service') != 'postmark' and replies.tracking_required(candidate, email_doc) and not replies.setting(db, cid):
         node_result['errors'].append(_automation_preflight_message('error', 'reply_tracking_not_connected',
             'Connect reply tracking in Settings → Connections before sending this email.'))
 

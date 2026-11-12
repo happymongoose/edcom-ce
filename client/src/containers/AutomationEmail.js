@@ -358,7 +358,7 @@ class AutomationEmail extends Component {
               <div className="form-group" style={{marginTop: 16}}>
                 <label><input type="checkbox" checked={!!this.props.data.track_replies}
                   onChange={event => this.update({track_replies: {$set: event.target.checked}})} /> Track replies to this email</label>
-                <p className="help-block">Replies still reach the original Reply-To mailbox (or sender address). Connect reply tracking in Settings → Connections first. Tracking does not automatically stop the automation. Reply conditions and stop-on-reply also enable tracking for their relevant emails.</p>
+                <p className="help-block">Velocity emails use the central reply inbox and forward human replies to the original Reply-To mailbox (or sender address). Automatic replies are ignored. Enable reply tracking in Settings → Connections first. Tracking alone does not stop the automation; use reply conditions or stop-on-reply. Postmark emails are not tracked.</p>
                 {this.props.data.track_replies && <div><label>When someone replies, add these contact tags (optional)</label>
                   <AutomationTagsField id="email-reply-tags" value={this.props.data.reply_tags || []} data={[]}
                     onChange={tags => this.update({reply_tags: {$set: tags}})} />
