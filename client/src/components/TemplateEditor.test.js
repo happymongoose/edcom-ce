@@ -280,3 +280,33 @@ it('exports image and button action attributes and clears actions when unlinking
   expect(props.updatePart).toHaveBeenLastCalledWith(props.id,{link:'https://example.invalid/new',addTags:['new'],removeTags:[]});
   image.onUnlink();expect(props.updatePart).toHaveBeenLastCalledWith(props.id,{link:'',addTags:[],removeTags:[]});
 });
+
+it('keeps authenticated HTML image previews out of saved email HTML, including nested blocks', () => {
+  const TemplateEditor = require('./TemplateEditor').default;
+  const source = 'https://images.example.invalid/footer.png?version=2&color=blue';
+  const part = {id: 'footer-html', type: 'HTML', customHtml:
+    '<img alt="footer" src="' + source.replace(/&/g, '&amp;') + '" onerror="window.footerCanary=1"><script>window.footerCanary=1</script>'};
+  const oldLocal = Object.getOwnPropertyDescriptor(window, 'localStorage');
+  const oldSession = Object.getOwnPropertyDescriptor(window, 'sessionStorage');
+  Object.defineProperty(window, 'localStorage', {configurable: true, value: {uid: 'fixture-user', cookieid: 'fixture-cookie-never-export'}});
+  Object.defineProperty(window, 'sessionStorage', {configurable: true, value: {impersonateid: 'fixture-customer'}});
+  try {
+    const data = {parts: [part], bodyStyle: {version: 3}};
+    const template = ReactDOM.render(<TemplateEditor data={data} fields={[]} user={{}} update={jest.fn()} />, root);
+    const preview = root.querySelector('.part-display img[alt="footer"]');
+    expect(preview.getAttribute('src')).toContain('/api/htmlpreviewimage?');
+    expect(preview.getAttribute('src')).toContain('cookieid=fixture-cookie-never-export');
+    for (const block of [part, {id: 'columns', type: 'Columns', parts: [[part], []], widths: [50, 50]}]) {
+      const html = template.getDisplayHTML(block), exported = document.createElement('div');
+      exported.innerHTML = html;
+      expect(exported.querySelector('img[alt="footer"]').getAttribute('src')).toBe(source);
+      expect(html).not.toMatch(/htmlpreviewimage|cookieid|fixture-cookie|fixture-user|impersonate/);
+      expect(html).not.toMatch(/onerror|<script/i);
+    }
+    expect(part.customHtml).toContain(source.replace(/&/g, '&amp;'));
+    expect(window.footerCanary).toBe(undefined);
+  } finally {
+    if (oldLocal) Object.defineProperty(window, 'localStorage', oldLocal); else delete window.localStorage;
+    if (oldSession) Object.defineProperty(window, 'sessionStorage', oldSession); else delete window.sessionStorage;
+  }
+});

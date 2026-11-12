@@ -2415,7 +2415,7 @@ class HTMLPartDisplay extends Component {
     const style = p.getPartStyles(p);
     const {selected, selectedCol, displayOnly} = style;
     const f = p.getPartStylesDisplay(p);
-    const cleanHtml = sanitizeHTML(this.props.customHtml || '', {proxyImages: true});
+    const cleanHtml = sanitizeHTML(this.props.customHtml || '', {proxyImages: !displayOnly});
     const displayHtml = cleanHtml || (displayOnly ? '' : '<p style="margin:0; color:#999999">Empty HTML block</p>');
     const body = (
       <Wrapper style={{

@@ -3,7 +3,7 @@ from __future__ import annotations
 from html import escape as html_escape
 from html.parser import HTMLParser
 from typing import List, Tuple
-from urllib.parse import urlparse
+from urllib.parse import urlparse, parse_qs
 import re
 
 
@@ -192,6 +192,26 @@ def _sanitize_style(value: str) -> str:
     return "; ".join(rules)
 
 
+def _email_image_url(value: str) -> str:
+    """Recover public images from legacy editor exports without sending session URLs."""
+    try:
+        parsed = urlparse(value)
+        if parsed.path != '/api/htmlpreviewimage':
+            return value
+        sources = parse_qs(parsed.query).get('url', [])
+        if len(sources) != 1:
+            return ''
+        source = sources[0]
+        original = urlparse(source)
+        if (original.scheme.lower() not in {'http', 'https'} or not original.netloc
+                or original.username or original.password
+                or original.path == '/api/htmlpreviewimage'):
+            return ''
+        return source
+    except ValueError:
+        return ''
+
+
 class _EmailHTMLSanitizer(HTMLParser):
     def __init__(self) -> None:
         super().__init__(convert_charrefs=False)
@@ -218,6 +238,8 @@ class _EmailHTMLSanitizer(HTMLParser):
             value = value or ""
             if name.startswith("on") or name == "srcdoc" or name not in allowed_attrs:
                 continue
+            if tag == 'img' and name == 'src':
+                value = _email_image_url(value)
             if name in {"href", "src"} and not _safe_url(value, tag == "img"):
                 continue
             if name == "style":
