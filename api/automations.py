@@ -733,7 +733,7 @@ NTFY_NODE_SCHEMA={
 
 REENTRY_SCHEMA = {
     "type": "string",
-    "enum": ["once", "multiple"],
+    "enum": ["once", "once_ever", "multiple"],
 }
 
 TERMINAL_ENROLMENT_STATUSES = ("completed", "exited", "cancelled", "failed")
@@ -2578,7 +2578,10 @@ def _create_enrolment_for_contact_locked(
         automation_id,
         contact_id,
     )
-    if reentry == "once" and existing_enrolment_id and not fresh_consent_id:
+    # Fresh consent can renew a once-per-consent pass, but must never
+    # override an explicit lifetime entry limit.
+    if (reentry in ("once", "once_ever") and existing_enrolment_id
+        and (reentry == "once_ever" or not fresh_consent_id)):
         return {
             "status": "skipped",
             "reason": "once",

@@ -2153,7 +2153,8 @@ class Automation extends Component {
                 obj={data}
                 onChange={this.handleChange}
                 options={[
-                  {id: 'once', name: 'Enter once'},
+                  {id: 'once', name: 'Enter once per consent'},
+                  {id: 'once_ever', name: 'Enter once ever'},
                   {id: 'multiple', name: 'Enter multiple times'},
                 ]}
                 space

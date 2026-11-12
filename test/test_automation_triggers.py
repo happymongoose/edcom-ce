@@ -2731,6 +2731,20 @@ class TestAutomationTriggers(test_base.TestBase):
         self.assertEqual(self.consent_post(email,doc).json["status"],"already_recorded")
         self.assertEqual(len(self.enrolment_rows(automation["id"])),2)
 
+    def test_reconsent_restores_subscription_without_restarting_once_ever_nurture(self):
+        from api import automations
+        email, contact_id, automation, old, doc = self.reconsent_fixture(reentry="once_ever")
+        result = self.consent_post(email, doc)
+        self.assertEqual(result.status_code, 200, result.text)
+        self.assertEqual(result.json["status"], "restored")
+        self.assertEqual(result.json["enrolments"][0]["reason"], "once")
+        self.assertEqual(len(self.enrolment_rows(automation["id"])), 1)
+        self.assertEqual(self.db.single("select data->>'status' from automation_enrolments where id=%s", old), "cancelled")
+        self.assertIsNone(automations._automation_send_suppression_reason(
+            self.db, self.user_cookie["cid"], contact_id, email))
+        self.assertEqual(self.consent_post(email, doc).json["status"], "already_recorded")
+        self.assertEqual(len(self.enrolment_rows(automation["id"])), 1)
+
     def test_reconsent_replay_cannot_reverse_a_later_unsubscribe(self):
         from api.events import persist_marketing_unsubscribe
         from api import automations
