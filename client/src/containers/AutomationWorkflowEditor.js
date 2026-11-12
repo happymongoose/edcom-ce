@@ -2223,6 +2223,17 @@ class AutomationWorkflowEditor extends Component {
     );
   }
 
+  renderPreviewAnnotations(records) {
+    if (!records.length) return null;
+    return <aside className="automation-pending-annotations" role="note" style={{maxWidth: 340, margin: '0 auto'}}>
+      {records.reduce((elements, record) => elements.concat([
+        this.renderPendingConnector('pending-connector-' + record.node.id),
+        this.renderPendingCard(record, true),
+      ]), [])}
+      {this.renderPendingConnector('pending-end')}
+    </aside>;
+  }
+
   renderPendingConnector(key) {
     return <div key={key} className="automation-pending-removal-connector" aria-hidden="true"
       style={{height: 20, width: 2, margin: '0 auto', background: '#cfd8e6'}} />;
@@ -2819,15 +2830,9 @@ class AutomationWorkflowEditor extends Component {
     // Published-only annotations must not take horizontal space away from a
     // draft node or its subtree: their widths and connectors share one axis.
     return <div className="automation-preview-block" key={(block.item || block.target || {}).id || block.kind + '-' + index}>
-      {opts.pending && opts.pending.length > 0 &&
-        <aside className="automation-pending-annotations" role="note" style={{maxWidth: 340, margin: '0 auto'}}>
-          {opts.pending.reduce((elements, record) => elements.concat([
-            this.renderPendingConnector('pending-connector-' + record.node.id),
-            this.renderPendingCard(record, true),
-          ]), [])}
-          {this.renderPendingConnector('pending-end')}
-        </aside>}
+      {this.renderPreviewAnnotations((opts.pending || []).filter(record => record.side !== 'after'))}
       {path}
+      {this.renderPreviewAnnotations((opts.pending || []).filter(record => record.side === 'after'))}
     </div>;
   }
 

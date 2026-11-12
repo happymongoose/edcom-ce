@@ -98,3 +98,19 @@ it('stays faithful after repeated deletion, reinsertion and movement around shar
     expect(update).not.toHaveBeenCalled();
   } finally {ReactDOM.unmountComponentAtNode(container); document.body.removeChild(container);}
 }));
+
+it('keeps consecutive published warnings before and after their surviving anchor in original order', () => {
+  const container = document.createElement('div'); document.body.appendChild(container);
+  const published = ['before-1', 'before-2', 'anchor', 'after'].map(id => ({id, type: 'wait_duration', label: id, duration: {days: 1, hours: 0, minutes: 0}}));
+  try {
+    ReactDOM.render(<AutomationWorkflowEditor nodes={[published[2]]} publishedNodes={published}
+      update={jest.fn()} pendingNodeContactCount={() => 1} renderNodeContactCount={() => '1 live contact'} />, container);
+    const notes = container.querySelectorAll('.automation-pending-annotations');
+    expect(notes.length).toBe(2);
+    expect(notes[0].querySelectorAll('.automation-pending-removal-connector').length).toBe(3);
+    expect(notes[1].querySelectorAll('.automation-pending-removal-connector').length).toBe(2);
+    const visibleOrder = Array.from(container.querySelectorAll('[data-node-id], [data-preview-node-id]'))
+      .map(element => element.getAttribute('data-node-id') || element.getAttribute('data-preview-node-id'));
+    expect(visibleOrder).toEqual(['before-1', 'before-2', 'anchor', 'after']);
+  } finally {ReactDOM.unmountComponentAtNode(container); document.body.removeChild(container);}
+});
