@@ -2,7 +2,7 @@ import React from 'react';
 import ReactDOM from 'react-dom';
 import TestUtils from 'react-dom/test-utils';
 import {ContentState, Editor, EditorState, Modifier, RichUtils, convertToRaw} from 'draft-js';
-import {TextPartDisplay,ImagePartDisplay} from './TemplateEditor';
+import {TextPartDisplay,ImagePartDisplay,Viewer} from './TemplateEditor';
 import LibraryButton from './ImageLibraryButton';
 
 jest.mock('react-codemirror2', () => ({Controlled: () => null}));
@@ -67,6 +67,58 @@ it('updates link defaults without changing decorator component identity', () => 
   ReactDOM.render(<TextPartDisplay {...props} getPartStyles={() => nextStyle} />, root);
   const draft = TestUtils.findRenderedComponentWithType(editor, Editor);
   expect(draft.props.editorState.getDecorator().getComponentForKey('0.0')).toBe(initial);
+});
+
+function linkedSelection(start, end = start) {
+  let state = editor.state.editorState;
+  let content = state.getCurrentContent().createEntity('LINK', 'MUTABLE', {
+    url: 'https://example.invalid/original', addTags: ['vip'], removeTags: ['pending'],
+  });
+  const key = content.getLastCreatedEntityKey();
+  const range = state.getSelection().merge({anchorOffset: 7, focusOffset: 11});
+  content = Modifier.applyEntity(content, range, key);
+  state = EditorState.set(state, {currentContent: content});
+  editor.handleChange(EditorState.acceptSelection(state, range.merge({anchorOffset: start, focusOffset: end, isBackward: start > end})));
+}
+
+[ [9, 9], [8, 10], [10, 8], [7, 11] ].forEach(([start, end]) => {
+  it('edits the whole existing link from selection ' + start + ':' + end, () => {
+    linkedSelection(start, end);
+    expect(root.querySelector('[aria-label="Add or edit link"]').disabled).toBe(false);
+    expect(editor.onLink()).toMatchObject({url: 'https://example.invalid/original', addTags: ['vip'], removeTags: ['pending']});
+    expect(editor.linkSelection.getStartOffset()).toBe(7);
+    expect(editor.linkSelection.getEndOffset()).toBe(11);
+    jest.spyOn(editor.editorRef, 'focus').mockImplementation(() => {});
+    editor.onLinkConfirm('https://example.invalid/changed', '#0000ff', true, {addTags: ['vip'], removeTags: ['pending']});
+    const raw = convertToRaw(editor.state.editorState.getCurrentContent());
+    expect(raw.blocks[0].entityRanges).toEqual([{offset: 7, length: 4, key: 0}]);
+    expect(raw.entityMap[0].data.url).toBe('https://example.invalid/changed');
+    expect(raw.blocks[0].text).toBe('Select this text');
+  });
+});
+
+[ [6, 9], [9, 12], [6, 12], [12, 6] ].forEach(([start, end]) => {
+  it('ignores a mixed linked and plain selection ' + start + ':' + end, () => {
+    linkedSelection(start, end);
+    expect(root.querySelector('[aria-label="Add or edit link"]').disabled).toBe(true);
+    expect(editor.onLink()).toEqual({url: null});
+  });
+});
+
+it('keeps selection gestures from selecting another block while allowing ordinary clicks', () => {
+  const viewer = new Viewer({});
+  const text = root.querySelector('.public-DraftEditor-content');
+  viewer.onTextMouseDown({target: text});
+  const outside = {target: root, stopPropagation: jest.fn()};
+  viewer.onTextClick(outside);
+  expect(outside.stopPropagation).toHaveBeenCalledTimes(1);
+  viewer.onTextMouseDown({target: text});
+  const inside = {target: text, stopPropagation: jest.fn()};
+  viewer.onTextClick(inside);
+  expect(inside.stopPropagation).not.toHaveBeenCalled();
+  viewer.onTextMouseDown({target: root});
+  outside.stopPropagation.mockClear(); viewer.onTextClick(outside);
+  expect(outside.stopPropagation).not.toHaveBeenCalled();
 });
 
 function exportedParagraphs(texts, configure = () => {}) {

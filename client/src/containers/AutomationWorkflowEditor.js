@@ -1356,7 +1356,7 @@ class AutomationWorkflowEditor extends Component {
     return '';
   }
 
-  saveNodeEditor = () => {
+  saveNodeEditor = afterCommit => {
     const edit = this.state.nodeEdit;
     if (!edit || this.nodeCommitPending) {
       return;
@@ -1383,7 +1383,7 @@ class AutomationWorkflowEditor extends Component {
         nodeSaving: false,
         nodeEdit: committed ? null : edit,
         nodeEditError: committed ? '' : 'This step changed. Close and reopen the dialog before saving.',
-      });
+      }, () => { if (committed && typeof afterCommit === 'function') afterCommit(); });
     });
   }
 
@@ -1446,7 +1446,7 @@ class AutomationWorkflowEditor extends Component {
             />}
             {(isEmail || isNotification) && <AutomationProviderFields scopeKey={this.props.automationId} node={edit} onChange={patch=>this.setState({nodeEdit:{...edit,...patch},nodeEditError:''})}/> }
             {fieldError && <p id={fieldId + '-error'} className="help-block text-danger" role="alert">{fieldError}</p>}
-            {isEmail && this.props.onEditEmail && <p style={{marginTop:12}}><button type="button" className="btn btn-default" style={{marginBottom:8}} disabled={!!fieldError || !!targetError || edit.automation_email_id!==(edit.original || {}).automation_email_id || this.state.nodeSaving} onClick={()=>this.props.onEditEmail(edit.automation_email_id,edit.id)}>Edit email draft</button><small style={{display:'block'}}>Save a changed email selection before opening its content. Return here after editing.</small></p>}
+            {isEmail && this.props.onEditEmail && <p style={{marginTop:12}}><button type="button" className="btn btn-default" style={{marginBottom:8}} disabled={!!fieldError || !!targetError || this.state.nodeSaving} onClick={()=>this.saveNodeEditor(()=>this.props.onEditEmail(edit.automation_email_id,edit.id))}>Edit email draft</button><small style={{display:'block'}}>Saves this step and the automation before opening the email. Return here after editing.</small></p>}
             <p className="help-block">Save applies this configuration to the draft. Use the page Save button to persist the automation.</p>
           </div>}
         </Modal.Body>

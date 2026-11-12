@@ -24,9 +24,9 @@ const tick = () => new Promise(resolve => setTimeout(resolve, 0));
 const button = (root, text) => Array.from(root.querySelectorAll('button')).find(el => el.textContent.trim() === text);
 const dialog = () => document.querySelector('.modal[role="dialog"]');
 const select = () => document.getElementById('automation-email-modal');
-let container, owner, editor, availableEmails, beforeUpdate;
+let container, owner, editor, availableEmails, beforeUpdate, editEmail;
 beforeEach(() => {
-  availableEmails = emails(); beforeUpdate = null;
+  availableEmails = emails(); beforeUpdate = null; editEmail = jest.fn();
   container = document.createElement('div'); document.body.appendChild(container);
 });
 afterEach(() => {
@@ -34,7 +34,7 @@ afterEach(() => {
 });
 async function mount(data = definition()) {
   const Page = props => <AutomationWorkflowEditor ref={value => {editor = value;}}
-    nodes={props.data.draft.nodes} emails={availableEmails}
+    nodes={props.data.draft.nodes} emails={availableEmails} onEditEmail={editEmail}
     update={(spec, cb) => {if (beforeUpdate) beforeUpdate(); props.update(spec, cb);}}
     renderNodeContactCount={() => null} />;
   const Loaded = withLoadSave({extend: Page, initial: data, get: async () => data});
@@ -50,6 +50,26 @@ function open() {
 function choose(value) {
   TestUtils.Simulate.change(select(), {target: {id: 'automation-email-modal', value}});
 }
+
+it('commits a changed email before opening its editor', async () => {
+  await mount(); open(); choose('followup');
+  editEmail.mockImplementation((email, node) => {
+    expect(email).toBe('followup'); expect(node).toBe('email');
+    expect(owner.state.data.draft.nodes[1].automation_email_id).toBe('followup');
+  });
+  expect(button(dialog(), 'Edit email draft').disabled).toBe(false);
+  TestUtils.Simulate.click(button(dialog(), 'Edit email draft'));
+  expect(editEmail).toHaveBeenCalledTimes(1);
+});
+
+it('does not open the editor if the canonical step changed during commit', async () => {
+  await mount(); open(); choose('followup');
+  const changed = clone(owner.state.data); changed.draft.nodes[1].automation_email_id = 'newer';
+  beforeUpdate = () => {owner.state.data = changed;};
+  TestUtils.Simulate.click(button(dialog(), 'Edit email draft'));
+  expect(editEmail).not.toHaveBeenCalled();
+  expect(dialog().querySelector('[role="alert"]')).not.toBe(null);
+});
 
 it('populates the current email using only supplied options, with no content editor or additional load', async () => {
   await mount(); const before = owner.state.data; open();

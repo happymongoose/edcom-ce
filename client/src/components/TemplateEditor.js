@@ -1363,14 +1363,46 @@ export class TextPartDisplay extends Component {
     this.props.updatePart(this.props.id, {[prop]: color.hex});
   }
 
+  linkTarget = () => {
+    const state = this.state.editorState, content = state.getCurrentContent();
+    const selection = state.getSelection();
+    const blocks = content.getBlockMap().toArray();
+    const first = blocks.findIndex(block => block.getKey() === selection.getStartKey());
+    const last = blocks.findIndex(block => block.getKey() === selection.getEndKey());
+    let linkKey = null, hasPlainText = false;
+    for (let i = first; i <= last; i++) {
+      const block = blocks[i];
+      const start = i === first ? selection.getStartOffset() : 0;
+      const end = i === last ? selection.getEndOffset() : block.getLength();
+      // At a caret, inspect the character to its right. The end of a block
+      // also belongs to the link immediately before it.
+      const offsets = selection.isCollapsed() ? [Math.min(start, block.getLength() - 1)] :
+        Array.from({length: end - start}, (_, offset) => start + offset);
+      for (const offset of offsets) {
+        const key = offset >= 0 ? block.getEntityAt(offset) : null;
+        if (key !== null && content.getEntity(key).getType() === 'LINK') {
+          if (linkKey !== null && linkKey !== key) return null;
+          linkKey = key;
+        } else hasPlainText = true;
+      }
+    }
+    if (linkKey === null) return selection.isCollapsed() ? null : {selection, linkKey: null};
+    if (hasPlainText) return null;
+    // Edit the entire contiguous link, even when only a part was selected.
+    let start = selection.getStartOffset(), end = selection.getEndOffset();
+    const firstBlock = blocks[first], lastBlock = blocks[last];
+    while (start > 0 && firstBlock.getEntityAt(start - 1) === linkKey) start--;
+    while (end < lastBlock.getLength() && lastBlock.getEntityAt(end) === linkKey) end++;
+    return {linkKey, selection: selection.merge({anchorKey: firstBlock.getKey(), anchorOffset: start,
+      focusKey: lastBlock.getKey(), focusOffset: end, isBackward: false})};
+  }
+
   onLink = () => {
-    const {editorState} = this.state;
-    this.linkSelection = editorState.getSelection();
-    const contentState = editorState.getCurrentContent();
-    const startKey = editorState.getSelection().getStartKey();
-    const startOffset = editorState.getSelection().getStartOffset();
-    const blockWithLinkAtBeginning = contentState.getBlockForKey(startKey);
-    const linkKey = blockWithLinkAtBeginning.getEntityAt(startOffset);
+    const target = this.linkTarget();
+    if (!target) return {url: null};
+    this.linkSelection = target.selection;
+    const {linkKey} = target;
+    const contentState = this.state.editorState.getCurrentContent();
 
     const style = this.props.getPartStyles(this.props);
 
@@ -1602,7 +1634,7 @@ export class TextPartDisplay extends Component {
         <EditToolbar {...style} isInCol={this.props.isInCol} floating>
           <ButtonGroup>
             <LinkPopup actions={!this.props.form} onPopup={this.onLink} onConfirm={this.onLinkConfirm}
-              disabled={stateWithLinks.getSelection().isCollapsed()} />
+              disabled={!this.linkTarget()} />
             <Button disabled={stateWithLinks.getSelection().isCollapsed()} onClick={this.onUnlink}><i className="fa fa-unlink"></i></Button>
           </ButtonGroup>
           <ButtonGroup>
@@ -3124,7 +3156,7 @@ class FormCloseButton extends Component {
   }
 }
 
-class Viewer extends Component {
+export class Viewer extends Component {
   constructor(props) {
     super(props);
 
@@ -3428,6 +3460,20 @@ class Viewer extends Component {
     this._columnDragCallbacks[id] = cb;
   }
 
+  onTextMouseDown = event => {
+    let target = event.target;
+    while (target && !(target.classList && target.classList.contains('DraftEditor-root'))) target = target.parentNode;
+    this.textSelectionRoot = target;
+  }
+
+  onTextClick = event => {
+    const root = this.textSelectionRoot;
+    this.textSelectionRoot = null;
+    // A selection drag can synthesize a click on its common ancestor or
+    // another component. Do not interpret that mouse release as a block edit.
+    if (root && !root.contains(event.target)) event.stopPropagation();
+  }
+
   onBorderSelect = val => {
     this.setState({hideBorder: val});
   }
@@ -3533,6 +3579,7 @@ class Viewer extends Component {
 
     return (
       <div id="Viewer" className={this.props.form ? 'body body-form' : 'body'} onDragOver={this.onDragOver} onDragEnter={this.onDragEnter} onDragLeave={this.onDragLeave} onDrop={this.onDrop}
+           onMouseDownCapture={this.onTextMouseDown} onClickCapture={this.onTextClick}
            onMouseMove={this.onMouseMove} onMouseLeave={this.onMouseLeave} onClick={this.onClick}
            style={style} ref={el => this._parentRef = el}>
         {!this.props.disabled && this.props.partDrawer}
