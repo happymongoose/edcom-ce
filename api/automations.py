@@ -2333,6 +2333,17 @@ def _enrol_action_target(db: DB, source_id: str, target_id: str) -> JsonObj:
     return target
 
 
+def _automation_action_trigger_context(enrolment: JsonObj) -> tuple[str, int]:
+    # A qualifying human reply starts a new external interaction. Keep the
+    # inherited visit trace for cycle protection, but do not charge its reply
+    # path against the automated chain that preceded the person's response.
+    reply = enrolment.get('reply_path')
+    if isinstance(reply, dict) and reply.get('rule_type') == 'replied' and reply.get('reply_id'):
+        return 'reply:' + reply['reply_id'], 1
+    return (enrolment.get('trigger_correlation_id') or 'automation:' + enrolment['id'],
+            _safe_int(enrolment.get('trigger_depth'), 0) + 1)
+
+
 def _commit_automation_enrolment_action(db: DB, cid: str, source_id: str,
         enrolment: JsonObj, node: JsonObj, claim_token: str, run_id: str,
         success: JsonObj, update: JsonObj, visited: List[str], inherited: list) -> None:
@@ -2340,7 +2351,7 @@ def _commit_automation_enrolment_action(db: DB, cid: str, source_id: str,
     target_id = node.get("automation_id")
     if not isinstance(target_id, str) or not target_id or target_id == source_id:
         _validation_error("Enrol in another automation must select a different automation.")
-    depth = _safe_int(enrolment.get("trigger_depth"), 0) + 1
+    correlation, depth = _automation_action_trigger_context(enrolment)
     if depth >= _automation_trigger_max_depth():
         _validation_error("Cross-automation enrolment depth limit reached. Review the chain before resuming.")
     try:
@@ -2360,7 +2371,7 @@ def _commit_automation_enrolment_action(db: DB, cid: str, source_id: str,
                 _validation_error("The contact no longer exists in this account.")
             outcome = _create_enrolment_for_contact_locked(db, cid, target_id, target,
                 enrolment["contact_id"], enrolment["contact_email"], "automation:%s" % enrolment["id"],
-                enrolment.get("trigger_correlation_id") or "automation:%s" % enrolment["id"], depth)
+                correlation, depth)
             if outcome["status"] == "enrolled":
                 trace = copy.deepcopy(inherited)
                 trace.extend([source_id, nid] for nid in visited if [source_id, nid] not in trace)
@@ -6673,8 +6684,7 @@ def _run_next_automation_enrolment(
                     description="The published tag action must select at least one valid tag.",
                 )
             tagcounts = {}
-            correlation = enrolment.get("trigger_correlation_id") or "automation:%s" % enrolment_id
-            depth = _safe_int(enrolment.get("trigger_depth"), 0) + 1
+            correlation, depth = _automation_action_trigger_context(enrolment)
             source = {"type": "automation", "automation_id": id, "enrolment_id": enrolment_id,
                       "node_id": current_node_id, "step_run_id": run_id,
                       "published_revision": automation.get("published_revision")}
@@ -6714,8 +6724,7 @@ def _run_next_automation_enrolment(
             source = {"type": "automation", "automation_id": id, "enrolment_id": enrolment_id,
                       "node_id": current_node_id, "step_run_id": run_id,
                       "published_revision": automation.get("published_revision")}
-            correlation = enrolment.get("trigger_correlation_id") or "automation:%s" % enrolment_id
-            depth = _safe_int(enrolment.get("trigger_depth"), 0) + 1
+            correlation, depth = _automation_action_trigger_context(enrolment)
             helper = _add_contact_to_list if node_type == "add_to_list" else _remove_contact_from_list
             changed_key = "added" if node_type == "add_to_list" else "removed"
             results = {}

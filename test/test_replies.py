@@ -126,11 +126,15 @@ class TestReplies(test_base.TestBase):
         source=self.user_post('/api/automations/'+source['id']+'/publish')
         source,enrol,email,address=self.route(doc=source)
         self.step(source,enrol)
+        self.db.execute('update automation_enrolments set data=data||%s where id=%s',
+            {'trigger_depth':a._automation_trigger_max_depth()-1,'trigger_correlation_id':'original-signup-root'},enrol['id'])
         with patch.object(m,'smtp_forward',return_value='accepted'):
             self.inbound(address,enrol['contact_email'],{'MessageID':'<nurture@example.invalid>'})
             self.assertEqual(self.state(enrol)['current_node_id'],'handoff')
             self.step(source,enrol);self.step(source,enrol)
             target=a._enrolment_obj(self.db.row('select id,cid,automation_id,contact_id,contact_email,data from automation_enrolments where cid=%s and automation_id=%s',self.cid,followup['id']))
+            self.assertEqual(target['trigger_depth'],1)
+            self.assertEqual(target['trigger_correlation_id'],'reply:'+self.state(enrol)['reply_path']['reply_id'])
             self.assertFalse(a._contact_has_tag(self.db,self.cid,enrol['contact_id'],welcome))
             self.assertFalse(a._contact_has_tag(self.db,self.cid,enrol['contact_id'],'old_reminder'))
             self.step(followup,target)
