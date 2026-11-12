@@ -982,8 +982,14 @@ class Automation extends Component {
     }
   }
 
-  editEmail = email => {
-    this.props.history.push('/automations/' + this.props.id + '/emails/' + email.id);
+  editEmail = async email => {
+    if (this.openingEmail) return;
+    this.openingEmail = true;
+    try {
+      if (await this.save()) this.props.history.push('/automations/' + this.props.id + '/emails/' + email.id);
+    } finally {
+      this.openingEmail = false;
+    }
   }
 
   editStepEmail=async(emailId,nodeId)=>{
@@ -1493,7 +1499,7 @@ class Automation extends Component {
 
   renderEmails() {
     const emails = this.props.emails || [];
-    const busy = !!(this.state.isCreatingEmail || this.state.deletingEmailId || this.state.duplicatingEmailId || this.state.copyingEmailSourceId || this.state.emailToDelete);
+    const busy = !!(this.props.isSaving || this.state.isCreatingEmail || this.state.deletingEmailId || this.state.duplicatingEmailId || this.state.copyingEmailSourceId || this.state.emailToDelete);
 
     return (
       <EDFormBox space>
@@ -1529,7 +1535,7 @@ class Automation extends Component {
         </Modal>
         {
           emails.length ?
-            <div className="automation-journey-email-list" role="list" aria-label="Journey emails">
+            <div className="automation-journey-email-list" role="list" aria-label="Automation emails">
               {
                 _.map(emails, email =>
                   <div key={email.id} className="automation-journey-email-row" role="listitem">
@@ -2096,7 +2102,7 @@ class Automation extends Component {
               initialTab="workflow" tabs={[{key:'workflow',label:this.props.workspacePreview?'Build':'Workflow'},{key:'settings',label:'Settings'},{key:'activity',label:'Activity'}]}>
               <div>
             {this.props.workspacePreview && <div className="ed-automation-state" role="status"><strong>{data.published_at?(data.status==='paused'?'Paused':'Live')+' · revision '+(data.published_revision || 1):'Draft · not published'}</strong><p>Changes here edit the draft. Review and publish deliberately to update the running journey.</p><p>This journey stops if someone unsubscribes or cannot receive these emails. This safeguard cannot be disabled.</p></div>}
-            {this.props.workspacePreview?<details className="ed-journey-emails"><summary title="Expand or collapse this section">Journey emails</summary>{this.renderEmails()}</details>:this.renderEmails()}
+            {this.props.workspacePreview?<details className="ed-journey-emails"><summary title="Expand or collapse this section">Automation emails</summary>{this.renderEmails()}</details>:this.renderEmails()}
             {this.props.workspacePreview?<details className="ed-journey-emails"><summary title="Expand or collapse this section">Sending readiness and route evidence</summary>{this.renderPreflight()}</details>:this.renderPreflight()}
             <AutomationWorkflowEditor
               workspacePreview={this.props.workspacePreview}

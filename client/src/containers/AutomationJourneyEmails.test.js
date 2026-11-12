@@ -10,17 +10,18 @@ const tick=()=>new Promise(resolve=>setTimeout(resolve,0));
 const button=(root,text)=>Array.from(root.querySelectorAll('button')).find(e=>e.textContent.trim()===text);
 const dialog=()=>document.querySelector('.modal[role="dialog"]');
 const click=e=>TestUtils.Simulate.click(e);
-let root,emails,history;
+let root,emails,history,owner;
 beforeEach(()=>{
  emails=[{id:'welcome',name:'Welcome <email>',subject:'Your welcome',modified:'2026-11-11T00:00:00Z'}];
  history={location:{search:''},push:jest.fn()};root=document.createElement('div');document.body.appendChild(root);
  const data={id:'test',name:'Journey test',entry:{type:'manual'},draft:{nodes:[]}};
  axios.get.mockImplementation(url=>Promise.resolve({data:url==='/api/automations/test'?data:url.endsWith('/emails')?emails:url.includes('/enrolments')?{summary:{}}:url.includes('/preflight')?{}:[]}));
  axios.post.mockImplementation(()=>Promise.resolve({data:{}}));
+ axios.patch.mockImplementation((url,payload)=>Promise.resolve({data:payload}));
  axios.delete.mockImplementation(()=>{emails=[];return Promise.resolve({data:{}});});
 });
 afterEach(()=>{ReactDOM.unmountComponentAtNode(root);root.remove();jest.resetAllMocks();});
-async function mount(){ReactDOM.render(<Automation workspacePreview={true} history={history} match={{params:{id:'test'}}}/>,root);await tick();await tick();}
+async function mount(){owner=ReactDOM.render(<Automation workspacePreview={true} history={history} match={{params:{id:'test'}}}/>,root);await tick();await tick();}
 function action(name){click(root.querySelector('#automation-email-actions-welcome'));click(Array.from(root.querySelectorAll('.automation-journey-email-actions .dropdown-menu a')).find(e=>e.textContent.trim()===name));}
 
 it('groups row actions in one named menu and escapes authored names',async()=>{
@@ -28,7 +29,34 @@ it('groups row actions in one named menu and escapes authored names',async()=>{
  expect(root.querySelector('[aria-label="Actions for Welcome <email>"]')).not.toBe(null);
  expect(root.querySelector('.automation-journey-email-content h4').textContent).toBe('Welcome <email>');
  expect(root.querySelector('.automation-journey-email-content img')).toBe(null);
- action('Edit');expect(history.push).toHaveBeenCalledWith('/automations/test/emails/welcome');
+ expect(root.querySelector('summary').textContent).toBe('Automation emails');
+ expect(root.querySelector('[role="list"]').getAttribute('aria-label')).toBe('Automation emails');
+ action('Edit');await tick();expect(history.push).toHaveBeenCalledWith('/automations/test/emails/welcome');
+});
+it('persists edited nodes and waits for success before opening an automation email',async()=>{
+ await mount();
+ const nodes=[{id:'wait',type:'wait_duration',duration:{days:3,hours:0,minutes:0}}];
+ owner.updateData({draft:{nodes:{$set:nodes}}});
+ let done;axios.patch.mockImplementation(()=>new Promise(resolve=>{done=resolve;}));
+ action('Edit');
+ expect(history.push).not.toHaveBeenCalled();
+ expect(axios.patch).toHaveBeenCalledTimes(1);
+ expect(axios.patch.mock.calls[0][0]).toBe('/api/automations/test');
+ expect(axios.patch.mock.calls[0][1].draft.nodes).toEqual(nodes);
+ expect(root.querySelector('#automation-email-actions-welcome').disabled).toBe(true);
+ done({data:axios.patch.mock.calls[0][1]});await tick();await tick();
+ expect(history.push).toHaveBeenCalledTimes(1);
+ expect(history.push).toHaveBeenCalledWith('/automations/test/emails/welcome');
+});
+it('keeps edited nodes and stays on the automation when saving fails',async()=>{
+ await mount();
+ const nodes=[{id:'wait',type:'wait_duration',duration:{days:4,hours:0,minutes:0}}];
+ owner.updateData({draft:{nodes:{$set:nodes}}});
+ axios.patch.mockImplementation(()=>Promise.reject(new Error('Owned save failure')));
+ action('Edit');await tick();await tick();
+ expect(history.push).not.toHaveBeenCalled();
+ expect(owner.state.data.draft.nodes).toEqual(nodes);
+ expect(root.querySelector('#automation-email-actions-welcome').disabled).toBe(false);
 });
 it('retains the customer-scoped duplicate operation',async()=>{
  await mount();action('Duplicate');await tick();
