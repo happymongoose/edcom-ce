@@ -1,3 +1,4 @@
+import AlphabeticalSelect from './AlphabeticalSelect';
 import React, { Component } from "react";
 import { FormGroup, Modal, Button, Checkbox } from "react-bootstrap";
 import { SelectLabel, FormControlLabel } from "./FormControls";
@@ -155,9 +156,9 @@ export default class TestButton extends Component {
           </Modal.Header>
           <Modal.Body>
             {this.props.subjectVariants && <div className="form-group"><label htmlFor="subjectVariant">Preview subject (excluded from experiment results)</label>
-              <select id="subjectVariant" className="form-control" value={this.state.subjectVariant} onChange={this.handleChange}>
+              <AlphabeticalSelect id="subjectVariant" className="form-control" value={this.state.subjectVariant} onChange={this.handleChange}>
                 {this.props.subjectVariants.map((v, i) => <option key={i} value={i}>{v.subject}</option>)}
-              </select></div>}
+              </AlphabeticalSelect></div>}
             {
               this.state.alert &&
               <div className="text-center">

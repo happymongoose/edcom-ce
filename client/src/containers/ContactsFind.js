@@ -1,3 +1,4 @@
+import AlphabeticalSelect from '../components/AlphabeticalSelect';
 import React, { Component } from "react";
 import axios from "axios";
 import { Checkbox, FormControl, MenuItem, Modal, Button } from "react-bootstrap";
@@ -467,7 +468,7 @@ class ContactsFind extends Component {
                     <MenuItem disabled={sa || selcount !== 1} onClick={this.editContact}>Edit...</MenuItem>
                   </ConfirmDropdown>
                   <div className="ed-contact-search-filters" style={{display: 'flex', gap: '12px', flexWrap:'wrap', minWidth:0}}>
-                    <FormControl id="filter" componentClass="select" value={this.state.filter} onChange={this.filterChanged} style={{width: 'auto'}}>
+                    <FormControl id="filter" componentClass={AlphabeticalSelect} value={this.state.filter} onChange={this.filterChanged} style={{width: 'auto'}}>
                       <option>Active</option>
                       <option>Complained</option>
                       <option>Hard Bounced</option>

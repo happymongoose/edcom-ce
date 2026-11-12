@@ -1,3 +1,4 @@
+import AlphabeticalSelect from '../components/AlphabeticalSelect';
 import React, { Component } from 'react';
 import axios from 'axios';
 import { Button, Modal, Nav, NavItem, Table, FormGroup, ControlLabel, FormControl, Checkbox, Alert } from 'react-bootstrap';
@@ -139,7 +140,7 @@ export default class Backups extends Component {
   }
   inventory(view) {
     return <div><h3>pCloud recovery points</h3><p>Last refreshed: {date(view.inventory.refreshed_at)}. Refresh explicitly to check current provider contents.</p>
-      <FormControl componentClass="select" value={this.state.filter} onChange={e => this.setState({ filter: e.target.value })}>
+      <FormControl componentClass={AlphabeticalSelect} value={this.state.filter} onChange={e => this.setState({ filter: e.target.value })}>
         {['all','nightly','pre-update','legacy'].map(k => <option key={k} value={k}>{label(k)}</option>)}</FormControl>
       <FormGroup><ControlLabel>Search name, snapshot or application commit</ControlLabel><FormControl value={this.state.search} onChange={e => this.setState({ search: e.target.value })} /></FormGroup>
       <FormGroup><ControlLabel>Captured on or after (UTC)</ControlLabel><FormControl type="date" value={this.state.fromDate} onChange={e => this.setState({ fromDate: e.target.value })} /></FormGroup>

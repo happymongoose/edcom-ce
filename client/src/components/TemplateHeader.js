@@ -1,5 +1,6 @@
+import DropdownButton from './AlphabeticalDropdownButton';
 import React, { Component } from "react";
-import { Row, Col, DropdownButton, MenuItem } from "react-bootstrap";
+import { Row, Col, MenuItem } from "react-bootstrap";
 import { FormControlLabel } from "./FormControls";
 import _ from "underscore";
 

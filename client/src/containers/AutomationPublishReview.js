@@ -1,3 +1,4 @@
+import AlphabeticalSelect from '../components/AlphabeticalSelect';
 import React, { Component } from 'react';
 import { Button, FormControl, Modal } from 'react-bootstrap';
 import axios from 'axios';
@@ -279,7 +280,7 @@ export default class AutomationPublishReview extends Component {
               const choice = choices[source.node_id] || {};
               return <div className="form-group" key={source.node_id}>
                 <label htmlFor={'migration-action-' + source.node_id}>{nodeLabel(source)} — {source.enrolment_count} enrolments</label>
-                <FormControl componentClass="select" id={'migration-action-' + source.node_id}
+                <FormControl componentClass={AlphabeticalSelect} id={'migration-action-' + source.node_id}
                   value={choice.action || ''} disabled={!!impact.blockers.length}
                   onChange={event => this.choose(source.node_id, {action: event.target.value})}>
                   <option value="">Choose a resolution</option>

@@ -1,3 +1,4 @@
+import AlphabeticalSelect from '../components/AlphabeticalSelect';
 import React, { Component } from "react";
 import { Modal, Button, FormControl, MenuItem, Row, Col } from "react-bootstrap";
 import { Link } from "react-router-dom";
@@ -278,7 +279,7 @@ class Segments extends Component {
                       {' '}
                       <FormControl
                         id="bulkAutomationId"
-                        componentClass="select"
+                        componentClass={AlphabeticalSelect}
                         value={this.state.bulkAutomationId}
                         onChange={this.handleBulkAutomationChange}
                         disabled={this.state.bulkEnrolling}

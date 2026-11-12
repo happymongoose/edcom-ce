@@ -1,3 +1,4 @@
+import AlphabeticalSelect from '../components/AlphabeticalSelect';
 import React, { Component } from "react";
 import { Button, FormControl, Table } from "react-bootstrap";
 import axios from "axios";
@@ -166,8 +167,8 @@ export default class ContactsAll extends Component {
                 placeholder="Search by email or name"
                 style={{width: "280px"}}
               />
-              {this.props.workspacePreview && <label>Sending restriction<select aria-label="Sending restriction" className="form-control" value={this.state.restriction} onChange={e=>this.setState({restriction:e.target.value,page:1},()=>{this.rememberList();this.reload();})}>{[['all','All people'],['unsubscribed','Unsubscribed'],['complained','Complaint recorded'],['bounced','Hard bounce recorded'],['excluded','Excluded from sending']].map(([id,name])=><option key={id} value={id}>{name}</option>)}</select></label>}
-              {this.props.workspacePreview && <label>Sort<select aria-label="Sort" className="form-control" value={this.state.sort} onChange={e=>this.setState({sort:e.target.value,page:1},()=>{this.rememberList();this.reload();})}><option value="email">Email A–Z</option><option value="name">Name A–Z</option><option value="added">Recently added</option></select></label>}
+              {this.props.workspacePreview && <label>Sending restriction<AlphabeticalSelect aria-label="Sending restriction" className="form-control" value={this.state.restriction} onChange={e=>this.setState({restriction:e.target.value,page:1},()=>{this.rememberList();this.reload();})}>{[['all','All people'],['unsubscribed','Unsubscribed'],['complained','Complaint recorded'],['bounced','Hard bounce recorded'],['excluded','Excluded from sending']].map(([id,name])=><option key={id} value={id}>{name}</option>)}</AlphabeticalSelect></label>}
+              {this.props.workspacePreview && <label>Sort<AlphabeticalSelect aria-label="Sort" className="form-control" value={this.state.sort} onChange={e=>this.setState({sort:e.target.value,page:1},()=>{this.rememberList();this.reload();})}><option value="email">Email A–Z</option><option value="name">Name A–Z</option><option value="added">Recently added</option></AlphabeticalSelect></label>}
               {" "}
               <LoaderButton
                 type="submit"

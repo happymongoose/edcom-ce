@@ -1,5 +1,6 @@
+import DropdownButton from './AlphabeticalDropdownButton';
 import React, { Component } from "react";
-import { Modal, Button, DropdownButton, MenuItem } from "react-bootstrap";
+import { Modal, Button, MenuItem } from "react-bootstrap";
 import update from "immutability-helper";
 import getvalue from "../utils/getvalue";
 import _ from "underscore";

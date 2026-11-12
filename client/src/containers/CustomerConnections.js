@@ -1,3 +1,4 @@
+import AlphabeticalSelect from '../components/AlphabeticalSelect';
 import ReplyTrackingSettings from './ReplyTrackingSettings';
 import React, {Component} from 'react';
 import axios from 'axios';
@@ -86,9 +87,9 @@ export class ConnectionForm extends Component {
           {field('server_url','Server URL',{type:'url',required:true})}
           <p className="help-block">Use https://ntfy.sh or your own public HTTPS ntfy server. Enter the server address only, without a topic or login.</p>
           <div className="form-group"><label htmlFor="ntfy-auth_mode">Authentication</label>
-            <select id="ntfy-auth_mode" name="auth_mode" className="form-control" value={form.auth_mode} onChange={this.change} disabled={busy || !this.props.encryptionReady}>
+            <AlphabeticalSelect id="ntfy-auth_mode" name="auth_mode" className="form-control" value={form.auth_mode} onChange={this.change} disabled={busy || !this.props.encryptionReady}>
               <option value="token">Access token</option><option value="password">Username and password</option>
-            </select></div>
+            </AlphabeticalSelect></div>
           {form.auth_mode==='password' && field('username','Username',{required:true})}
           {field('default_topic','Default topic (optional)',{maxLength:64})}
           <p className="help-block">Notifications will go to subscribers of this topic. Choose a restricted topic for private information.</p>

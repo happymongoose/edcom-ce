@@ -1,5 +1,6 @@
+import DropdownButton from '../components/AlphabeticalDropdownButton';
 import React, { Component } from "react";
-import { Button, Modal, Nav, NavItem, MenuItem, DropdownButton } from "react-bootstrap";
+import { Button, Modal, Nav, NavItem, MenuItem } from "react-bootstrap";
 import axios from "axios";
 import _ from "underscore";
 import LoaderPanel from "../components/LoaderPanel";

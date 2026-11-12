@@ -1,3 +1,4 @@
+import {compareLabels} from '../utils/alphabeticalOptions';
 import React, {Component} from 'react';
 import {htmlSession, frameRuntime} from './summernoteFrame';
 import assets from './summernoteAssets.json';
@@ -13,7 +14,7 @@ export function editorDocument(origin, nonce) {
   const policy="default-src 'none'; script-src 'nonce-"+nonce+"'; style-src "+origin+" 'unsafe-inline'; img-src http: https: data: blob:; font-src data:; connect-src 'none'; frame-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'";
   return '<!doctype html><html><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="'+escapeAttr(policy)+'">'+
     '<link rel="stylesheet" href="'+asset('css')+'"><style>body{margin:0;font:14px Arial,sans-serif}.controls{padding:8px;background:#f5f5f5;display:flex;gap:8px}.controls select{max-width:48%;padding:5px}#status{color:#a00;padding:4px}.note-editor{border-radius:0;display:flex;flex-direction:column;height:calc(100vh - 60px)}.note-toolbar{position:sticky;top:0;z-index:10;background:#f5f5f5;flex-shrink:0}.note-editor.note-frame .note-editing-area{flex:1;min-height:0;overflow:auto}.note-editable{overflow-wrap:anywhere;min-height:100%;height:auto!important;overflow:visible!important}.note-statusbar{display:none}.modal-dialog,.note-modal-content{width:calc(100% - 24px);max-width:600px;margin:12px auto}.note-modal-content{display:flex;flex-direction:column;max-height:calc(100vh - 24px);box-sizing:border-box}.modal-body,.note-modal-body{flex:1;min-height:0;overflow-y:auto}.modal-footer,.note-modal-footer{flex-shrink:0;background:white}</style></head><body>'+
-    '<div class="controls"><select aria-label="Personalize" id="personalize"></select><select aria-label="Insert unsubscribe link" id="unsubscribe"><option value="">Unsubscribe link…</option><option value="{{!!unsublink}}">Unsubscribe URL</option><option value="{{!!unsublink|url}}">Unsubscribe and Redirect</option><option value="{{!!notrack|url}}">Third Party Unsubscribe</option></select></div>'+
+    '<div class="controls"><select aria-label="Personalize" id="personalize"></select><select aria-label="Insert unsubscribe link" id="unsubscribe"><option value="">Unsubscribe link…</option><option value="{{!!notrack|url}}">Third Party Unsubscribe</option><option value="{{!!unsublink|url}}">Unsubscribe and Redirect</option><option value="{{!!unsublink}}">Unsubscribe URL</option></select></div>'+
     '<div id="editor"></div><div id="status" role="status"></div>'+
     ['jquery','purify','summernote'].map(name=>'<script nonce="'+nonce+'" src="'+asset(name)+'"></script>').join('')+
     '<script nonce="'+nonce+'">('+frameRuntime.toString()+')('+htmlSession.toString()+','+installLinkActions.toString()+','+linkActionTags.toString()+');</script></body></html>';
@@ -60,7 +61,7 @@ export default class TemplateWYSIWYGEditor extends Component {
   initialize=props=>{
     if(!this.ready || !props.data || !(props.readOnly || props.transactional || props.fields)) return;
     let html=props.data.initialize?defaultHtml:(props.data.rawText || '');
-    const config=JSON.stringify({readOnly:!!props.readOnly,fields:props.fields || [],transactional:!!props.transactional});
+    const config=JSON.stringify({readOnly:!!props.readOnly,fields:(props.fields || []).slice().sort(compareLabels),transactional:!!props.transactional});
     const documentId=props.data.id || null;
     const sameDocument=this.initialized && documentId===this.documentId;
     if(sameDocument && config===this.lastConfig) {
@@ -78,7 +79,7 @@ export default class TemplateWYSIWYGEditor extends Component {
     if(this.state.library)this.setState({library:null});
     this.lastPropHtml=html;this.lastHtml=html;this.lastConfig=config;this.documentId=documentId;
     this.pendingUpdates=[];this.initialized=true;this.revision+=1;
-    this.post('initialize',{revision:this.revision,html,readOnly:!!props.readOnly,fields:props.fields || [],transactional:!!props.transactional});
+    this.post('initialize',{revision:this.revision,html,readOnly:!!props.readOnly,fields:(props.fields || []).slice().sort(compareLabels),transactional:!!props.transactional});
     if(props.data.initialize && !props.readOnly)props.update({initialize:{$set:false},rawText:{$set:html}});
   };
   receive=event=>{

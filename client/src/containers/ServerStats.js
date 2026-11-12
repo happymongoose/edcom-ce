@@ -1,3 +1,4 @@
+import AlphabeticalSelect from '../components/AlphabeticalSelect';
 import React, { Component } from "react";
 import { FormControl, Checkbox } from "react-bootstrap";
 import { Link } from "react-router-dom";
@@ -170,17 +171,17 @@ class ServerStats extends Component {
         <SaveNavbar isAdmin={true} title={`View Server Stats ${dataName ? `for "${dataName}"` : ''}`} onBack={this.goBack} hideSave={true}>
           <div className="space20">
             <div className="form-inline" style={{textAlign:'center'}}>
-              <FormControl id="ip" componentClass="select" value={this.state.ip} onChange={this.handleChange}>
+              <FormControl id="ip" componentClass={AlphabeticalSelect} value={this.state.ip} onChange={this.handleChange}>
                 {
                   _.map(_.pluck(this.props.data.ipdata, 'ip'), i => <option key={i} value={i}>{i}</option>)
                 }
               </FormControl>
-              <FormControl style={{marginLeft:'20px'}} id="domaingroup" componentClass="select" value={this.state.domaingroup} onChange={this.handleChange}>
+              <FormControl style={{marginLeft:'20px'}} id="domaingroup" componentClass={AlphabeticalSelect} value={this.state.domaingroup} onChange={this.handleChange}>
                 {
                   _.map(this.props.domaingroups, i => <option key={i.id} value={i.id}>{i.name}</option>)
                 }
               </FormControl>
-              <FormControl style={{marginLeft:'20px'}} id="settings" componentClass="select" value={this.state.settings} onChange={this.handleChange}>
+              <FormControl style={{marginLeft:'20px'}} id="settings" componentClass={AlphabeticalSelect} value={this.state.settings} onChange={this.handleChange}>
                 {
                   _.map(this.props.settings, i => <option key={i.id} value={i.id}>{i.name}</option>)
                 }

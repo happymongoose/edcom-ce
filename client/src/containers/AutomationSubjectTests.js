@@ -1,3 +1,4 @@
+import AlphabeticalSelect from '../components/AlphabeticalSelect';
 import React, {Component} from 'react';
 import {Button, Modal, Alert} from 'react-bootstrap';
 import axios from 'axios';
@@ -78,7 +79,7 @@ export default class AutomationSubjectTests extends Component {
         <Button type="button" bsSize="small" disabled={disabled || this.state.variants.length >= 10} onClick={() => this.setState({variants: this.state.variants.concat([{subject: '', weight: 50}])})}>Add subject</Button>
         <label style={{margin: 10}}>Maximum test sends <input aria-label="Maximum test sends" type="number" min="1" disabled={disabled} value={this.state.maximum} onChange={e => this.setState({maximum: Number(e.target.value)})} /></label>
         <label style={{margin: 10}}>Duration (hours) <input aria-label="Experiment hours" type="number" min="1" max="8760" disabled={disabled} value={this.state.hours} onChange={e => this.setState({hours: Number(e.target.value)})} /></label>
-        <label>Winning metric <select aria-label="Winning metric" disabled={disabled} value={this.state.metric} onChange={e => this.setState({metric: e.target.value})}><option value="ctr">CTR</option><option value="or">OR</option></select></label>
+        <label>Winning metric <AlphabeticalSelect aria-label="Winning metric" disabled={disabled} value={this.state.metric} onChange={e => this.setState({metric: e.target.value})}><option value="ctr">CTR</option><option value="or">OR</option></AlphabeticalSelect></label>
         <p>Reaching the cap makes later contacts wait at Send Email until selection. At the deadline the highest observed rate wins, even for an underfilled sample. Paused contacts remain paused. A manual winner can release the gate early. Changing tested subject text requires a new challenger or experiment.</p>
         <Button type="button" bsStyle="primary" disabled={disabled || this.state.variants.some(v => !v.subject.trim())} onClick={() => this.setState({confirmation: {action: 'start', previous_id: current ? current.id : null, variants: this.state.variants, maximum_sends: this.state.maximum, hours: this.state.hours, metric: this.state.metric}})}>Start experiment</Button>
       </div>}

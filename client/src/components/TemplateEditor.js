@@ -1,8 +1,10 @@
+import {compareLabels} from '../utils/alphabeticalOptions';
+import DropdownButton from './AlphabeticalDropdownButton';
 import React, { Component } from "react";
 import ReactDOM from "react-dom";
 import ReactDOMServer from "react-dom/server";
 import { Controlled as CodeMirror } from "react-codemirror2";
-import { Tabs, Tab, Row, Col, ControlLabel, PanelGroup, Panel, Modal, MenuItem, DropdownButton, FormControl, Glyphicon, Button, ButtonGroup, ButtonToolbar, Overlay, Popover, Dropdown, InputGroup } from "react-bootstrap";
+import { Tabs, Tab, Row, Col, ControlLabel, PanelGroup, Panel, Modal, MenuItem, FormControl, Glyphicon, Button, ButtonGroup, ButtonToolbar, Overlay, Popover, Dropdown, InputGroup } from "react-bootstrap";
 import update from 'immutability-helper';
 import _ from "underscore";
 import { Editor, EditorState, SelectionState, CompositeDecorator, ContentState, CharacterMetadata, RichUtils, Modifier, convertToRaw, convertFromRaw } from "draft-js";
@@ -1648,7 +1650,7 @@ export class TextPartDisplay extends Component {
               </Dropdown.Toggle>
               <Dropdown.Menu>
               {
-                _.map(fonts, f => <MenuItem key={f} style={{fontFamily: f}} active={fontFamily === f} onClick={this.setFont.bind(null, f)}>{f}</MenuItem>)
+                _.map(fonts.slice().sort(compareLabels), f => <MenuItem key={f} style={{fontFamily: f}} active={fontFamily === f} onClick={this.setFont.bind(null, f)}>{f}</MenuItem>)
               }
               </Dropdown.Menu>
             </Dropdown>
@@ -1693,7 +1695,7 @@ export class TextPartDisplay extends Component {
                 transactional ?
                   <MenuItem onClick={this.insertText.bind(null, '{{variable}}')}>{'{{'}variable}}</MenuItem>
                 :
-                _.map(this.props.fields, f => <MenuItem key={f} onClick={this.insertText.bind(null, ' {{' + f + ',default=}}')}>{f}</MenuItem>)
+                _.map((this.props.fields || []).slice().sort(compareLabels), f => <MenuItem key={f} onClick={this.insertText.bind(null, ' {{' + f + ',default=}}')}>{f}</MenuItem>)
               }
               </Dropdown.Menu>
             </Dropdown>
@@ -2628,7 +2630,7 @@ class SocialPartDisplay extends Component {
           <ButtonGroup>
             <DropdownButton title={<span className="fa fa-font"></span>} id="fonts">
               {
-                _.map(fonts, f => <MenuItem key={f} style={{fontFamily: f}} active={fontFamily === f} onClick={this.setFont.bind(null, f)}>{f}</MenuItem>)
+                _.map(fonts.slice().sort(compareLabels), f => <MenuItem key={f} style={{fontFamily: f}} active={fontFamily === f} onClick={this.setFont.bind(null, f)}>{f}</MenuItem>)
               }
             </DropdownButton>
             <FormControlPopup id="fontSize" obj={style} text={<span className="fa fa-text-height"></span>} onChange={this.setFontSize} type="number" min="6" max="200" />
@@ -2742,7 +2744,7 @@ class InputPartDisplay extends Component {
             <Button onClick={this.onFlagChange.bind(null, 'italic')} active={italic}><Glyphicon glyph="italic"/></Button>
             <DropdownButton title={<span className="fa fa-font"></span>} id="fonts">
               {
-                _.map(fonts, f => <MenuItem key={f} style={{fontFamily: f}} active={fontFamily === f} onClick={this.setFont.bind(null, f)}>{f}</MenuItem>)
+                _.map(fonts.slice().sort(compareLabels), f => <MenuItem key={f} style={{fontFamily: f}} active={fontFamily === f} onClick={this.setFont.bind(null, f)}>{f}</MenuItem>)
               }
             </DropdownButton>
             <FormControlPopup id="fontSize" obj={style} text={<span className="fa fa-text-height"></span>} onChange={this.setFontSize} type="number" min="6" max="200" />
@@ -2920,7 +2922,7 @@ class ButtonPartDisplay extends Component {
             <Button onClick={this.onFlagChange.bind(null, 'strikethrough')} active={strikethrough}><span className="fa fa-strikethrough"></span></Button>
             <DropdownButton title={<span className="fa fa-font"></span>} id="fonts">
               {
-                _.map(fonts, f => <MenuItem key={f} style={{fontFamily: f}} active={fontFamily === f} onClick={this.setFont.bind(null, f)}>{f}</MenuItem>)
+                _.map(fonts.slice().sort(compareLabels), f => <MenuItem key={f} style={{fontFamily: f}} active={fontFamily === f} onClick={this.setFont.bind(null, f)}>{f}</MenuItem>)
               }
             </DropdownButton>
             <FormControlPopup id="fontSize" obj={style} text={<span className="fa fa-text-height"></span>} onChange={this.setFontSize} type="number" min="6" max="200" />
@@ -3857,7 +3859,7 @@ class PartDrawer extends Component {
                 <Panel.Body collapsible>
                   <div>
                     <SelectLabel id="fontFamily" obj={style} onChange={this.handlePropChange} style={{fontFamily: style.fontFamily}} options={
-                      _.map(fonts, f => ({id: f, name: f}))
+                      _.map(fonts.slice().sort(compareLabels), f => ({id: f, name: f}))
                     } />
                   </div>
                   <div className="space10">

@@ -1,3 +1,4 @@
+import AlphabeticalSelect from '../components/AlphabeticalSelect';
 import React from 'react';
 import { Button, FormControl } from 'react-bootstrap';
 import moment from 'moment';
@@ -87,7 +88,7 @@ export default function AutomationWaitFields({duration, waitUntil, calendar, rel
   const until = waitUntil !== undefined;
   return (
     <div>
-      <FormControl componentClass="select" style={{marginBottom: 15}} id={idPrefix + '-mode'} aria-label="Wait mode" value={calendar ? 'calendar' : until ? 'until' : 'duration'} onChange={event => onModeChange(event.target.value)}>
+      <FormControl componentClass={AlphabeticalSelect} style={{marginBottom: 15}} id={idPrefix + '-mode'} aria-label="Wait mode" value={calendar ? 'calendar' : until ? 'until' : 'duration'} onChange={event => onModeChange(event.target.value)}>
         <option value="duration">Wait for a duration</option><option value="until">Wait until a date and time</option>
         <option value="calendar">Wait until a date, time or day</option>
       </FormControl>
@@ -102,7 +103,7 @@ export default function AutomationWaitFields({duration, waitUntil, calendar, rel
           {dayNames.map(day => <option key={day} value={day}>{dayTitle(day)}</option>)}
         </FormControl>
         <label htmlFor={idPrefix + '-calendar-time'}>Release time{(!calendar.time_mode || calendar.time_mode === 'exact') ? ' (optional)' : ''}</label>
-        <FormControl componentClass="select" aria-label="Release time mode" id={idPrefix + '-calendar-time-mode'} value={calendar.time_mode || 'exact'}
+        <FormControl componentClass={AlphabeticalSelect} aria-label="Release time mode" id={idPrefix + '-calendar-time-mode'} value={calendar.time_mode || 'exact'}
           onChange={event => {
             const mode = event.target.value, value = {...calendar};
             delete value.time_mode; delete value.end_time;

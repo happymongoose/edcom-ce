@@ -1,6 +1,8 @@
+import AlphabeticalSelect from './AlphabeticalSelect';
+import DropdownButton from './AlphabeticalDropdownButton';
 import EmailClickHistoryFields from './EmailClickHistoryFields';
 import React, { Component } from "react";
-import { Button, Panel, FormControl, Glyphicon, DropdownButton, MenuItem } from "react-bootstrap";
+import { Button, Panel, FormControl, Glyphicon, MenuItem } from "react-bootstrap";
 import moment from "moment";
 import { SortableContainer, SortableElement, SortableHandle } from "react-sortable-hoc";
 import getvalue from "../utils/getvalue";
@@ -241,7 +243,7 @@ class GroupPartDisplay extends Component {
       <div>
         <div className="form-inline">
           <label>Pass if</label>{' '}
-          <FormControl componentClass="select" id="operator" value={this.props.part.operator} onChange={this.props.onChange}>
+          <FormControl componentClass={AlphabeticalSelect} id="operator" value={this.props.part.operator} onChange={this.props.onChange}>
             <option value="and">all</option>
             <option value="or">any</option>
             <option value="nor">none</option>
@@ -1256,7 +1258,7 @@ class ResponsesPartDisplay extends Component {
 export function MarketingClicksPartDisplay({part, onChange}) {
   return <div>
     <label htmlFor={'marketing-click-action-' + part.id}>Pass if contact</label>
-    <FormControl id={'marketing-click-action-' + part.id} componentClass="select" aria-label="Email link activity condition" value={part.action}
+    <FormControl id={'marketing-click-action-' + part.id} componentClass={AlphabeticalSelect} aria-label="Email link activity condition" value={part.action}
       onChange={event => onChange({target: {id: 'action', value: event.target.value}})}>
       <option value="clicked">Has clicked a link in any email</option>
       <option value="not_clicked">Hasn't clicked a link in any email</option>
@@ -1406,7 +1408,7 @@ export default class SegmentEditor extends Component {
       <div>
         <div className="form-inline">
           <label>{this.props.verb?this.props.verb:'Include contacts if'}</label>{' '}
-          <FormControl componentClass="select" id="operator" value={this.props.data.operator} onChange={this.onChange}>
+          <FormControl componentClass={AlphabeticalSelect} id="operator" value={this.props.data.operator} onChange={this.onChange}>
             <option value="and">all</option>
             <option value="or">any</option>
             <option value="nor">none</option>

@@ -1,18 +1,8 @@
 import React, { Component } from "react";
 import { FormControl, DropdownButton, MenuItem, Button, Modal } from "react-bootstrap";
 import { EDFormGroup } from "./EDDOM";
-import {compareLabels} from '../utils/alphabeticalOptions';
-
-export function alphabeticalMenu(children) {
-  const result = [], group = [];
-  const flush = () => {result.push(...group.sort((a, b) => compareLabels(a.props.children, b.props.children))); group.length = 0;};
-  React.Children.toArray(children).forEach(child => {
-    if (!React.isValidElement(child) || child.props.divider || child.props.header || typeof child.props.children !== 'string') {
-      flush(); result.push(child);
-    } else group.push(child);
-  });
-  flush(); return result;
-}
+import {alphabeticalMenuChildren as alphabeticalMenu} from '../utils/alphabeticalChildren';
+export {alphabeticalMenu};
 
 export default class ConfirmDropdown extends Component {
   constructor(props) {

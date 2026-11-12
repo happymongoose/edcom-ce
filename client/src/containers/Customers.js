@@ -1,3 +1,4 @@
+import AlphabeticalSelect from '../components/AlphabeticalSelect';
 import { sendGA4Event } from "../utils/tracking";
 import React, { Component } from "react";
 import { Modal, FormControl, Checkbox, Button, MenuItem } from "react-bootstrap";
@@ -688,7 +689,7 @@ class Customers extends Component {
                 this.state.data !== null &&
                 <div className="space20 row ed-customer-toolbar">
                   <div className="col-xs-6">
-                    <FormControl id="filter" componentClass="select" value={this.state.filter} onChange={this.handleChange} style={{width: 'auto'}}>
+                    <FormControl id="filter" componentClass={AlphabeticalSelect} value={this.state.filter} onChange={this.handleChange} style={{width: 'auto'}}>
                       <option value="all">All</option>
                       <option value="waiting">Awaiting Approval</option>
                       <option value="banned">Banned</option>

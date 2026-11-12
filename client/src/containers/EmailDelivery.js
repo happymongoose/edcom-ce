@@ -1,3 +1,4 @@
+import AlphabeticalSelect from '../components/AlphabeticalSelect';
 import React, { Component } from "react";
 import LoaderIcon from "../components/LoaderIcon";
 import MenuNavbar from "../components/MenuNavbar";
@@ -244,7 +245,7 @@ export default class EmailDelivery extends Component {
                     alldata &&
                     <div className="ed-delivery-results">
                       <div className="form-inline space20">
-                        <FormControl componentClass="select" value={this.state.viewType} onChange={this.handleViewChange}>
+                        <FormControl componentClass={AlphabeticalSelect} value={this.state.viewType} onChange={this.handleViewChange}>
                           <option value="settings">View By Policy/Account</option>
                           <option value="server">View By Server</option>
                         </FormControl>

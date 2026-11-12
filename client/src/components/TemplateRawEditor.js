@@ -1,6 +1,7 @@
+import DropdownButton from './AlphabeticalDropdownButton';
 import React, { Component } from "react";
 import { Controlled as CodeMirror } from "react-codemirror2";
-import { Row, Col, ButtonToolbar, ButtonGroup, DropdownButton, MenuItem, FormControl, Button } from "react-bootstrap";
+import { Row, Col, ButtonToolbar, ButtonGroup, MenuItem, FormControl, Button } from "react-bootstrap";
 import axios from "axios";
 import Split from "split.js";
 import _ from "underscore";

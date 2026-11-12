@@ -1,3 +1,4 @@
+import AlphabeticalSelect from '../components/AlphabeticalSelect';
 import React, {Component} from 'react';
 import {Button} from 'react-bootstrap';
 
@@ -22,12 +23,12 @@ export default class AutomationStepFinder extends Component {
         <div className="automation-step-search-fields">
           <input type="search" aria-label="Search draft steps" placeholder="Label, type or ID" value={query}
             ref={element => {this.search = element;}} onChange={event => this.setState({query: event.target.value, error: ''})} />
-          <select aria-label="Filter draft steps" value={filter} onChange={event => this.setState({filter: event.target.value, error: ''})}>
+          <AlphabeticalSelect aria-label="Filter draft steps" value={filter} onChange={event => this.setState({filter: event.target.value, error: ''})}>
             <option value="all">All draft steps</option>
             <option value="warnings">Needs attention</option>
             <option value="other">Outside expanded path</option>
             <option value="contacts">With live contacts</option>
-          </select>
+          </AlphabeticalSelect>
           <Button bsSize="xsmall" onClick={this.close}>Close</Button>
         </div>
         <p role="status">{matches.length} matching draft {matches.length === 1 ? 'step' : 'steps'}{matches.length > 50 ? ' · Showing the first 50; narrow your search.' : ''}</p>

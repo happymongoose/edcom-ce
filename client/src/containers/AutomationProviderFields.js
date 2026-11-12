@@ -1,3 +1,4 @@
+import AlphabeticalSelect from '../components/AlphabeticalSelect';
 import React,{Component} from 'react';
 import axios from 'axios';
 import {Link} from 'react-router-dom';
@@ -39,11 +40,11 @@ export default class AutomationProviderFields extends Component {
   render(){const {node,onChange}=this.props,{connection,error,loading}=this.state,ntfy=node.type==='send_ntfy';
     const prefix='provider-'+node.id;
     return <div className="automation-provider-fields">
-      {!ntfy && <div className="form-group"><label htmlFor={prefix+'-service'}>Delivery service</label><select className="form-control" id={prefix+'-service'} value={node.delivery_service || (node.type==='send_postmark'?'postmark':'edcom')} onChange={e=>onChange({delivery_service:e.target.value,provider_connection_id:''})}><option value="edcom">EDCOM</option><option value="postmark">Postmark</option></select></div>}
+      {!ntfy && <div className="form-group"><label htmlFor={prefix+'-service'}>Delivery service</label><AlphabeticalSelect className="form-control" id={prefix+'-service'} value={node.delivery_service || (node.type==='send_postmark'?'postmark':'edcom')} onChange={e=>onChange({delivery_service:e.target.value,provider_connection_id:''})}><option value="edcom">EDCOM</option><option value="postmark">Postmark</option></AlphabeticalSelect></div>}
       {this.provider()!=='edcom' && <div>
         {loading && <p role="status">Loading saved connection…</p>}
         {error && <p role="alert" className="text-danger">{error}</p>}
-        {connection && connection.configured?<div className="form-group"><label htmlFor={prefix+'-connection'}>Customer connection</label><select className="form-control" id={prefix+'-connection'} value={node.provider_connection_id || ''} onChange={e=>onChange({provider_connection_id:e.target.value})}><option value="">Select saved connection</option><option value={connection.id}>{ntfy?connection.config.server_url:'Postmark · '+connection.config.stream_id}</option></select></div>:!loading && <p className="help-block">No saved {ntfy?'ntfy':'Postmark'} connection. <Link to="/settings/connections">Open Connections settings</Link>.</p>}
+        {connection && connection.configured?<div className="form-group"><label htmlFor={prefix+'-connection'}>Customer connection</label><AlphabeticalSelect className="form-control" id={prefix+'-connection'} value={node.provider_connection_id || ''} onChange={e=>onChange({provider_connection_id:e.target.value})}><option value="">Select saved connection</option><option value={connection.id}>{ntfy?connection.config.server_url:'Postmark · '+connection.config.stream_id}</option></AlphabeticalSelect></div>:!loading && <p className="help-block">No saved {ntfy?'ntfy':'Postmark'} connection. <Link to="/settings/connections">Open Connections settings</Link>.</p>}
         <p className="help-block">Uses this customer's saved credentials. A server, username, stream or authentication-method change requires reviewing and republishing the workflow. Secret-only rotation takes effect on the next send.</p>
         {!ntfy && <p className="help-block">Postmark must approve this email's sending address. Consent and suppression still apply. Provider acceptance is recorded separately from delivery; optional delivery/bounce feedback setup is available in Connections settings.</p>}
       </div>}

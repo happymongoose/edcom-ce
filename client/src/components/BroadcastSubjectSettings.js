@@ -1,3 +1,4 @@
+import AlphabeticalSelect from './AlphabeticalSelect';
 import React from "react";
 
 export const initialSubjectTest = subject => ({
@@ -51,8 +52,8 @@ export default function BroadcastSubjectSettings({data, update, available, readO
           <input id="broadcast-test-hours" className="form-control" type="number" min="1" max="8760" step="any" required
             value={test.hours} disabled={readOnly} onChange={e => field('hours', Number(e.target.value))} /></div>
         <div className="col-sm-4 form-group"><label htmlFor="broadcast-test-metric">Choose winner using</label>
-          <select id="broadcast-test-metric" className="form-control" value={test.metric} disabled={readOnly} onChange={e => field('metric', e.target.value)}>
-            <option value="ctr">Click-through rate</option><option value="or" disabled={data.disableopens}>Open rate</option></select></div>
+          <AlphabeticalSelect id="broadcast-test-metric" className="form-control" value={test.metric} disabled={readOnly} onChange={e => field('metric', e.target.value)}>
+            <option value="ctr">Click-through rate</option><option value="or" disabled={data.disableopens}>Open rate</option></AlphabeticalSelect></div>
       </div>
       <p>{subjectTestReview(data)}</p>
       <p>The audience calculation is an estimate. Final route filters and suppression checks can reduce it before sending.</p>

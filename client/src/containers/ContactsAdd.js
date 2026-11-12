@@ -1,7 +1,8 @@
+import DropdownButton from '../components/AlphabeticalDropdownButton';
 import React, { Component } from "react";
 import { sendGA4Event } from "../utils/tracking";
 import axios from "axios";
-import { Glyphicon, Modal, DropdownButton, MenuItem, Row, Col, Button, Radio, ControlLabel } from "react-bootstrap";
+import { Glyphicon, Modal, MenuItem, Row, Col, Button, Radio, ControlLabel } from "react-bootstrap";
 import LoaderPanel from "../components/LoaderPanel";
 import LoaderIcon from "../components/LoaderIcon";
 import withLoadSave from "../components/LoadSave";

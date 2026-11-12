@@ -1,5 +1,7 @@
+import AlphabeticalSelect from '../components/AlphabeticalSelect';
+import DropdownButton from '../components/AlphabeticalDropdownButton';
 import React, { Component } from "react";
-import { Button, DropdownButton, FormControl, MenuItem, Modal, Nav, NavItem, Tooltip, OverlayTrigger } from "react-bootstrap";
+import { Button, FormControl, MenuItem, Modal, Nav, NavItem, Tooltip, OverlayTrigger } from "react-bootstrap";
 import { Link } from "react-router-dom";
 import axios from "axios";
 import _ from "underscore";
@@ -247,7 +249,7 @@ class Contacts extends Component {
                         {' '}
                         <FormControl
                           id="bulkAutomationId"
-                          componentClass="select"
+                          componentClass={AlphabeticalSelect}
                           value={this.state.bulkAutomationId}
                           onChange={this.handleBulkAutomationChange}
                           disabled={this.state.bulkEnrolling}

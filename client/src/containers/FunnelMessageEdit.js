@@ -1,3 +1,4 @@
+import AlphabeticalSelect from '../components/AlphabeticalSelect';
 import { sendGA4Event } from "../utils/tracking";
 import {getDraft, patchDraft} from '../utils/editRevision';
 import React, { Component } from "react";
@@ -374,11 +375,11 @@ class FunnelMessageEdit extends Component {
                     <ControlLabel>Send this message to:</ControlLabel>
                     {
                       isfirst ?
-                        <FormControl bsClass="form-control" componentClass="select" id="who" value={'all'} disabled style={{width: 'auto'}}>
+                        <FormControl bsClass="form-control" componentClass={AlphabeticalSelect} id="who" value={'all'} disabled style={{width: 'auto'}}>
                           <option value="all">Everyone</option>
                         </FormControl>
                       :
-                        <FormControl bsClass="form-control" componentClass="select" id="who" value={this.props.data.who} onChange={this.handleChange} style={{width: 'auto'}}>
+                        <FormControl bsClass="form-control" componentClass={AlphabeticalSelect} id="who" value={this.props.data.who} onChange={this.handleChange} style={{width: 'auto'}}>
                           <option value="all">Everyone</option>
                           <option value="clickany">Clickers of Any Message</option>
                           <option value="clicklast">Clickers of Last Message</option>

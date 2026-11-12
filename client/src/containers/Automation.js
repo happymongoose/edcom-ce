@@ -1,7 +1,9 @@
+import AlphabeticalSelect from '../components/AlphabeticalSelect';
+import DropdownButton from '../components/AlphabeticalDropdownButton';
 import PersistentEditorTabs from '../components/PersistentEditorTabs';
 import parse from '../utils/parse';
 import React, { Component } from "react";
-import { Button, DropdownButton, FormControl, MenuItem, Modal, Panel, PanelGroup } from "react-bootstrap";
+import { Button, FormControl, MenuItem, Modal, Panel, PanelGroup } from "react-bootstrap";
 import axios from "axios";
 import _ from "underscore";
 import moment from "moment";
@@ -1415,7 +1417,7 @@ class Automation extends Component {
           <form onSubmit={this.searchEmailCopySources} className="space-bottom">
             <div style={{display: 'flex', gap: '10px', flexWrap: 'wrap'}}>
               <FormControl
-                componentClass="select"
+                componentClass={AlphabeticalSelect}
                 value={this.state.emailCopyFilter}
                 onChange={this.emailCopyFilterChange}
                 style={{width: '220px'}}
@@ -1926,7 +1928,7 @@ class Automation extends Component {
                 </div>
                 <div style={{width: '220px', maxWidth: '100%'}}>
                   <FormControl
-                    componentClass="select"
+                    componentClass={AlphabeticalSelect}
                     form="automation-history-filters"
                     aria-label="Sort automation history"
                     value={this.state.historyContactSort}

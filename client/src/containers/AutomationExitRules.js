@@ -1,3 +1,4 @@
+import AlphabeticalSelect from '../components/AlphabeticalSelect';
 import React, {Component} from 'react';
 import {Button, FormControl, Modal} from 'react-bootstrap';
 import AutomationTagsField, {automationTagsError} from './AutomationTagsField';
@@ -69,7 +70,7 @@ export default class AutomationExitRules extends Component {
         <Modal.Body>
           {edit && <div>
             <label htmlFor="exit-rule-type">Rule</label>
-            <FormControl componentClass="select" id="exit-rule-type" value={edit.rule.type}
+            <FormControl componentClass={AlphabeticalSelect} id="exit-rule-type" value={edit.rule.type}
               onChange={event => this.change(tagged(event.target.value) ? {type: event.target.value, tags: []} : {type: event.target.value, list_ids: []})}>
               <option value="">Choose a rule</option>
               {exitRuleTypes.map(option => <option key={option.id} value={option.id}>{option.name}</option>)}

@@ -1,3 +1,4 @@
+import AlphabeticalSelect from './AlphabeticalSelect';
 import React,{Component} from 'react';
 import {Modal} from 'react-bootstrap';
 import axios from 'axios';
@@ -114,8 +115,8 @@ export default class ImageLibrary extends Component {
         <p>Reuse an image or upload a new one. Archiving keeps images in previously sent emails working.</p>
         <div style={{display:'flex',gap:10,flexWrap:'wrap',marginBottom:15}}>
           <label>Search images<input className="form-control" type="search" value={s.q} maxLength={160} onChange={e=>this.filter('q',e.target.value)} /></label>
-          <label>Category<select className="form-control" value={s.category} onChange={e=>this.filter('category',e.target.value)}><option value="">All categories</option>{s.categories.map(c=><option key={c} value={c}>{c}</option>)}</select></label>
-          <label>Tag<select className="form-control" value={s.tag} onChange={e=>this.filter('tag',e.target.value)}><option value="">All tags</option>{s.tags.map(t=><option key={t} value={t}>{t}</option>)}</select></label>
+          <label>Category<AlphabeticalSelect className="form-control" value={s.category} onChange={e=>this.filter('category',e.target.value)}><option value="">All categories</option>{s.categories.map(c=><option key={c} value={c}>{c}</option>)}</AlphabeticalSelect></label>
+          <label>Tag<AlphabeticalSelect className="form-control" value={s.tag} onChange={e=>this.filter('tag',e.target.value)}><option value="">All tags</option>{s.tags.map(t=><option key={t} value={t}>{t}</option>)}</AlphabeticalSelect></label>
           <label style={{alignSelf:'center',display:'inline-flex',alignItems:'center',gap:8}}><input type="checkbox" checked={s.archived} onChange={e=>this.filter('archived',e.target.checked)} /> Archived images</label>
           <label className="btn btn-default" style={{alignSelf:'center'}}>{s.uploading?'Uploading…':'Upload new image'}<input aria-label="Upload new image" type="file" accept="image/png,image/jpeg,image/gif,image/webp" disabled={s.uploading} style={{display:'block',maxWidth:210}} onChange={this.upload} /></label>
         </div>

@@ -1,7 +1,9 @@
+import AlphabeticalSelect from '../components/AlphabeticalSelect';
+import DropdownButton from '../components/AlphabeticalDropdownButton';
 import EmailClickHistoryFields, {clickHistoryTypes, clickHistoryWindowError, clickHistoryWindowSummary} from '../components/EmailClickHistoryFields';
 import React, { Component } from "react";
 import axios from "axios";
-import { Button, ButtonGroup, DropdownButton, FormControl, MenuItem, Modal } from "react-bootstrap";
+import { Button, ButtonGroup, FormControl, MenuItem, Modal } from "react-bootstrap";
 import _ from "underscore";
 import moment from 'moment';
 import shortid from "shortid";
@@ -1608,7 +1610,7 @@ class AutomationWorkflowEditor extends Component {
                 <label className="control-label" htmlFor="click_match">Click match</label>
                 <FormControl
                   id="click_match"
-                  componentClass="select"
+                  componentClass={AlphabeticalSelect}
                   value={clickMatch}
                   onChange={this.nodeTargetChange.bind(this, index)}
                 >
@@ -1634,7 +1636,7 @@ class AutomationWorkflowEditor extends Component {
                       }
                       <FormControl
                         id="discovered_link_url"
-                        componentClass="select"
+                        componentClass={AlphabeticalSelect}
                         value={selectedDiscoveredLink ? node.link_url || '' : ''}
                         onChange={event => {
                           if (event.target.value) {
@@ -1713,7 +1715,7 @@ class AutomationWorkflowEditor extends Component {
           <label className="control-label" htmlFor="mode">Match</label>
           <FormControl
             id="mode"
-            componentClass="select"
+            componentClass={AlphabeticalSelect}
             value={condition.mode || 'all'}
             onChange={this.conditionModeChange.bind(this, index)}
           >
@@ -1794,7 +1796,7 @@ class AutomationWorkflowEditor extends Component {
             <label className="control-label" htmlFor={'condition-type-'+node.id+'-'+itemIndex}>Condition</label>
             <FormControl
               id={'condition-type-'+node.id+'-'+itemIndex}
-              componentClass="select"
+              componentClass={AlphabeticalSelect}
               value={item.type || 'has_tag'}
               onChange={this.conditionItemTypeChange.bind(this, index, itemIndex)}
             >
@@ -1870,7 +1872,7 @@ class AutomationWorkflowEditor extends Component {
                 <label className="control-label" htmlFor="click_match">Click match</label>
                 <FormControl
                   id="click_match"
-                  componentClass="select"
+                  componentClass={AlphabeticalSelect}
                   value={clickMatch}
                   onChange={this.conditionItemChange.bind(this, index, itemIndex)}
                 >
@@ -1896,7 +1898,7 @@ class AutomationWorkflowEditor extends Component {
                       }
                       <FormControl
                         id="discovered_link_url"
-                        componentClass="select"
+                        componentClass={AlphabeticalSelect}
                         value={selectedDiscoveredLink ? item.link_url || '' : ''}
                         onChange={event => {
                           if (event.target.value) {
@@ -2161,7 +2163,7 @@ class AutomationWorkflowEditor extends Component {
         {edit.mode === 'move' && (this.props.publishedNodes || []).some(item => item.id === edit.id) && <div>
           <p>Move “{node.label}”? Choose what happens to contacts at this live step when you publish.</p>
           <label htmlFor="move-contact-action">Contacts at this step</label>
-          <FormControl id="move-contact-action" componentClass="select" value={edit.contactAction}
+          <FormControl id="move-contact-action" componentClass={AlphabeticalSelect} value={edit.contactAction}
             onChange={event => this.setState({structureEdit: {...edit, contactAction: event.target.value}, structureEditError: ''})}>
             <option value="">Choose an option</option>
             <option value="exit">Exit the automation when published</option>
@@ -2185,7 +2187,7 @@ class AutomationWorkflowEditor extends Component {
             <FormControl componentClass="select" id="condition-delete-choice" value={edit.deleteChoice} onChange={this.chooseConditionDeletion}>
               <option value="">Choose what to keep</option>
               {automationBranchLanes(node).map(lane => <option key={lane.field} value={node.type === 'split_traffic' ? lane.field : lane.label.toLowerCase()}>Keep the {lane.label} path</option>)}
-              <option value="both">Delete all paths</option>
+              <optgroup label="Delete"><option value="both">Delete all paths</option></optgroup>
             </FormControl>
             {edit.deletePlan && <div><p>{edit.deletePlan.removed.length} steps will be removed:</p>
               <ul>{edit.deletePlan.removed.map(item => <li key={item.id}>{item.label} (step {edit.original.findIndex(original => original.id === item.id) + 1})</li>)}</ul>
