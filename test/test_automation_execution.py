@@ -17,6 +17,142 @@ from api.migrations import (
 
 class TestAutomationExecution(test_base.TestBase):
 
+    def test_wait_policy_semantic_validation_at_publication(self):
+        invalid_nodes = [
+            {'type':'wait_calendar','wait_calendar':{'days':'weekday','time':'09:00','timezone':'UTC','time_mode':'between','end_time':'08:00'}},
+            {'type':'wait_calendar','wait_calendar':{'days':'weekday','time':'','timezone':'UTC','time_mode':'after'}},
+            {'type':'wait_duration','duration':{'days':3,'hours':0,'minutes':0},'release_days':{'days':'weekday','timezone':'Mars/Nope'}},
+        ]
+        for values in invalid_nodes:
+            a=self.create_automation(); self.addCleanup(self.cleanup,a['id'])
+            path='/api/automations/'+a['id']
+            original=self.user_get(path)['published']
+            self.user_patch(path,json=self.workflow(nodes=[{'id':'wait','label':'Invalid policy',**values}]))
+            result=self.simulate_post(path+'/publish',headers=self.headers())
+            self.assertEqual(result.status_code,400,result.text)
+            self.assertEqual(self.user_get(path)['published'],original)
+
+    def test_duration_day_rule_runtime_matrix_and_automatic_processing(self):
+        from unittest.mock import patch
+        policies=[('any',0),('weekday',2),('weekend',0),('monday',2),('tuesday',3),
+                  ('wednesday',4),('thursday',5),('friday',6),('saturday',0),('sunday',1)]
+        for day,offset in policies:
+            a,e=self.constrained_wait_fixture({'id':'wait','type':'wait_duration','label':'Three hours',
+                'duration':{'days':0,'hours':3,'minutes':0},'release_days':{'days':day,'timezone':'UTC'}})
+            with patch.object(automations,'datetime',wraps=datetime) as clock:
+                clock.utcnow.return_value=datetime(2026,11,7,11)
+                started=self.run_next(a['id'],e['id'])
+                self.assertEqual(started.status_code,200,started.text)
+                wake=datetime(2026,11,7,14)+timedelta(days=offset)
+                self.assertEqual(started.json['enrolment']['wake_at'],wake.isoformat()+'Z')
+                clock.utcnow.return_value=wake
+                processed=self.process_enrolments(automation_id=a['id'])
+                self.assertEqual(processed.status_code,200,processed.text)
+                self.assertNotEqual(self.enrolment_data(e['id'])['status'],'waiting')
+
+    def constrained_wait_fixture(self, node):
+        email, _ = self.create_contact()
+        a = self.create_automation(nodes=[node, {'id':'end','type':'add_tag','label':'End','draft_tag':'wait_window_finished'}])
+        self.addCleanup(self.cleanup, a['id'])
+        return a, self.enrol(a['id'], email)
+
+    def test_release_windows_entry_and_between_late_worker(self):
+        from unittest.mock import patch
+        for mode, clock_time, expected in [('after',datetime(2026,11,9,11),None),
+                                           ('between',datetime(2026,11,9,11),None),
+                                           ('between',datetime(2026,11,9,17),'2026-11-10T09:00:00Z')]:
+            value={'days':'weekday','time':'09:00','timezone':'Europe/London','time_mode':mode}
+            if mode=='between':value['end_time']='17:00'
+            a,e=self.constrained_wait_fixture({'id':'wait','type':'wait_calendar','label':'Window','wait_calendar':value})
+            with patch.object(automations,'datetime',wraps=datetime) as clock:
+                clock.utcnow.return_value=clock_time
+                result=self.run_next(a['id'],e['id'])
+                self.assertEqual(result.status_code,200,result.text)
+                state=result.json['enrolment']
+                if expected:
+                    self.assertEqual(state['wake_at'],expected)
+                    clock.utcnow.return_value=datetime(2026,11,11,18)
+                    late=self.run_next(a['id'],e['id'])
+                    self.assertEqual(late.status_code,200,late.text)
+                    self.assertEqual(late.json['enrolment']['wake_at'],'2026-11-12T09:00:00Z')
+                    self.assertEqual(late.json['step_run']['action'],'wait_day_rescheduled')
+                    clock.utcnow.return_value=datetime(2026,11,12,9)
+                    result=self.run_next(a['id'],e['id'])
+                    self.assertEqual(result.status_code,200,result.text)
+                self.assertEqual(result.json['enrolment']['current_node_id'],'end')
+                self.assert_claim_cleared(result.json['enrolment'])
+
+    def test_duration_allowed_days_keep_finish_time_across_dst(self):
+        from unittest.mock import patch
+        a,e=self.constrained_wait_fixture({'id':'wait','type':'wait_duration','label':'Three days',
+            'duration':{'days':3,'hours':0,'minutes':0},'release_days':{'days':'weekday','timezone':'Europe/London'}})
+        with patch.object(automations,'datetime',wraps=datetime) as clock:
+            clock.utcnow.return_value=datetime(2027,3,24,14)
+            started=self.run_next(a['id'],e['id'])
+            self.assertEqual(started.status_code,200,started.text)
+            state=started.json['enrolment']
+            self.assertEqual(state['wake_at'],'2027-03-29T13:00:00Z')
+            self.assertEqual(state['wait']['duration_deadline'],'2027-03-27T14:00:00Z')
+            self.assertEqual(state['wait']['release_days']['days'],'weekday')
+            clock.utcnow.return_value=datetime(2027,3,29,12,59,59)
+            self.assertEqual(self.run_next(a['id'],e['id']).status_code,400)
+            clock.utcnow.return_value=datetime(2027,3,29,13)
+            done=self.run_next(a['id'],e['id'])
+            self.assertEqual(done.status_code,200,done.text)
+            self.assertEqual(done.json['enrolment']['current_node_id'],'end')
+            self.assertIsNone(done.json['enrolment'].get('wait'))
+
+    def test_duration_late_worker_rechecks_allowed_day_using_original_finish_clock(self):
+        from unittest.mock import patch
+        a,e=self.constrained_wait_fixture({'id':'wait','type':'wait_duration','label':'Three days',
+            'duration':{'days':3,'hours':0,'minutes':0},'release_days':{'days':'weekday','timezone':'UTC'}})
+        with patch.object(automations,'datetime',wraps=datetime) as clock:
+            clock.utcnow.return_value=datetime(2026,11,3,14)
+            started=self.run_next(a['id'],e['id'])
+            self.assertEqual(started.status_code,200,started.text)
+            self.assertEqual(started.json['enrolment']['wake_at'],'2026-11-06T14:00:00Z')
+            clock.utcnow.return_value=datetime(2026,11,7,18)
+            late=self.run_next(a['id'],e['id'])
+            self.assertEqual(late.status_code,200,late.text)
+            self.assertEqual(late.json['enrolment']['wake_at'],'2026-11-09T14:00:00Z')
+            self.assertEqual(late.json['enrolment']['wait']['duration_deadline'],'2026-11-06T14:00:00Z')
+            self.assertEqual(late.json['step_run']['action'],'wait_day_rescheduled')
+            self.assert_claim_cleared(late.json['enrolment'])
+
+    def test_duration_pause_freezes_remaining_duration_then_reapplies_day_rule(self):
+        from unittest.mock import patch
+        a,e=self.constrained_wait_fixture({'id':'wait','type':'wait_duration','label':'Three days',
+            'duration':{'days':3,'hours':0,'minutes':0},'release_days':{'days':'weekday','timezone':'UTC'}})
+        with patch.object(automations,'datetime',wraps=datetime) as clock:
+            clock.utcnow.return_value=datetime(2026,11,4,14)
+            self.assertEqual(self.run_next(a['id'],e['id']).status_code,200)
+            clock.utcnow.return_value=datetime(2026,11,5,14)
+            self.user_post('/api/automations/'+a['id']+'/pause')
+            self.assertEqual(self.enrolment_data(e['id'])['wait']['remaining_seconds'],2*86400)
+            clock.utcnow.return_value=datetime(2026,11,6,16)
+            self.user_post('/api/automations/'+a['id']+'/resume')
+            state=self.enrolment_data(e['id'])
+            self.assertEqual(state['wait']['duration_deadline'],'2026-11-08T16:00:00Z')
+            self.assertEqual(state['wake_at'],'2026-11-09T16:00:00Z')
+            clock.utcnow.return_value=datetime(2026,11,9,16)
+            done=self.run_next(a['id'],e['id'])
+            self.assertEqual(done.status_code,200,done.text)
+            self.assertEqual(done.json['enrolment']['current_node_id'],'end')
+
+    def test_duration_day_policy_change_requires_review_for_occupied_wait(self):
+        from unittest.mock import patch
+        node={'id':'wait','type':'wait_duration','label':'Duration','duration':{'days':3,'hours':0,'minutes':0}}
+        a,e=self.constrained_wait_fixture(node)
+        with patch.object(automations,'datetime',wraps=datetime) as clock:
+            clock.utcnow.return_value=datetime(2026,11,3,14)
+            started=self.run_next(a['id'],e['id'])
+        self.assertEqual(started.status_code,200,started.text)
+        node={**node,'release_days':{'days':'weekday','timezone':'UTC'}}
+        self.user_patch('/api/automations/'+a['id'],json=self.workflow(nodes=[node,{'id':'end','type':'add_tag','label':'End','draft_tag':'wait_window_finished'}]))
+        result=self.simulate_post('/api/automations/'+a['id']+'/publish',headers=self.headers())
+        self.assertEqual(result.status_code,409,result.text)
+        self.assertNotIn('release_days',self.enrolment_data(e['id'])['wait'])
+
     def setUp(self):
         super(TestAutomationExecution, self).setUp()
         add_debug_email_tables.run(self.db)

@@ -1,6 +1,6 @@
 import falcon
 from . import automation_subject_tests as subject_tests
-from .automation_waits import validate_calendar, calendar_allowed, calendar_deadline, calendar_release_allowed
+from .automation_waits import validate_calendar, calendar_allowed, calendar_deadline, calendar_release_allowed, validate_release_days, duration_deadline, duration_release_allowed
 import copy
 import hashlib
 import email.utils
@@ -335,8 +335,8 @@ WAIT_DURATION_NODE_SCHEMA = {
     "required": ["id", "type", "label"],
     "oneOf": [
         {"required": ["duration"], "not": {"anyOf": [{"required": ["wait_until"]}, {"required": ["wait_calendar"]}]}, "properties": {"type": {"enum": ["wait_duration"]}}},
-        {"required": ["wait_until"], "not": {"anyOf": [{"required": ["duration"]}, {"required": ["wait_calendar"]}]}, "properties": {"type": {"enum": ["wait_duration"]}}},
-        {"required": ["wait_calendar"], "not": {"anyOf": [{"required": ["duration"]}, {"required": ["wait_until"]}]}, "properties": {"type": {"enum": ["wait_calendar"]}}},
+        {"required": ["wait_until"], "not": {"anyOf": [{"required": ["duration"]}, {"required": ["wait_calendar"]}, {"required": ["release_days"]}]}, "properties": {"type": {"enum": ["wait_duration"]}}},
+        {"required": ["wait_calendar"], "not": {"anyOf": [{"required": ["duration"]}, {"required": ["wait_until"]}, {"required": ["release_days"]}]}, "properties": {"type": {"enum": ["wait_calendar"]}}},
     ],
     "properties": {
         "id": NODE_ID_SCHEMA,
@@ -350,6 +350,12 @@ WAIT_DURATION_NODE_SCHEMA = {
             "maxLength": 1024,
         },
         "duration": WAIT_DURATION_SCHEMA,
+        "release_days": {
+            "type": "object", "required": ["days", "timezone"],
+            "properties": {"days": {"enum": ["any", "weekday", "weekend", "monday", "tuesday", "wednesday", "thursday", "friday", "saturday", "sunday"]},
+                           "timezone": {"type": "string", "minLength": 1, "maxLength": 100}},
+            "additionalProperties": False,
+        },
         "wait_until": {"type": "string", "maxLength": 64},
         "wait_calendar": {
             "type": "object", "required": ["days", "time", "timezone"],
@@ -357,6 +363,8 @@ WAIT_DURATION_NODE_SCHEMA = {
                            "time": {"type": "string", "maxLength": 5},
                            "timezone": {"type": "string", "minLength": 1, "maxLength": 100},
                            "date": {"type": "string", "maxLength": 10},
+                           "time_mode": {"enum": ["exact", "after", "between"]},
+                           "end_time": {"type": "string", "maxLength": 5},
                            "version": {"type": "integer", "enum": [2]}},
             "additionalProperties": False,
         },
@@ -1468,7 +1476,8 @@ def _wait_deadline(value: Any) -> datetime:
 def _compatible_wait(old: JsonObj, new: JsonObj) -> bool:
     if old.get("type") == "wait_calendar" or new.get("type") == "wait_calendar":
         return old.get("type") == new.get("type") and old.get("wait_calendar") == new.get("wait_calendar")
-    return new.get("type") == "wait_duration" and ("wait_until" in old) == ("wait_until" in new)
+    return (new.get("type") == "wait_duration" and ("wait_until" in old) == ("wait_until" in new)
+            and old.get('release_days') == new.get('release_days'))
 
 
 def _duration_minutes(duration: JsonObj) -> int:
@@ -1974,6 +1983,11 @@ def _published_snapshot(db: DB, automation: JsonObj) -> JsonObj:
         elif node.get("type") == "wait_duration" and "wait_until" in node:
             _wait_deadline(node["wait_until"])
         elif node.get("type") == "wait_duration":
+            if 'release_days' in node:
+                try:
+                    validate_release_days(node['release_days'])
+                except ValueError as error:
+                    _validation_error(str(error))
             total_minutes = _duration_minutes(node.get("duration", {}))
             if total_minutes < 5:
                 _validation_error("Wait duration nodes must wait at least 5 minutes.")
@@ -4994,7 +5008,7 @@ class AutomationPause(object):
                 }
             elif status == "waiting":
                 wait = copy.deepcopy(enrolment.get("wait") or {})
-                remaining = _remaining_seconds(enrolment.get("wake_at"), now_dt)
+                remaining = _remaining_seconds(wait.get("duration_deadline") if wait.get("release_days") else enrolment.get("wake_at"), now_dt)
                 wait.update(
                     {
                         "paused_at": now,
@@ -5086,6 +5100,9 @@ class AutomationResume(object):
                 wait = copy.deepcopy(enrolment.get("wait") or {})
                 remaining = int(wait.get("remaining_seconds", 0) or 0)
                 wake_at = wait.get("wait_until") or _iso_datetime(now_dt + timedelta(seconds=remaining))
+                if wait.get('release_days'):
+                    wait['duration_deadline'] = wake_at
+                    wake_at = _iso_datetime(duration_deadline(wait['release_days'], _parse_datetime(wake_at)))
                 wait.update(
                     {
                         "wake_at": wake_at,
@@ -6546,7 +6563,14 @@ def _run_next_automation_enrolment(
             calendar = wait.get("wait_calendar")
             if node_type == "wait_calendar" and calendar is None:
                 raise falcon.HTTPBadRequest(title="Calendar wait policy is missing")
-            if calendar is not None and not skip_wait and not calendar_release_allowed(calendar, now_dt):
+            release_days = wait.get('release_days')
+            if release_days is not None and not skip_wait and not duration_release_allowed(release_days, now_dt):
+                finish = _parse_datetime(wait['duration_deadline'])
+                wake_at = _iso_datetime(duration_deadline(release_days, finish, now_dt))
+                wait = {**wait, 'wake_at': wake_at}
+                success_data.update({'status': 'waiting', 'action': 'wait_day_rescheduled', 'wake_at': wake_at, 'release_days': release_days})
+                enrolment_update = {'status': 'waiting', 'wake_at': wake_at, 'wait': wait, 'modified': now}
+            elif calendar is not None and not skip_wait and not calendar_release_allowed(calendar, now_dt):
                 wake_at = _iso_datetime(calendar_deadline(calendar, now_dt))
                 wait = {**wait, "wake_at": wake_at, "wait_until": wake_at}
                 success_data.update({"status": "waiting", "action": "wait_day_rescheduled", "wake_at": wake_at, "wait_calendar": calendar})
@@ -6653,11 +6677,20 @@ def _run_next_automation_enrolment(
                     raise falcon.HTTPBadRequest(title="Calendar wait is invalid", description=str(error))
             deadline = calendar_deadline(calendar, now_dt) if calendar is not None else (_wait_deadline(node["wait_until"]) if "wait_until" in node else None)
             wake_at = _iso_datetime(deadline) if deadline is not None else _wake_at(now_dt, duration)
+            release_days = copy.deepcopy(node.get('release_days')) if calendar is None and deadline is None else None
+            duration_finish = wake_at
+            if release_days is not None:
+                try:
+                    validate_release_days(release_days)
+                    wake_at = _iso_datetime(duration_deadline(release_days, _parse_datetime(duration_finish)))
+                except ValueError as error:
+                    raise falcon.HTTPBadRequest(title='Duration day restriction is invalid', description=str(error))
             success_data.update(
                 {
                     "status": "waiting",
                     "action": "wait_start",
                     "duration": duration,
+                    **({'release_days': release_days, 'duration_deadline': duration_finish} if release_days is not None else {}),
                     "wake_at": wake_at,
                 }
             )
@@ -6668,6 +6701,7 @@ def _run_next_automation_enrolment(
                 "wait": {
                     "node_id": current_node_id,
                     "duration": duration,
+                    **({'release_days': release_days, 'duration_deadline': duration_finish} if release_days is not None else {}),
                     **({"wait_calendar": calendar} if calendar is not None else {}),
                     **({"wait_until": wake_at} if deadline is not None else {}),
                     "started_at": now,

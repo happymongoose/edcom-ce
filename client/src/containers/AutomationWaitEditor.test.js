@@ -355,3 +355,69 @@ it('clears the optional release time through page Save and reload without restor
   expect(field('calendar-days').value).toBe('weekday');expect(field('calendar-zone').value).toBe('Europe/London');
   expect(button(dialog(),'Clear time').disabled).toBe(true);
 });
+
+['after', 'between'].forEach(mode => it('buffers, validates and restores the ' + mode + ' release controls', async () => {
+  await mount(); open(); const before = clone(owner.state.data);
+  change('mode', 'calendar'); change('calendar-days', 'weekday'); change('calendar-time-mode', mode);
+  expect(field('calendar-time-mode').value).toBe(mode);
+  expect(button(dialog(), 'Clear time')).toBeUndefined();
+  change('calendar-time', ''); expect(button(dialog(), 'Save').disabled).toBe(true);
+  change('calendar-time', '09:00');
+  if (mode === 'between') {
+    change('calendar-end-time', '08:00'); expect(button(dialog(), 'Save').disabled).toBe(true);
+    change('calendar-end-time', '09:00'); expect(button(dialog(), 'Save').disabled).toBe(true);
+    change('calendar-end-time', '17:00');
+  }
+  expect(button(dialog(), 'Save').disabled).toBe(false);
+  expect(owner.state.data).toEqual(before);
+  TestUtils.Simulate.click(button(dialog(), 'Cancel')); expect(owner.state.data).toEqual(before);
+  open(); change('mode', 'calendar'); change('calendar-days', 'weekday'); change('calendar-time-mode', mode);
+  TestUtils.Simulate.click(button(dialog(), 'Save'));
+  expect(owner.state.data.draft.nodes[1].wait_calendar).toEqual({version: 2, days: 'weekday', time: '09:00', timezone: 'Europe/London', time_mode: mode, ...(mode === 'between' ? {end_time: '17:00'} : {})});
+  expect(container.querySelector('.automation-wait-preview-node').textContent).toContain(mode === 'after' ? 'After 09:00' : 'Between 09:00–17:00');
+  open(); expect(field('calendar-time-mode').value).toBe(mode);
+  change('calendar-time-mode', 'exact'); TestUtils.Simulate.click(button(dialog(), 'Save'));
+  expect(owner.state.data.draft.nodes[1].wait_calendar).toEqual({version: 2, days: 'weekday', time: '09:00', timezone: 'Europe/London'});
+}));
+
+it('offers every duration day rule, preserves it in list editing and removes it when changing wait kind', async () => {
+  await mount();
+  for (const day of ['weekday', 'weekend', 'monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday', 'sunday']) {
+    open(); change('release-days', day); change('release-zone', 'America/New_York');
+    expect(owner.state.data.draft.nodes[1].release_days).not.toEqual({days: day, timezone: 'America/New_York'});
+    TestUtils.Simulate.click(button(dialog(), 'Save'));
+    expect(owner.state.data.draft.nodes[1].release_days).toEqual({days: day, timezone: 'America/New_York'});
+    open(); expect(field('release-days').value).toBe(day); expect(field('release-zone').value).toBe('America/New_York');
+    TestUtils.Simulate.click(button(dialog(), 'Cancel'));
+  }
+  TestUtils.Simulate.click(button(container, 'Edit list')); editor.setState({expandedNodeIds: {wait: true}});
+  TestUtils.Simulate.change(container.querySelector('#wait-wait-days'), {target: {value: '3'}});
+  expect(owner.state.data.draft.nodes[1].release_days.days).toBe('sunday');
+  TestUtils.Simulate.change(container.querySelector('#wait-wait-release-days'), {target: {value: 'weekday'}});
+  expect(owner.state.data.draft.nodes[1].release_days.days).toBe('weekday');
+  TestUtils.Simulate.click(button(container, 'Visual preview')); open();
+  change('release-zone', 'Mars/Nope'); expect(button(dialog(), 'Save').disabled).toBe(true);
+  change('release-days', 'any'); expect(button(dialog(), 'Save').disabled).toBe(false);
+  TestUtils.Simulate.click(button(dialog(), 'Save')); expect(owner.state.data.draft.nodes[1].release_days).toBeUndefined();
+  open(); change('release-days', 'weekday'); change('mode', 'calendar');
+  TestUtils.Simulate.click(button(dialog(), 'Save')); expect(owner.state.data.draft.nodes[1].release_days).toBeUndefined();
+});
+
+['after', 'between', 'duration-days'].forEach(mode => it('saves and reloads ' + mode + ' using the real page payload without publishing', async () => {
+  let stored = {...definition(), id: 'test', status: 'draft'};
+  axios.get.mockImplementation(url => Promise.resolve({data: url === '/api/automations/test' ? clone(stored) : url.includes('/enrolments') ? {summary: {}} : url.includes('/preflight') ? {} : []}));
+  axios.patch.mockImplementation((url, payload) => {stored = {...stored, ...clone(payload)}; return Promise.resolve({data: clone(stored)});});
+  owner = ReactDOM.render(<Automation history={{location: {search: ''}}} match={{params: {id: 'test'}}}/>, container); await tick();
+  editor = TestUtils.findRenderedComponentWithType(owner, AutomationWorkflowEditor);
+  TestUtils.Simulate.click(button(container, 'Visual preview')); open();
+  if (mode === 'duration-days') {change('release-days', 'weekday'); change('release-zone', 'Europe/London');}
+  else {change('mode', 'calendar'); change('calendar-days', 'weekday'); change('calendar-time-mode', mode);}
+  TestUtils.Simulate.click(button(dialog(), 'Save')); expect(axios.patch).not.toHaveBeenCalled();
+  const expected = clone(owner.state.data.draft.nodes[1]);
+  TestUtils.Simulate.click(button(container, 'Save')); await tick();
+  expect(axios.patch).toHaveBeenCalledTimes(1);
+  expect(axios.patch.mock.calls[0][1].draft.nodes[1]).toEqual(expected);
+  expect(Object.keys(expected)).not.toContain('nodeEdit');
+  await owner.reloadData(); expect(owner.state.data.draft.nodes[1]).toEqual(expected); open();
+  expect(field(mode === 'duration-days' ? 'release-days' : 'calendar-time-mode').value).toBe(mode === 'duration-days' ? 'weekday' : mode);
+}));

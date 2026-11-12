@@ -204,7 +204,7 @@ function targetSummary(nodes, node, id) {
   return option ? option.name : 'Target missing';
 }
 
-function durationSummary(duration) {
+function durationSummary(duration, releaseDays) {
   const parts = [];
   const days = parseInt((duration || {}).days, 10) || 0;
   const hours = parseInt((duration || {}).hours, 10) || 0;
@@ -218,7 +218,9 @@ function durationSummary(duration) {
   if (minutes) {
     parts.push(minutes + ' ' + (minutes === 1 ? 'minute' : 'minutes'));
   }
-  return parts.length ? parts.join(' ') : 'Wait duration incomplete';
+  const summary = parts.length ? parts.join(' ') : 'Wait duration incomplete';
+  return summary + (releaseDays && releaseDays.days !== 'any' ? ' · Must be ' +
+    (releaseDays.days === 'weekday' ? 'a weekday' : releaseDays.days === 'weekend' ? 'a weekend' : releaseDays.days) + ' · ' + releaseDays.timezone : '');
 }
 
 function conditionItemSummary(item, options) {
@@ -285,7 +287,7 @@ export function automationNodeSummary(node, options) {
       ids.map(id => optionName(listOptions, id) || 'Selected list not found').join(', ');
   }
   if (node.type === 'wait_duration' || node.type === 'wait_calendar') {
-    return node.wait_calendar ? automationCalendarSummary(node.wait_calendar) : node.wait_until !== undefined ? 'Wait until: ' + (node.wait_until ? moment(node.wait_until).format('LLL') : 'Choose date and time') : 'Wait: ' + durationSummary(node.duration || {});
+    return node.wait_calendar ? automationCalendarSummary(node.wait_calendar) : node.wait_until !== undefined ? 'Wait until: ' + (node.wait_until ? moment(node.wait_until).format('LLL') : 'Choose date and time') : 'Wait: ' + durationSummary(node.duration || {}, node.release_days);
   }
   if (node.type === 'if_has_tag') {
     return 'If has tag: ' + (node.draft_tag || 'No tag selected') +
@@ -485,7 +487,7 @@ function automationWorkflowPreviewSummary(node, options) {
     return automationLists(node).filter(Boolean).map(id => optionName(listOptions, id) || 'Selected list not found').join(', ') || 'No list selected';
   }
   if (node.type === 'wait_duration' || node.type === 'wait_calendar') {
-    return node.wait_calendar ? automationCalendarSummary(node.wait_calendar) : node.wait_until !== undefined ? (node.wait_until ? moment(node.wait_until).format('LLL') : 'Choose date and time') : durationSummary(node.duration || {});
+    return node.wait_calendar ? automationCalendarSummary(node.wait_calendar) : node.wait_until !== undefined ? (node.wait_until ? moment(node.wait_until).format('LLL') : 'Choose date and time') : durationSummary(node.duration || {}, node.release_days);
   }
   if (node.type === 'if_has_tag' || node.type === 'if_missing_tag') {
     return node.draft_tag || 'No tag selected';
@@ -1294,6 +1296,7 @@ class AutomationWorkflowEditor extends Component {
         duration: (type === 'wait_duration' || type === 'wait_calendar') ? {...((original || {}).duration || {days: 0, hours: 0, minutes: 5})} : undefined,
         wait_until: (original || {}).wait_until,
         wait_calendar: (original || {}).wait_calendar ? {...original.wait_calendar} : undefined,
+        release_days: (original || {}).release_days ? {...original.release_days} : undefined,
         list_ids: _.contains(['add_to_list', 'remove_from_list'], type) ? automationLists(original || {}) : undefined,
         automation_id: ['enrol_automation', 'remove_automation'].includes(type) ? (original || {}).automation_id || '' : undefined,
         automation_email_id: ['send_email','send_postmark'].includes(type) ? (original || {}).automation_email_id || '' : undefined,
@@ -1341,7 +1344,7 @@ class AutomationWorkflowEditor extends Component {
     if (['send_email','send_postmark'].includes(edit.type)) {
       return automationEmailSelectionError(edit.automation_email_id, automationEmailOptions(this.props.emails || []));
     }
-    return ['wait_duration', 'wait_calendar'].includes(edit.type) ? automationWaitError(edit.duration, edit.wait_until, edit.wait_calendar) : automationTagsError(edit.tags);
+    return ['wait_duration', 'wait_calendar'].includes(edit.type) ? automationWaitError(edit.duration, edit.wait_until, edit.wait_calendar, edit.release_days) : automationTagsError(edit.tags);
   }
 
   nodeTargetError(edit, nodes) {
@@ -1417,6 +1420,8 @@ class AutomationWorkflowEditor extends Component {
               duration={edit.duration}
               waitUntil={edit.wait_until}
               calendar={edit.wait_calendar}
+              releaseDays={edit.release_days}
+              onReleaseDaysChange={value => this.setState({nodeEdit: {...edit, release_days: value}, nodeEditError: ''})}
               onCalendarChange={value => this.setState({nodeEdit: {...edit, wait_calendar: value}, nodeEditError: ''})}
               onModeChange={mode => this.setState({nodeEdit: {...edit, ...automationWaitValues(mode, edit)}, nodeEditError: ''})}
               onDateChange={value => this.setState({nodeEdit: {...edit, wait_until: value}})}
@@ -1526,6 +1531,8 @@ class AutomationWorkflowEditor extends Component {
           duration={node.duration}
           waitUntil={node.wait_until}
           calendar={node.wait_calendar}
+          releaseDays={node.release_days}
+          onReleaseDaysChange={value => this.props.update({draft: {nodes: {[index]: {$apply: current => withAutomationWait(current, {duration: current.duration, release_days: value})}}}})}
           onCalendarChange={value => this.props.update({draft: {nodes: {[index]: {$apply: current => withAutomationWait(current, {wait_calendar: value})}}}})}
           onModeChange={mode => this.props.update({draft: {nodes: {[index]: {$apply: current => withAutomationWait(current, automationWaitValues(mode, current))}}}})}
           onDateChange={value => this.props.update({draft: {nodes: {[index]: {$apply: current => withAutomationWait(current, {wait_until: value})}}}})}
@@ -2012,7 +2019,7 @@ class AutomationWorkflowEditor extends Component {
       if (new Set(targetFields(node).map(field => node[field])).size !== node.path_count) return 'Choose a different target for each traffic path.';
     }
     if (['enrol_automation', 'remove_automation'].includes(node.type)) return automationTargetError(node.automation_id, this.targetAutomationOptions(node.type));
-    if (['wait_duration', 'wait_calendar'].includes(node.type)) return automationWaitError(node.duration, node.wait_until, node.wait_calendar);
+    if (['wait_duration', 'wait_calendar'].includes(node.type)) return automationWaitError(node.duration, node.wait_until, node.wait_calendar, node.release_days);
     if (['add_tag', 'remove_tag'].includes(node.type)) return automationTagsError(automationTags(node));
     if (_.contains(['if_has_tag', 'if_missing_tag'], node.type)) {
       const error = automationTagError(node.draft_tag);

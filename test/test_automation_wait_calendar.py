@@ -1,10 +1,75 @@
 import unittest
 from datetime import datetime, timedelta, timezone
 from zoneinfo import ZoneInfo
-from api.automation_waits import calendar_deadline, calendar_allowed, validate_calendar
+from api.automation_waits import calendar_deadline, calendar_allowed, validate_calendar, calendar_release_allowed, duration_deadline, duration_release_allowed, validate_release_days
 
 
 class TestCalendarWait(unittest.TestCase):
+    def test_after_releases_today_after_time_and_waits_before_time_or_on_weekends(self):
+        value={**self.policy(), 'time_mode':'after'}
+        for now,expected in [('2026-11-09T08:00','2026-11-09T09:00'),('2026-11-09T09:00','2026-11-09T09:00'),
+                             ('2026-11-09T11:00','2026-11-09T11:00'),('2026-11-07T14:00','2026-11-09T09:00')]:
+            self.assertEqual(calendar_deadline(value,datetime.fromisoformat(now)),datetime.fromisoformat(expected))
+
+    def test_between_boundaries_next_window_and_earliest_date(self):
+        value={**self.policy(),'time_mode':'between','end_time':'17:00'}
+        for now,expected,allowed in [('2026-11-09T08:59:59','2026-11-09T09:00',False),
+                                    ('2026-11-09T09:00','2026-11-09T09:00',True),
+                                    ('2026-11-09T16:59:59','2026-11-09T16:59:59',True),
+                                    ('2026-11-09T17:00','2026-11-10T09:00',False),
+                                    ('2026-11-13T18:00','2026-11-16T09:00',False)]:
+            instant=datetime.fromisoformat(now)
+            self.assertEqual(calendar_deadline(value,instant),datetime.fromisoformat(expected))
+            self.assertEqual(calendar_release_allowed(value,instant),allowed)
+        self.assertEqual(calendar_deadline({**value,'date':'2026-11-12'},datetime(2026,11,9,12)),datetime(2026,11,12,9))
+
+    def test_new_modes_across_named_days_and_timezones(self):
+        for zone in ['Europe/London','UTC','America/New_York','Australia/Sydney','Asia/Tokyo']:
+            for target,name in enumerate(['monday','tuesday','wednesday','thursday','friday','saturday','sunday']):
+                for start_day in range(7):
+                    local=datetime(2026,10,26,12,17,tzinfo=ZoneInfo(zone))+timedelta(days=start_day)
+                    for mode in ['after','between']:
+                        value={**self.policy(name,'09:00',zone),'time_mode':mode}
+                        if mode=='between':value['end_time']='17:00'
+                        offset=(target-start_day)%7
+                        expected=local if offset==0 else (local+timedelta(days=offset)).replace(hour=9,minute=0)
+                        result=calendar_deadline(value,local)
+                        self.assertEqual(result,expected.astimezone(timezone.utc).replace(tzinfo=None))
+                        self.assertTrue(calendar_release_allowed(value,result))
+
+    def test_duration_day_restriction_preserves_finish_clock_across_dst_and_named_days(self):
+        for zone in ['Europe/London','America/New_York','Australia/Sydney','Asia/Tokyo']:
+            for date in [(2027,3,27),(2027,10,30),(2026,11,7)]:
+                finish=datetime(*date,14,25,7,tzinfo=ZoneInfo(zone))
+                policy={'days':'weekday','timezone':zone}
+                expected=finish
+                while expected.weekday()>=5:expected+=timedelta(days=1)
+                result=duration_deadline(policy,finish)
+                self.assertEqual(result,expected.astimezone(timezone.utc).replace(tzinfo=None))
+                self.assertTrue(duration_release_allowed(policy,result))
+        self.assertEqual(duration_deadline({'days':'monday','timezone':'UTC'},datetime(2026,11,7,14)),datetime(2026,11,9,14))
+        self.assertEqual(duration_deadline({'days':'weekday','timezone':'UTC'},datetime(2026,11,6,14),datetime(2026,11,14,18)),datetime(2026,11,16,14))
+
+    def test_invalid_windows_and_duration_constraints_fail_closed(self):
+        for patch in [{'time_mode':'bad'},{'time_mode':'after','time':''},{'time_mode':'between'},
+                      {'time_mode':'between','end_time':'09:00'},{'time_mode':'between','end_time':'08:00'},
+                      {'time_mode':'between','end_time':'24:00'},{'end_time':'17:00'}]:
+            with self.subTest(patch=patch),self.assertRaises(ValueError):validate_calendar({**self.policy(),**patch})
+        for value in [None,{}, {'days':'holiday','timezone':'UTC'},{'days':'weekday','timezone':'invalid'},
+                      {'days':'weekday','timezone':'UTC','time':'09:00'}]:
+            with self.subTest(value=value),self.assertRaises(ValueError):validate_release_days(value)
+
+    def test_windows_cross_dst_gaps_and_repeated_times(self):
+        # The missing 01:30 moves to 02:30 on London's spring transition.
+        value={'days':'sunday','time':'01:30','end_time':'03:00','time_mode':'between','timezone':'Europe/London'}
+        self.assertEqual(calendar_deadline(value,datetime(2027,3,27,12)),datetime(2027,3,28,1,30))
+        # A missing-time window with no real instants is skipped, never released outside it.
+        value['end_time']='02:00'
+        self.assertEqual(calendar_deadline(value,datetime(2027,3,27,12)),datetime(2027,4,4,0,30))
+        value['end_time']='01:45'
+        self.assertTrue(calendar_release_allowed(value,datetime(2027,10,31,0,35)))
+        self.assertFalse(calendar_release_allowed(value,datetime(2027,10,31,1,35)))
+
     def policy(self, days="weekday", time="09:00", zone="Europe/London"):
         return {"days": days, "time": time, "timezone": zone}
 
