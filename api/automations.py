@@ -1,4 +1,5 @@
 import falcon
+from . import marketing_engagement
 from . import automation_subject_tests as subject_tests
 from .automation_waits import validate_calendar, calendar_allowed, calendar_deadline, calendar_release_allowed, validate_release_days, duration_deadline, duration_release_allowed
 import copy
@@ -669,6 +670,13 @@ SPLIT_TRAFFIC_NODE_SCHEMA = {
 CONDITION_ITEM_SCHEMA['oneOf'].append({
     'type':'object','required':['type'],
     'properties':{'type':{'enum':['clicked_any_automation_email','not_clicked_any_automation_email']}},
+    'additionalProperties':False,
+})
+CONDITION_ITEM_SCHEMA['oneOf'].append({
+    'type':'object', 'required':['type'],
+    'properties':{'type':{'enum':list(marketing_engagement.CLICK_TYPES)},
+        'lookback':{'type':'object','required':['amount','unit'],'additionalProperties':False,
+            'properties':{'amount':{'type':'integer','minimum':1,'maximum':3650},'unit':{'enum':['days','months']}}}},
     'additionalProperties':False,
 })
 
@@ -1436,6 +1444,10 @@ def _validate_conditions_node(db: DB, automation: JsonObj, node: JsonObj, node_i
             _condition_selection(item, "tag", "tags")
         elif item_type in ('clicked_any_automation_email','not_clicked_any_automation_email'):
             pass
+        elif item_type in marketing_engagement.CLICK_TYPES:
+            if 'lookback' in item:
+                try: marketing_engagement.validate_lookback(item['lookback'])
+                except ValueError as error: _validation_error(str(error))
         elif item_type in ("opened_email", "not_opened_email", "clicked_email", "not_clicked_email"):
             automation_email_id = item.get("automation_email_id")
             if not automation_email_id:
@@ -6180,6 +6192,17 @@ def _evaluate_automation_condition_item(
         result = in_list if item_type == "in_list" else not in_list
         metadata.update({"in_list": in_list})
         metadata.update({"list_ids": list_ids} if "list_ids" in item else {"list_id": list_ids[0]})
+    elif item_type in marketing_engagement.CLICK_TYPES:
+        try:
+            if 'lookback' in item: marketing_engagement.validate_lookback(item['lookback'])
+            now = datetime.utcnow()
+            latest = marketing_engagement.latest_contact_click(db, cid, contact_id, now)
+            clicked = marketing_engagement.matches(latest, item.get('lookback'), now)
+        except ValueError as error:
+            raise falcon.HTTPBadRequest(title='Click-history condition is invalid', description=str(error))
+        result = clicked if item_type == 'clicked_any_marketing_email' else not clicked
+        metadata.update({'scope':'campaigns_and_automations','clicked':clicked,'lookback':item.get('lookback'),
+            'latest_click_at':datetime.utcfromtimestamp(latest).isoformat()+'Z' if latest is not None else None})
     elif item_type in ('clicked_any_automation_email','not_clicked_any_automation_email'):
         clicked=bool(db.single('''select 1 from automation_email_events
             where cid=%s and automation_id=%s and enrolment_id=%s and contact_id=%s

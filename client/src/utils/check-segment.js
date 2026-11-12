@@ -1,4 +1,6 @@
+import {clickHistoryWindowError} from '../components/EmailClickHistoryFields';
 function checkPart(p) {
+  if (p.type === 'MarketingClicks') return ['clicked', 'not_clicked'].includes(p.action) && !clickHistoryWindowError(p.lookback);
   if (p.type === 'Responses') {
     if (p.action !== 'sent' && p.action !== 'notsent' && p.timetype === 'inpast' && p.timenum === '')
       return false;

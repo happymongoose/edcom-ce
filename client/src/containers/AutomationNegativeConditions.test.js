@@ -80,7 +80,7 @@ async function mount(item) {
 it('orders the condition choices alphabetically by their displayed labels', async () => {
   await mount({type: 'has_tag', tag: 'legacy'});
   const labels = Array.from(dialog().querySelector('[id^="condition-type-"]').options).map(option => option.textContent);
-  expect(labels.length).toBe(10);
+  expect(labels.length).toBe(12);
   expect(labels).toContain('Clicked any automation email');
   expect(labels).toContain('No automation email clicks');
   expect(labels).toEqual(labels.slice().sort((a, b) => a.localeCompare(b)));
@@ -139,3 +139,30 @@ it('requires removal or replacement of a stale list without coercing its ID', as
   change('condition-list-picker', 'list-a'); click(button(dialog(), 'Save step'));
   expect(owner.state.data.draft.nodes[0].condition.items[0].list_ids).toEqual(['list-a']);
 });
+
+
+['clicked_any_marketing_email', 'not_clicked_any_marketing_email'].forEach(type => it('buffers, validates, saves and reloads all-email click history: ' + type, async () => {
+  await mount({type: 'has_tag', tag: 'old'});
+  const before = owner.state.data;
+  change('type', type);
+  expect(dialog().querySelector('#automation_email_id')).toBe(null);
+  expect(dialog().textContent).toContain('Transactional emails are excluded');
+  change('condition-history-0-0-period', '3-months');
+  expect(owner.state.data).toBe(before);
+  click(button(dialog(), 'Cancel')); expect(owner.state.data).toBe(before);
+  click(container.querySelector('button.automation-condition-preview-node'));
+  change('type', type); change('condition-history-0-0-period', 'custom');
+  change('condition-history-0-0-amount', '0'); expect(button(dialog(), 'Save step').disabled).toBe(true);
+  change('condition-history-0-0-amount', '7');
+  // Typing a preset's first digits must not unmount the custom number field.
+  expect(dialog().querySelector('#condition-history-0-0-amount')).not.toBe(null);
+  change('condition-history-0-0-amount', '71'); change('condition-history-0-0-unit', 'months');
+  change('condition-history-0-0-amount', '121'); expect(button(dialog(), 'Save step').disabled).toBe(true);
+  change('condition-history-0-0-period', '28-days'); expect(button(dialog(), 'Save step').disabled).toBe(false);
+  click(button(dialog(), 'Save step')); await owner.saveData(); await owner.reloadData();
+  expect(stored.draft.nodes[0].condition.items).toEqual([{type, lookback: {amount: 28, unit: 'days'}}]);
+  expect(container.textContent).toContain('in the last 28 days');
+  click(container.querySelector('button.automation-condition-preview-node'));
+  change('condition-history-0-0-period', 'any'); click(button(dialog(), 'Save step')); await owner.saveData();
+  expect(stored.draft.nodes[0].condition.items).toEqual([{type}]);
+}));

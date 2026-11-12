@@ -1,3 +1,4 @@
+from . import marketing_engagement
 import falcon
 from .contact_status import statuses as contact_statuses
 import shortuuid
@@ -295,6 +296,8 @@ def get_contact_data(db: DB, cid: str, email: str) -> JsonObj:
 
     ret["properties"] = props
     for k in alldata.keys():
+        if k == '!marketing_clicked_at':
+            continue
         if k == "Email":
             ret["email"] = alldata[k][0]
         elif not k.startswith("!"):
@@ -2715,6 +2718,8 @@ class Segments(CRUDCollection):
         ts = datetime.utcnow().isoformat() + "Z"
 
         if "doc" in req.context:
+            try: marketing_engagement.validate_segment_rules(req.context['doc'].get('parts', []))
+            except ValueError as error: raise falcon.HTTPBadRequest(title='Invalid email link activity rule', description=str(error))
             req.context["doc"]["count"] = "Loading, please wait"
             req.context["doc"]["modified"] = ts
 
@@ -2754,6 +2759,8 @@ class Segment(CRUDSingle):
         ts = datetime.utcnow().isoformat() + "Z"
 
         if "doc" in req.context:
+            try: marketing_engagement.validate_segment_rules(req.context['doc'].get('parts', []))
+            except ValueError as error: raise falcon.HTTPBadRequest(title='Invalid email link activity rule', description=str(error))
             req.context["doc"]["count"] = "Loading, please wait"
             req.context["doc"]["modified"] = ts
             parts = req.context["doc"].get("parts", [])

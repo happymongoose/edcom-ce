@@ -1,3 +1,4 @@
+from .. import marketing_engagement
 import hashlib
 import dateutil.parser
 import shortuuid
@@ -22,6 +23,7 @@ class Cache:
         self.fixed: Dict[str | int, datetime] = {}
         self.offset: Dict[str, datetime] = {}
         self.trace: bool = bool(os.environ.get("segment_trace"))
+        self.engagement_now = datetime.utcnow()
 
 
 SentRows: TypeAlias = Dict[str, Set[str]]
@@ -219,7 +221,14 @@ def get_segment_rows(
         tag_set(row)
         for row, in db.execute(
             f"""
-        with values as (
+        with automation_clicks as (
+            select e.contact_id, max(extract(epoch from e.ts))::double precision as last_click
+            from automation_email_events e
+            join contacts."contact_lists_{cid}" l on l.contact_id=e.contact_id
+            where e.cid=%s and e.event_type='click' and e.ts <= %s
+              and l.list_id=any(%s) and ({hashlimit}=1 or mod(e.contact_id,{hashlimit})=%s)
+            group by e.contact_id
+        ), values as (
             select
                 c.contact_id,
                 array_agg(distinct value) filter (where type = 'tag') as tags,
@@ -262,6 +271,7 @@ def get_segment_rows(
                 '!!list', array_agg(distinct l.list_id),
                 '!!open-logs', coalesce(op.open_logs, '{{}}'),
                 '!!click-logs', coalesce(cl.click_logs, '{{}}'),
+                '!!automation-click-ts', jsonb_build_array(ac.last_click),
                 '!!tags', coalesce(v.tags, '{{}}'),
                 '!!device', coalesce(v.device, '{{}}'),
                 '!!os', coalesce(v.os, '{{}}'),
@@ -275,12 +285,17 @@ def get_segment_rows(
         left join values v on v.contact_id = c.contact_id
         left join open_logs op on op.contact_id = c.contact_id
         left join click_logs cl on cl.contact_id = c.contact_id
+        left join automation_clicks ac on ac.contact_id = c.contact_id
         where l.list_id = any(%s)
         and ({hashlimit} = 1 or mod(c.contact_id, {hashlimit}) = %s)
         {f'and %s >= 0' if alternate_plan else f'and ({hashlimit} = 1 or mod(l.contact_id, {hashlimit}) = %s)'}
         {rowsetexpr}
-        group by c.email, c.added, c.props, op.open_logs, cl.click_logs, v.tags, v.device, v.os, v.browser, v.country, v.region, v.zip
+        group by c.email, c.added, c.props, op.open_logs, cl.click_logs, ac.last_click, v.tags, v.device, v.os, v.browser, v.country, v.region, v.zip
     """,
+            cid,
+            datetime.utcnow(),
+            listfactors,
+            hashval,
             listfactors,
             hashval,
             hashval,
@@ -344,6 +359,11 @@ def segment_eval_part(
     left: Tuple[Any, ...] | List[Any]
     t = part["type"]
     trace(cache, "type = %s", t)
+    if t == 'MarketingClicks':
+        marketing_engagement.validate_segment_rules([part])
+        latest = marketing_engagement.latest_row_click(row, cache.engagement_now)
+        clicked = marketing_engagement.matches(latest, part.get('lookback'), cache.engagement_now)
+        return clicked if part['action'] == 'clicked' else not clicked
     if t == "Group":
         return segment_eval_parts(
             part["parts"],

@@ -1,3 +1,4 @@
+import EmailClickHistoryFields from './EmailClickHistoryFields';
 import React, { Component } from "react";
 import { Button, Panel, FormControl, Glyphicon, DropdownButton, MenuItem } from "react-bootstrap";
 import moment from "moment";
@@ -22,10 +23,12 @@ var menuparts = [
   'Info',
   'Lists',
   'Responses',
+  'MarketingClicks',
   'Group',
 ];
 
 var partprops = {
+  MarketingClicks: {icon: <Glyphicon glyph="link"/>, color: 'warning', desc: 'Email Link Activity Rule', menu: 'Email Link Activity'},
   Group: {
     icon: <i className="fa fa-object-group" />,
     color: 'danger',
@@ -53,6 +56,7 @@ var partprops = {
 };
 
 function newRow(type, lists, segments, campaigns) {
+  if (type === 'MarketingClicks') return {type, action: 'clicked'};
   if (type === 'Info') {
     return {
       type: type,
@@ -1249,6 +1253,19 @@ class ResponsesPartDisplay extends Component {
   }
 }
 
+export function MarketingClicksPartDisplay({part, onChange}) {
+  return <div>
+    <label htmlFor={'marketing-click-action-' + part.id}>Pass if contact</label>
+    <FormControl id={'marketing-click-action-' + part.id} componentClass="select" aria-label="Email link activity condition" value={part.action}
+      onChange={event => onChange({target: {id: 'action', value: event.target.value}})}>
+      <option value="clicked">Has clicked a link in any email</option>
+      <option value="not_clicked">Hasn't clicked a link in any email</option>
+    </FormControl>
+    <EmailClickHistoryFields id={'segment-history-' + part.id} value={part.lookback}
+      onChange={value => onChange({target: {id: 'lookback', value}})} />
+  </div>;
+}
+
 class PartDisplay extends Component {
   render() {
     const props = this.props;
@@ -1258,6 +1275,7 @@ class PartDisplay extends Component {
       Info: <InfoPartDisplay {...props}/>,
       Lists: <ListsPartDisplay {...props}/>,
       Responses: <ResponsesPartDisplay {...props}/>,
+      MarketingClicks: <MarketingClicksPartDisplay {...props}/>,
     }[props.part.type];
 
     return (

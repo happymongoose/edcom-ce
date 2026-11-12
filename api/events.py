@@ -1,3 +1,4 @@
+from . import marketing_engagement
 from . import automation_subject_tests as subject_tests
 from . import broadcast_subject_tests
 from .shared.public_pages import public_page
@@ -620,6 +621,10 @@ def write_list(
         upd["zip"] = zp
 
     contacts.update(db, campcid, upd)
+    if ct == 'click':
+        contact_id = db.single(f'select contact_id from contacts."contacts_{campcid}" where lower(email)=lower(%s)', email)
+        if contact_id is not None:
+            marketing_engagement.record_click(db, campcid, contact_id, insertts)
 
     if unique:
         webhook_msgs: List[JsonObj] = []
@@ -849,6 +854,7 @@ def write_automation_engagement_event(
         data,
     )
     if t == "click":
+        marketing_engagement.record_click(db, cid, contact_id, event_ts)
         inferred_open_data = {
             "provider": sinkid,
             "settings_id": settingsid,

@@ -892,7 +892,8 @@ def overwrite_props(db: DB, cid: str, email: str, props: JsonObj) -> None:
         f"""update contacts."contacts_{cid}" set props = %s::jsonb ||
             jsonb_strip_nulls(jsonb_build_object(
                 'Unsubscribed',props->'Unsubscribed','Complained',props->'Complained',
-                'Bounced',props->'Bounced','Soft Bounced',props->'Soft Bounced'))
+                'Bounced',props->'Bounced','Soft Bounced',props->'Soft Bounced',
+                '!marketing_clicked_at',props->'!marketing_clicked_at'))
             where email = %s""",
         fixedprops,
         email,

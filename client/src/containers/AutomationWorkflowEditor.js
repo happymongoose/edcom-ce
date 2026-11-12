@@ -1,3 +1,4 @@
+import EmailClickHistoryFields, {clickHistoryTypes, clickHistoryWindowError, clickHistoryWindowSummary} from '../components/EmailClickHistoryFields';
 import React, { Component } from "react";
 import axios from "axios";
 import { Button, ButtonGroup, DropdownButton, FormControl, MenuItem, Modal } from "react-bootstrap";
@@ -148,6 +149,8 @@ export function automationAddNodeMenuItems(hasEmails, hasLists) {
 }
 
 export function automationConditionItemTypeLabel(type) {
+  if (type === 'clicked_any_marketing_email') return 'Has clicked a link in any email';
+  if (type === 'not_clicked_any_marketing_email') return "Hasn't clicked a link in any email";
   if (type === 'clicked_any_automation_email') return 'Clicked any automation email';
   if (type === 'not_clicked_any_automation_email') return 'No automation email clicks';
   if (type === 'has_tag') {
@@ -172,6 +175,7 @@ export function automationConditionItemTypeLabel(type) {
 }
 
 export function createAutomationConditionItem(type, options) {
+  if (clickHistoryTypes.includes(type)) return {type};
   if (['clicked_any_automation_email','not_clicked_any_automation_email'].includes(type)) return {type};
   const opts = options || {};
   const emails = opts.emails || [];
@@ -224,6 +228,7 @@ function durationSummary(duration, releaseDays) {
 }
 
 function conditionItemSummary(item, options) {
+  if (clickHistoryTypes.includes(item.type)) return automationConditionItemTypeLabel(item.type) + ' ' + clickHistoryWindowSummary(item.lookback);
   if (['clicked_any_automation_email','not_clicked_any_automation_email'].includes(item.type)) return automationConditionItemTypeLabel(item.type) + ' (current enrolment)';
   const opts = options || {};
   const emailOptions = automationEmailOptions(opts.emails || []);
@@ -1789,7 +1794,7 @@ class AutomationWorkflowEditor extends Component {
               value={item.type || 'has_tag'}
               onChange={this.conditionItemTypeChange.bind(this, index, itemIndex)}
             >
-              {['has_tag', 'missing_tag', 'in_list', 'not_in_list', 'opened_email', 'not_opened_email', 'clicked_email', 'not_clicked_email','clicked_any_automation_email','not_clicked_any_automation_email']
+              {['has_tag', 'missing_tag', 'in_list', 'not_in_list', 'opened_email', 'not_opened_email', 'clicked_email', 'not_clicked_email','clicked_any_automation_email','not_clicked_any_automation_email', ...clickHistoryTypes]
                 .map(type => ({type, label: automationConditionItemTypeLabel(type)}))
                 .sort((a, b) => a.label.localeCompare(b.label))
                 .map(option => <option key={option.type} value={option.type}>{option.label}</option>)}
@@ -1813,6 +1818,8 @@ class AutomationWorkflowEditor extends Component {
   }
 
   renderConditionItemFields(index, itemIndex, item, emailOptions, listOptions, clickMatch, discoveredLinks, selectedDiscoveredLink) {
+    if (clickHistoryTypes.includes(item.type)) return <EmailClickHistoryFields id={'condition-history-' + index + '-' + itemIndex}
+      value={item.lookback} onChange={value => this.conditionItemChange(index, itemIndex, {target: {id: 'lookback', value}})} />;
     if (['clicked_any_automation_email','not_clicked_any_automation_email'].includes(item.type)) return <p className="help-block">Checks recorded link clicks in any email during this contact’s current enrolment in this automation. Earlier enrolments and other automations are excluded.</p>;
     if (item.type === 'has_tag' || item.type === 'missing_tag') {
       return <AutomationTagsField id={'condition-tags-' + index + '-' + itemIndex}
@@ -2038,7 +2045,7 @@ class AutomationWorkflowEditor extends Component {
       const items = (node.condition || {}).items || [];
       if (!items.length) return 'Add at least one condition.';
       for (const item of items) {
-        let error = '';
+        let error = clickHistoryTypes.includes(item.type) ? clickHistoryWindowError(item.lookback) : '';
         if (item.type === 'has_tag' || item.type === 'missing_tag') error = automationTagsError(item.tags || [item.tag || '']);
         if (item.type === 'in_list' || item.type === 'not_in_list') {
           const ids = item.list_ids || (item.list_id ? [item.list_id] : []);
