@@ -113,6 +113,80 @@ class TestReplies(test_base.TestBase):
             self.inbound(address,enrol['contact_email']);self.inbound(address,enrol['contact_email']);self.assertEqual(send.call_count,1)
         self.assertEqual(self.db.single("select data->>'forward_status' from automation_replies where cid=%s",self.cid),'uncertain')
         self.assertEqual(self.db.single("select count(*) from automation_email_events where cid=%s and event_type='reply'",self.cid),1)
+    def test_reply_path_hands_off_then_followup_reply_grants_welcome_once(self):
+        welcome = 'received_welcome_sequence'
+        wait = {'id':'wait','type':'wait_duration','label':'Wait','duration':{'days':2,'hours':0,'minutes':0}}
+        followup = self.create([wait, {'id':'normal','type':'add_tag','label':'Normal reminder','draft_tag':'normal_reminder'},
+            self.end(), {'id':'replyDone','type':'add_tag','label':'Nurture done','draft_tag':welcome}, self.end('replyEnd')])
+        self.user_patch('/api/automations/'+followup['id'],json={'stop_on_reply':True,'reply_node_id':'replyDone'})
+        followup=self.user_post('/api/automations/'+followup['id']+'/publish')
+        source = self.create([wait, {'id':'normal','type':'add_tag','label':'Normal reminder','draft_tag':'old_reminder'},
+            self.end(), {'id':'handoff','type':'enrol_automation','label':'Follow up','automation_id':followup['id']},self.end('replyEnd')])
+        self.user_patch('/api/automations/'+source['id'],json={'stop_on_reply':True,'reply_node_id':'handoff'})
+        source=self.user_post('/api/automations/'+source['id']+'/publish')
+        source,enrol,email,address=self.route(doc=source)
+        self.step(source,enrol)
+        with patch.object(m,'smtp_forward',return_value='accepted'):
+            self.inbound(address,enrol['contact_email'],{'MessageID':'<nurture@example.invalid>'})
+            self.assertEqual(self.state(enrol)['current_node_id'],'handoff')
+            self.step(source,enrol);self.step(source,enrol)
+            target=a._enrolment_obj(self.db.row('select id,cid,automation_id,contact_id,contact_email,data from automation_enrolments where cid=%s and automation_id=%s',self.cid,followup['id']))
+            self.assertFalse(a._contact_has_tag(self.db,self.cid,enrol['contact_id'],welcome))
+            self.assertFalse(a._contact_has_tag(self.db,self.cid,enrol['contact_id'],'old_reminder'))
+            self.step(followup,target)
+            _,_,_,second=self.route(doc=followup,enrol=target)
+            self.inbound(second,target['contact_email'],{'MessageID':'<followup@example.invalid>'})
+            self.assertEqual(self.state(target)['current_node_id'],'replyDone')
+            self.step(followup,target);self.step(followup,target)
+            self.inbound(second,target['contact_email'],{'MessageID':'<followup@example.invalid>'})
+        self.assertEqual(self.state(enrol)['status'],'exited')
+        self.assertEqual(self.state(target)['status'],'exited')
+        self.assertTrue(a._contact_has_tag(self.db,self.cid,enrol['contact_id'],welcome))
+        self.assertFalse(a._contact_has_tag(self.db,self.cid,enrol['contact_id'],'normal_reminder'))
+        self.assertEqual(self.db.single('select count(*) from automation_enrolments where cid=%s and automation_id=%s',self.cid,followup['id']),1)
+
+    def test_reply_path_is_validated_and_claim_owner_redirects_after_acknowledgement(self):
+        from api import automation_exit_rules as exits
+        doc=self.create([{'id':'wait','type':'wait_duration','label':'Wait','duration':{'days':2,'hours':0,'minutes':0}},self.end(),
+            {'id':'replyDone','type':'add_tag','label':'Done','draft_tag':'received_welcome_sequence'},self.end('replyEnd')])
+        self.user_patch('/api/automations/'+doc['id'],json={'stop_on_reply':True,'reply_node_id':'missing'})
+        self.assertEqual(self.simulate_post('/api/automations/'+doc['id']+'/publish',headers=self.headers()).status_code,400)
+        self.user_patch('/api/automations/'+doc['id'],json={'reply_node_id':'replyDone'})
+        doc=self.user_post('/api/automations/'+doc['id']+'/publish')
+        doc,enrol,email,address=self.route(doc=doc)
+        token=shortuuid.uuid()
+        self.db.execute('update automation_enrolments set data=data||%s where id=%s',{'status':'running','running_status':'ready','claim_token':token},enrol['id'])
+        with patch.object(m,'smtp_forward',return_value='accepted'):self.inbound(address,enrol['contact_email'])
+        self.assertEqual(self.state(enrol)['claim_token'],token)
+        self.assertEqual(self.state(enrol)['pending_rule_exit']['reply_node_id'],'replyDone')
+        exits.finish_claim(self.db,self.cid,doc['id'],enrol['id'],token,{'status':'ready','current_node_id':'end'})
+        self.assertEqual(self.state(enrol)['current_node_id'],'replyDone')
+        self.step(doc,enrol);self.step(doc,enrol)
+        self.assertTrue(a._contact_has_tag(self.db,self.cid,enrol['contact_id'],'received_welcome_sequence'))
+
+    def test_reply_path_preserves_pause_and_never_overrides_unsubscribe(self):
+        from api.events import persist_marketing_unsubscribe
+        for paused in (True, False):
+            doc=self.create([{'id':'wait','type':'wait_duration','label':'Wait','duration':{'days':2,'hours':0,'minutes':0}},self.end(),
+                {'id':'done','type':'add_tag','label':'Done','draft_tag':'received_welcome_sequence'},self.end('replyEnd')])
+            self.user_patch('/api/automations/'+doc['id'],json={'stop_on_reply':True,'reply_node_id':'done'})
+            doc=self.user_post('/api/automations/'+doc['id']+'/publish')
+            doc,enrol,email,address=self.route(doc=doc)
+            self.step(doc,enrol)
+            if paused:self.user_post('/api/automations/'+doc['id']+'/pause')
+            with patch.object(m,'smtp_forward',return_value='accepted'):
+                self.inbound(address,enrol['contact_email'],{'MessageID':'<pause-'+enrol['id']+'@example.invalid>'})
+            self.assertEqual(self.state(enrol)['status'],'paused_ready' if paused else 'ready')
+            self.assertFalse(a._contact_has_tag(self.db,self.cid,enrol['contact_id'],'received_welcome_sequence'))
+            if paused:
+                self.user_post('/api/automations/'+doc['id']+'/resume')
+                self.step(doc,enrol)
+                self.assertTrue(a._contact_has_tag(self.db,self.cid,enrol['contact_id'],'received_welcome_sequence'))
+            else:
+                with self.db.transaction():persist_marketing_unsubscribe(self.db,self.cid,enrol['contact_email'],'owned-test')
+                self.assertEqual(self.state(enrol)['status'],'exited')
+                self.assertFalse(a._contact_has_tag(self.db,self.cid,enrol['contact_id'],'received_welcome_sequence'))
+
     def test_postmark_is_not_tracked_even_without_reply_connection(self):
         doc=self.create();enrol=self.enrol(doc);self.db.execute('delete from automation_reply_settings where cid=%s',self.cid)
         self.assertEqual(r.route_reply(self.db,self.cid,doc,{'track_replies':True},enrol,{'delivery_service':'postmark'},'run','owner@example.invalid','Owner <owner@example.invalid>'),'owner@example.invalid')

@@ -14,7 +14,7 @@ function stableJSON(value) {
 }
 
 function inputIdentity(data) {
-  return stableJSON({name: data.name, entry: data.entry, reentry: data.reentry || 'once', draft: data.draft, exit_rules: data.exit_rules || []});
+  return stableJSON({name: data.name, entry: data.entry, reentry: data.reentry || 'once', draft: data.draft, exit_rules: data.exit_rules || [], stop_on_reply: !!data.stop_on_reply, reply_stop_sources: data.reply_stop_sources || [], reply_node_id: data.reply_node_id || null});
 }
 
 function errorText(error, fallback) {

@@ -1,6 +1,7 @@
 import _ from 'underscore';
 
 import {
+  automationEmailUsage,
   automationEnrolmentAction,
   filterAutomationHistoryContacts,
   automationHistoryContacts,
@@ -1283,5 +1284,17 @@ describe('automation enrolment display helpers', () => {
     expect(log).toContain('tag=second-pass');
     expect(log).toContain('revision=4');
     expect(log).not.toContain('pass-1');
+  });
+});
+
+
+describe('automation email usage groups', () => {
+  it('keeps draft-only and live-only references used while identifying old unused emails', () => {
+    const emails = [{id:'draft'}, {id:'live'}, {id:'condition'}, {id:'legacy'}, {id:'unused'}];
+    const data = {draft:{nodes:[{automation_email_id:'draft'}, {automation_email_id:'draft'}, {type:'if_conditions',condition:{items:[{automation_email_id:'condition'}]}}, {email_id:'legacy'}]}, published:{nodes:[{automation_email_id:'live'}]}};
+    const groups = automationEmailUsage(data, emails);
+    expect(groups[0].emails.map(email => email.id)).toEqual(['draft','live','condition','legacy']);
+    expect(groups[1].emails.map(email => email.id)).toEqual(['unused']);
+    expect(automationEmailUsage({}, emails)[1].emails).toEqual(emails);
   });
 });

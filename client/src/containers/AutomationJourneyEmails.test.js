@@ -30,7 +30,8 @@ it('groups row actions in one named menu and escapes authored names',async()=>{
  expect(root.querySelector('.automation-journey-email-content h4').textContent).toBe('Welcome <email>');
  expect(root.querySelector('.automation-journey-email-content img')).toBe(null);
  expect(root.querySelector('summary').textContent).toBe('Automation emails');
- expect(root.querySelector('[role="list"]').getAttribute('aria-label')).toBe('Automation emails');
+ expect(Array.from(root.querySelectorAll('.automation-journey-email-list')).map(e=>e.getAttribute('aria-label'))).toEqual(['Used automation emails','Not used automation emails']);
+ expect(root.querySelector('section[aria-label="Not used automation emails"] .automation-journey-email-content h4').textContent).toBe('Welcome <email>');
  action('Edit');await tick();expect(history.push).toHaveBeenCalledWith('/automations/test/emails/welcome');
 });
 it('persists edited nodes and waits for success before opening an automation email',async()=>{

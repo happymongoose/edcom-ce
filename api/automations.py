@@ -966,6 +966,7 @@ AUTOMATION_PATCH_SCHEMA = {
         "organisation_tags": ORGANISATION_TAGS_SCHEMA,
         "stop_on_reply": {"type": "boolean"},
         "reply_stop_sources": {"type": "array", "maxItems": 100, "uniqueItems": True, "items": NODE_ID_SCHEMA},
+        "reply_node_id": {"anyOf": [NODE_ID_SCHEMA, {"type": "null"}]},
         "draft": DRAFT_SCHEMA,
     },
     "additionalProperties": False,
@@ -1881,7 +1882,7 @@ def _automation_publish_inputs(automation: JsonObj) -> JsonObj:
         "reentry": automation.get("reentry", "once"),
         "draft": automation.get("draft"),
     }
-    for field in ('stop_on_reply', 'reply_stop_sources'):
+    for field in ('stop_on_reply', 'reply_stop_sources', 'reply_node_id'):
         if field in automation:
             inputs[field] = copy.deepcopy(automation[field])
     # Absent and explicitly empty rules both mean disabled. Preserve the review
@@ -1932,6 +1933,8 @@ def _published_snapshot(db: DB, automation: JsonObj) -> JsonObj:
     _validate_unique_node_ids(nodes, "Automation publish validation failed")
     node_positions = {node.get("id"): index for index, node in enumerate(nodes)}
     node_ids = set(node_positions.keys())
+    if inputs.get('stop_on_reply') and inputs.get('reply_node_id') and inputs['reply_node_id'] not in node_ids:
+        _validation_error('The reply path must start at a step in this automation.')
     for index, node in enumerate(nodes):
         if not node.get("id"):
             _validation_error("Every automation node must have a stable ID.")
@@ -2041,7 +2044,8 @@ def _published_snapshot(db: DB, automation: JsonObj) -> JsonObj:
         "entry": copy.deepcopy(entry),
         "reentry": reentry,
         "nodes": copy.deepcopy(nodes),
-        **({'stop_on_reply': True, 'reply_stop_sources': inputs.get('reply_stop_sources', [])} if inputs.get('stop_on_reply') else {}),
+        **({'stop_on_reply': True, 'reply_stop_sources': inputs.get('reply_stop_sources', []),
+            **({'reply_node_id': inputs['reply_node_id']} if inputs.get('reply_node_id') else {})} if inputs.get('stop_on_reply') else {}),
         **({'email_draft_revision':inputs.get('email_draft_revision',0)} if automation.get('email_drafts_enabled') is True else {}),
         **({"exit_rules": _prepare_exit_rules(inputs["exit_rules"])} if inputs.get("exit_rules") else {}),
     }
@@ -3710,7 +3714,7 @@ class AutomationDuplicate(object):
         while db.single("select id from automations where cid=%s and data->>'name'=%s", cid, clone_name()):
             number += 1
         new_id = shortuuid.uuid()
-        document = {key: copy.deepcopy(source[key]) for key in ('entry', 'reentry', 'exit_rules', 'organisation_tags', 'stop_on_reply', 'reply_stop_sources') if key in source}
+        document = {key: copy.deepcopy(source[key]) for key in ('entry', 'reentry', 'exit_rules', 'organisation_tags', 'stop_on_reply', 'reply_stop_sources', 'reply_node_id') if key in source}
         document['name'] = clone_name()
         workflow = source.get('draft')
         if workflow is None:

@@ -22,7 +22,7 @@ import { canViewAutomationDiagnostics } from "../utils/automationDiagnostics";
 import AutomationPublishReview from "./AutomationPublishReview";
 import AutomationExitRules from "./AutomationExitRules";
 import AutomationSaveReminder, {shouldRemindAfterSave} from './AutomationSaveReminder';
-import AutomationWorkflowEditor, { automationEditorTypeLabel, automationListOptions } from "./AutomationWorkflowEditor";
+import AutomationWorkflowEditor, { automationEditorTypeLabel, automationListOptions, automationNodeTargetOptions } from "./AutomationWorkflowEditor";
 import {automationTags} from './AutomationTagsField';
 import {pendingRemovalContactCount} from './automationPendingRemovals';
 
@@ -156,11 +156,21 @@ function patchPayload(data) {
     ...(data.exit_rules !== undefined ? {exit_rules: data.exit_rules} : {}),
     ...(data.stop_on_reply !== undefined ? {stop_on_reply: !!data.stop_on_reply} : {}),
     ...(data.reply_stop_sources !== undefined ? {reply_stop_sources: data.reply_stop_sources} : {}),
+    ...(data.reply_node_id !== undefined ? {reply_node_id: data.reply_node_id || null} : {}),
     draft: {
       nodes: data.draft.nodes,
       ...(data.draft.moves ? {moves: data.draft.moves} : {}),
     },
   };
+}
+
+export function automationEmailUsage(data = {}, emails = []) {
+  const referenced = new Set([].concat((data.draft || {}).nodes || [], (data.published || {}).nodes || [])
+    .reduce((ids, node) => ids.concat([node.automation_email_id, node.email_id], node.type === 'if_conditions' ? ((node.condition || {}).items || []).map(item => item.automation_email_id) : []), []).filter(Boolean));
+  return [
+    {name: 'Used', description: 'Referenced by the draft or published workflow.', emails: emails.filter(email => referenced.has(email.id))},
+    {name: 'Not used', description: 'Not referenced by the draft or published workflow. Save draft changes before deleting an email you have just removed from a step.', emails: emails.filter(email => !referenced.has(email.id))},
+  ];
 }
 
 export function canReEnrolAutomation(data) {
@@ -1501,6 +1511,7 @@ class Automation extends Component {
 
   renderEmails() {
     const emails = this.props.emails || [];
+    const groups = automationEmailUsage(this.props.data, emails);
     const busy = !!(this.props.isSaving || this.state.isCreatingEmail || this.state.deletingEmailId || this.state.duplicatingEmailId || this.state.copyingEmailSourceId || this.state.emailToDelete);
 
     return (
@@ -1537,9 +1548,14 @@ class Automation extends Component {
         </Modal>
         {
           emails.length ?
-            <div className="automation-journey-email-list" role="list" aria-label="Automation emails">
+            <div>
+            {groups.map(group => <section key={group.name} aria-label={group.name + ' automation emails'}>
+              <h4>{group.name} ({group.emails.length})</h4>
+              <p className="help-block">{group.description}</p>
+              {!group.emails.length && <p>No {group.name.toLowerCase()} emails.</p>}
+              <div className="automation-journey-email-list" role="list" aria-label={group.name + ' automation emails'}>
               {
-                _.map(emails, email =>
+                _.map(group.emails, email =>
                   <div key={email.id} className="automation-journey-email-row" role="listitem">
                     <div className="automation-journey-email-content">
                       <h4>{email.name}</h4>
@@ -1552,12 +1568,14 @@ class Automation extends Component {
                         <MenuItem onClick={this.editEmail.bind(this, email)}>Edit</MenuItem>
                         <MenuItem onClick={this.duplicateEmail.bind(this, email)}>Duplicate</MenuItem>
                         <MenuItem divider />
-                        <MenuItem onClick={this.requestDeleteEmail.bind(this, email)}>Delete</MenuItem>
+                        <MenuItem disabled={group.name === 'Used'} title={group.name === 'Used' ? 'Remove references from the draft and published workflow before deleting.' : undefined} onClick={this.requestDeleteEmail.bind(this, email)}>Delete</MenuItem>
                       </DropdownButton>
                     </div>
                   </div>
                 )
               }
+              </div>
+            </section>)}
             </div>
           :
             <div className="text-center space-top-sm">
@@ -2169,6 +2187,11 @@ class Automation extends Component {
                   multiple obj={{reply_stop_sources: data.reply_stop_sources || []}}
                   options={(this.props.automations || []).filter(item => item.id !== this.props.id).map(item => ({id: item.id, name: item.name}))}
                   onChange={event => this.props.update({reply_stop_sources: {$set: Array.from(event.target.options).filter(option => option.selected).map(option => option.value)}})} />}
+                {data.stop_on_reply && <SelectLabel id="reply_node_id" label="After a reply, continue at (optional)"
+                  obj={{reply_node_id: data.reply_node_id || ''}}
+                  options={[{id: '', name: 'Stop immediately'}, ...automationNodeTargetOptions(data.draft.nodes, {})]}
+                  onChange={event => this.props.update({reply_node_id: {$set: event.target.value || null}})} />}
+                {data.stop_on_reply && <p className="help-block">Choose a separate reply path to enrol in a follow-up or add a completion tag, then exit. The normal path is skipped. Reply handling runs once per enrolment; automatic replies are ignored.</p>}
               </div>
               <AutomationExitRules value={data.exit_rules || []} lists={this.listOptions()} tags={this.tagData()}
                 disabled={this.state.isPublishing || this.props.isSaving}

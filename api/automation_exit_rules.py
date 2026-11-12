@@ -39,6 +39,13 @@ def reason(automation, previous, match, source, **extra):
 
 def exit_patch(previous, metadata):
     from . import automations as a
+    if metadata.get('rule_type') == 'replied' and metadata.get('reply_node_id'):
+        paused = previous.get('status', '').startswith('paused_')
+        return {**a._claim_clear_patch(), **a._retry_clear_patch(),
+            'status': 'paused_ready' if paused else 'ready', 'modified': a._utc_now(),
+            'current_node_id': metadata['reply_node_id'], 'wake_at': None, 'wait': None,
+            'paused_at': previous.get('paused_at') if paused else None,
+            'pending_rule_exit': None, 'subject_gate': None, 'reply_path': metadata}
     return {**a._claim_clear_patch(), **a._retry_clear_patch(),
         "status": "exited", "modified": a._utc_now(), "wake_at": None, "wait": None,
         "paused_at": None, "resumed_at": None, "pending_rule_exit": None, "subject_gate": None,

@@ -62,7 +62,7 @@ def has_reply(db, cid, automation_id, enrolment, email_id=None):
 
 
 def stop_match(db, cid, automation_id, previous, published):
-    if not previous or not (published or {}).get('stop_on_reply'):
+    if not previous or previous.get('reply_path') or not (published or {}).get('stop_on_reply'):
         return None
     sources = list(dict.fromkeys([automation_id] + published.get('reply_stop_sources', [])))
     row = db.row('''select p.id,r.email_id,r.data->>'email_name' from automation_replies p
@@ -71,7 +71,8 @@ def stop_match(db, cid, automation_id, previous, published):
         and p.received_at >= %s::timestamptz and (r.automation_id<>%s or r.enrolment_id=%s)
         order by p.received_at,p.id limit 1''', cid, previous['contact_id'], sources,
         previous.get('created') or stamp(), automation_id, previous['id'])
-    return {'rule_type': 'replied', 'reply_id': row[0], 'automation_email_id': row[1], 'email_name': row[2]} if row else None
+    return {'rule_type': 'replied', 'reply_id': row[0], 'automation_email_id': row[1], 'email_name': row[2],
+        **({'reply_node_id': published['reply_node_id']} if published.get('reply_node_id') else {})} if row else None
 
 
 def apply_reply(db, cid, ident, route, incoming):
