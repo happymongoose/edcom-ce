@@ -1,0 +1,303 @@
+[
+  {
+    "id": "step-1",
+    "type": "wait_duration",
+    "label": "Fixture step 1",
+    "duration": {
+      "days": 1,
+      "hours": 0,
+      "minutes": 0
+    },
+    "release_days": {
+      "days": "weekday",
+      "timezone": "Europe/London"
+    }
+  },
+  {
+    "id": "step-2",
+    "type": "wait_calendar",
+    "label": "Fixture step 2",
+    "wait_calendar": {
+      "days": "weekday",
+      "time": "",
+      "version": 2,
+      "timezone": "Europe/London"
+    }
+  },
+  {
+    "id": "step-3",
+    "type": "if_conditions",
+    "label": "Fixture step 3",
+    "no_node_id": "step-14",
+    "yes_node_id": "step-4",
+    "condition": {
+      "mode": "all",
+      "items": [
+        {
+          "type": "has_tag",
+          "tags": [
+            "member"
+          ]
+        }
+      ]
+    }
+  },
+  {
+    "id": "step-4",
+    "type": "wait_duration",
+    "label": "Fixture step 4",
+    "duration": {
+      "days": 1,
+      "hours": 0,
+      "minutes": 0
+    }
+  },
+  {
+    "id": "step-5",
+    "type": "wait_calendar",
+    "label": "Fixture step 5",
+    "wait_calendar": {
+      "days": "weekday",
+      "time": "",
+      "version": 2,
+      "timezone": "Europe/London"
+    }
+  },
+  {
+    "id": "step-6",
+    "type": "if_conditions",
+    "label": "Fixture step 6",
+    "no_node_id": "step-9",
+    "yes_node_id": "step-7",
+    "condition": {
+      "mode": "all",
+      "items": [
+        {
+          "type": "has_tag",
+          "tags": [
+            "role-a"
+          ]
+        }
+      ]
+    }
+  },
+  {
+    "id": "step-7",
+    "type": "enrol_automation",
+    "label": "Fixture step 7",
+    "automation_id": "target-6"
+  },
+  {
+    "id": "step-8",
+    "type": "exit",
+    "label": "Fixture step 8"
+  },
+  {
+    "id": "step-9",
+    "type": "if_conditions",
+    "label": "Fixture step 9",
+    "no_node_id": "step-12",
+    "yes_node_id": "step-10",
+    "condition": {
+      "mode": "all",
+      "items": [
+        {
+          "type": "has_tag",
+          "tags": [
+            "member"
+          ]
+        }
+      ]
+    }
+  },
+  {
+    "id": "step-10",
+    "type": "enrol_automation",
+    "label": "Fixture step 10",
+    "automation_id": "target-9"
+  },
+  {
+    "id": "step-11",
+    "type": "exit",
+    "label": "Fixture step 11"
+  },
+  {
+    "id": "step-12",
+    "type": "enrol_automation",
+    "label": "Fixture step 12",
+    "automation_id": "target-11"
+  },
+  {
+    "id": "step-13",
+    "type": "exit",
+    "label": "Fixture step 13"
+  },
+  {
+    "id": "step-14",
+    "type": "send_postmark",
+    "label": "Fixture step 14",
+    "automation_email_id": "fixture-email"
+  },
+  {
+    "id": "step-15",
+    "type": "wait_duration",
+    "label": "Fixture step 15",
+    "duration": {
+      "days": 2,
+      "hours": 0,
+      "minutes": 0
+    },
+    "release_days": {
+      "days": "weekday",
+      "timezone": "Europe/London"
+    }
+  },
+  {
+    "id": "step-16",
+    "type": "if_conditions",
+    "label": "Fixture step 16",
+    "no_node_id": "step-18",
+    "yes_node_id": "step-17",
+    "condition": {
+      "mode": "all",
+      "items": [
+        {
+          "type": "has_tag",
+          "tags": [
+            "member"
+          ]
+        }
+      ]
+    }
+  },
+  {
+    "id": "step-17",
+    "type": "go_to",
+    "label": "Fixture step 17",
+    "target_node_id": "step-6"
+  },
+  {
+    "id": "step-18",
+    "type": "wait_duration",
+    "label": "Fixture step 18",
+    "duration": {
+      "days": 2,
+      "hours": 0,
+      "minutes": 0
+    },
+    "release_days": {
+      "days": "weekday",
+      "timezone": "Europe/London"
+    }
+  },
+  {
+    "id": "step-19",
+    "type": "if_conditions",
+    "label": "Fixture step 19",
+    "no_node_id": "step-21",
+    "yes_node_id": "step-20",
+    "condition": {
+      "mode": "all",
+      "items": [
+        {
+          "type": "has_tag",
+          "tags": [
+            "member"
+          ]
+        }
+      ]
+    }
+  },
+  {
+    "id": "step-20",
+    "type": "go_to",
+    "label": "Fixture step 20",
+    "target_node_id": "step-6"
+  },
+  {
+    "id": "step-21",
+    "type": "wait_duration",
+    "label": "Fixture step 21",
+    "duration": {
+      "days": 2,
+      "hours": 0,
+      "minutes": 0
+    },
+    "release_days": {
+      "days": "weekday",
+      "timezone": "Europe/London"
+    }
+  },
+  {
+    "id": "step-22",
+    "type": "if_conditions",
+    "label": "Fixture step 22",
+    "no_node_id": "step-24",
+    "yes_node_id": "step-23",
+    "condition": {
+      "mode": "all",
+      "items": [
+        {
+          "type": "has_tag",
+          "tags": [
+            "member"
+          ]
+        }
+      ]
+    }
+  },
+  {
+    "id": "step-23",
+    "type": "go_to",
+    "label": "Fixture step 23",
+    "target_node_id": "step-6"
+  },
+  {
+    "id": "step-24",
+    "type": "wait_duration",
+    "label": "Fixture step 24",
+    "duration": {
+      "days": 3,
+      "hours": 0,
+      "minutes": 0
+    },
+    "release_days": {
+      "days": "weekday",
+      "timezone": "Europe/London"
+    }
+  },
+  {
+    "id": "step-25",
+    "type": "if_conditions",
+    "label": "Fixture step 25",
+    "no_node_id": "step-27",
+    "yes_node_id": "step-26",
+    "condition": {
+      "mode": "all",
+      "items": [
+        {
+          "type": "has_tag",
+          "tags": [
+            "member"
+          ]
+        }
+      ]
+    }
+  },
+  {
+    "id": "step-26",
+    "type": "go_to",
+    "label": "Fixture step 26",
+    "target_node_id": "step-6"
+  },
+  {
+    "id": "step-27",
+    "type": "unsubscribe_contact",
+    "label": "Fixture step 27"
+  },
+  {
+    "id": "step-28",
+    "type": "exit",
+    "label": "Fixture step 28"
+  }
+]

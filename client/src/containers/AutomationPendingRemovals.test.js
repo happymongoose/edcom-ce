@@ -4,7 +4,7 @@ import TestUtils from 'react-dom/test-utils';
 import axios from 'axios';
 import Automation from './Automation';
 import AutomationWorkflowEditor, {automationWorkflowPreviewFlow} from './AutomationWorkflowEditor';
-import pendingRemovals from './automationPendingRemovals';
+import pendingRemovals, {pendingRemovalContactCount} from './automationPendingRemovals';
 
 jest.mock('../utils/notify', () => ({show: jest.fn()}));
 jest.mock('axios', () => ({get: jest.fn(), patch: jest.fn(), post: jest.fn()}));
@@ -78,13 +78,13 @@ it('shows the occupied published card inline immediately, with the exact View li
   expect(editor.nodeTargetOptions(owner.state.data.draft.nodes[0]).some(option => option.id === 'a')).toBe(false);
 });
 it('keeps consecutive cards in published order and distinguishes identical labels', async () => {
-  await mount(); removeFirst(); removeFirst();
+  summary = {nodes: {a: 1, b: 2}}; await mount(); removeFirst(); removeFirst();
   expect(cards().map(card => card.getAttribute('data-node-id'))).toEqual(['a', 'b']);
   expect(cards()[1].textContent).toContain('Published step 2 · Wait');
-  expect(cards()[1].textContent).toContain('0 live contacts');
+  expect(cards()[1].textContent).toContain('2 live contacts');
 });
 it('uses a labelled fallback after neighbours reverse, while survivors keep canonical order and counts', async () => {
-  await mount(); owner.updateData({draft: {nodes: {$set: [nodes()[2], nodes()[0]]}}});
+  summary = {nodes: {a: 1, b: 1}}; await mount(); owner.updateData({draft: {nodes: {$set: [nodes()[2], nodes()[0]]}}});
   expect(container.querySelector('[aria-label="Other pending removals"]')).not.toBe(null);
   expect(cards()[0].getAttribute('data-node-id')).toBe('b');
   expect(owner.state.data.draft.nodes.map(node => node.id)).toEqual(['exit', 'a']);
@@ -103,10 +103,32 @@ it('removes the pending designation when the ID returns and never marks a remove
     expect(cards()[0].textContent).not.toContain('0 live'); expect(cards()[0].querySelector('a').getAttribute('href')).toContain('node_id=a');
   });
 });
-it('keeps zero-count removals visible with a usable View link', async () => {
+['wait_duration', 'wait_calendar'].forEach(type => it('omits a confirmed empty ' + type + ' warning in list and graph views', async () => {
+  if (type === 'wait_calendar') {
+    const calendar = {id: 'a', type, label: 'Weekday wait', wait_calendar: {days: 'weekday', time: '', timezone: 'UTC'}};
+    stored.draft.nodes[0] = calendar; stored.published.nodes[0] = clone(calendar);
+  }
   summary = {nodes: {}}; await mount(); removeFirst();
-  expect(cards()[0].textContent).toContain('0 live contacts');
-  expect(cards()[0].querySelector('a').getAttribute('disabled')).toBe(null);
+  expect(cards().length).toBe(0);
+  expect(owner.state.data.draft.nodes.map(node => node.id)).toEqual(['b', 'exit']);
+  TestUtils.Simulate.click(button(container, 'Visual preview'));
+  expect(container.querySelector('.automation-pending-annotations')).toBe(null);
+  expect(container.querySelector('.automation-workflow-visual-preview-narrow-message').textContent).not.toContain('pending removal');
+  expect(stored.published.nodes.some(node => node.id === 'a')).toBe(true);
+  expect(axios.post).not.toHaveBeenCalled(); expect(axios.patch).not.toHaveBeenCalled();
+}));
+it('restores the warning if a previously empty published wait gains contacts', async () => {
+  summary = {nodes: {a: 0}}; await mount(); removeFirst(); expect(cards().length).toBe(0);
+  summary = {nodes: {a: 2}}; await owner.reloadData();
+  // Reload restores the saved draft; remove locally again against fresh counts.
+  removeFirst(); expect(cards()[0].textContent).toContain('2 live contacts');
+});
+it('validates authoritative counts without treating unavailable or malformed values as zero', () => {
+  [undefined, {}, {nodes: []}, {nodes: null}, ...[null, '0', -1, NaN, Infinity].map(a => ({nodes: {a}}))]
+    .forEach(value => expect(pendingRemovalContactCount({id: 'a'}, value)).toBe(null));
+  expect(pendingRemovalContactCount({id: 'a'}, {nodes: {}})).toBe(0);
+  expect(pendingRemovalContactCount({id: 'a'}, {nodes: {a: 0}})).toBe(0);
+  expect(pendingRemovalContactCount({id: 'a'}, {nodes: {a: 3}})).toBe(3);
 });
 it('shows visual annotations outside the unchanged draft graph, then remains visible in Edit list', async () => {
   await mount(); removeFirst(); const before = automationWorkflowPreviewFlow(owner.state.data.draft.nodes);
@@ -125,7 +147,7 @@ it('attaches removals to their saved anchor in an additional path', async () => 
   expect(cards().length).toBe(1);
 });
 it('keeps removals discoverable when the draft is empty or the preview is unavailable on narrow screens', async () => {
-  await mount(); removeFirst(); TestUtils.Simulate.click(button(container, 'Visual preview'));
+  summary = {nodes: {a: 1, b: 1}}; await mount(); removeFirst(); TestUtils.Simulate.click(button(container, 'Visual preview'));
   expect(container.querySelector('.automation-workflow-visual-preview-narrow-message').textContent).toContain('1 pending removal still live');
   TestUtils.Simulate.click(button(container, 'View pending removals in Edit list')); expect(cards().length).toBe(1);
   owner.updateData({draft: {nodes: {$set: []}}}); TestUtils.Simulate.click(button(container, 'Visual preview'));

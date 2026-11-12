@@ -2223,12 +2223,17 @@ class AutomationWorkflowEditor extends Component {
     );
   }
 
-  renderPendingCard(record) {
+  renderPendingConnector(key) {
+    return <div key={key} className="automation-pending-removal-connector" aria-hidden="true"
+      style={{height: 20, width: 2, margin: '0 auto', background: '#cfd8e6'}} />;
+  }
+
+  renderPendingCard(record, visual = false) {
     const node = record.node;
-    return <aside key={node.id} className="automation-pending-removal" data-node-id={node.id}
+    return <aside key={visual ? 'pending-card-' + node.id : node.id} className="automation-pending-removal" data-node-id={node.id}
       aria-label={'Pending removal: published step ' + record.publishedStep}
       style={{background: '#f4f5f6', border: '1px dashed #89939f', borderRadius: '6px',
-        color: '#374151', padding: '14px 16px', margin: '12px 0', display: 'flex',
+        color: '#374151', padding: '14px 16px', margin: visual ? '0' : '12px 0', display: 'flex',
         alignItems: 'center', justifyContent: 'space-between', gap: '12px', flexWrap: 'wrap'}}>
       <div style={{flex: '1 1 240px', minWidth: 0}}>
         <div style={{display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap',
@@ -2799,7 +2804,7 @@ class AutomationWorkflowEditor extends Component {
       rendered = this.renderPreviewReferenceBlock(block);
     }
 
-    const path = <div>
+    const path = <div className="automation-preview-block-path">
         {rendered}
         {block.branch && this.renderPreviewBranchLanes(block.branch, opts.pendingByBlock || new Map())}
         {block.kind === 'node' && <div>
@@ -2811,15 +2816,18 @@ class AutomationWorkflowEditor extends Component {
             <div key={label}>{label}{this.renderPathInsertion('Add on ' + label + ' path', block.item.id, automationLaneField(block.item.node,label), true)}</div>)}
         </div>}
       </div>;
-    return <div key={(block.item || block.target || {}).id || block.kind + '-' + index}>
-      {opts.pending && opts.pending.length ?
-        <div style={{display: 'flex', flexWrap: 'wrap', gap: '14px', alignItems: 'flex-start'}}>
-          <div style={{flex: '1 1 280px', minWidth: 0}}>{path}</div>
-          <div className="automation-pending-annotations" style={{flex: '0 1 300px'}}>
-            <p className="help-block">Live steps near this published position · outside the draft path</p>
-            {opts.pending.map(record => this.renderPendingCard(record))}
-          </div>
-        </div> : path}
+    // Published-only annotations must not take horizontal space away from a
+    // draft node or its subtree: their widths and connectors share one axis.
+    return <div className="automation-preview-block" key={(block.item || block.target || {}).id || block.kind + '-' + index}>
+      {opts.pending && opts.pending.length > 0 &&
+        <aside className="automation-pending-annotations" role="note" style={{maxWidth: 340, margin: '0 auto'}}>
+          {opts.pending.reduce((elements, record) => elements.concat([
+            this.renderPendingConnector('pending-connector-' + record.node.id),
+            this.renderPendingCard(record, true),
+          ]), [])}
+          {this.renderPendingConnector('pending-end')}
+        </aside>}
+      {path}
     </div>;
   }
 
@@ -3078,7 +3086,9 @@ class AutomationWorkflowEditor extends Component {
     }
     const removedSteps = goToRemovals.filter(node => node.type !== 'exit');
     const removedEndings = goToRemovals.length - removedSteps.length;
-    const pending = automationPendingRemovals(this.props.publishedNodes || [], nodes);
+    const pending = automationPendingRemovals(this.props.publishedNodes || [], nodes).filter(record =>
+      !(['wait_duration', 'wait_calendar'].includes(record.node.type) && this.props.pendingNodeContactCount &&
+        this.props.pendingNodeContactCount(record.node) === 0));
     const workflowView = this.state.workflowView || 'preview';
     return (
       <EDFormBox space>

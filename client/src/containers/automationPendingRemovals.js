@@ -14,3 +14,12 @@ export default function automationPendingRemovals(publishedNodes, draftNodes) {
     return result;
   }, []);
 }
+
+// Missing keys in an authoritative node-count map mean zero. An unavailable or
+// malformed map/count must not suppress the published-step warning.
+export function pendingRemovalContactCount(node, summary) {
+  const counts = summary && summary.nodes;
+  if (!counts || typeof counts !== 'object' || Array.isArray(counts)) return null;
+  const count = Object.prototype.hasOwnProperty.call(counts, node.id) ? counts[node.id] : 0;
+  return typeof count === 'number' && Number.isFinite(count) && count >= 0 ? count : null;
+}

@@ -22,6 +22,7 @@ import AutomationExitRules from "./AutomationExitRules";
 import AutomationSaveReminder, {shouldRemindAfterSave} from './AutomationSaveReminder';
 import AutomationWorkflowEditor, { automationEditorTypeLabel, automationListOptions } from "./AutomationWorkflowEditor";
 import {automationTags} from './AutomationTagsField';
+import {pendingRemovalContactCount} from './automationPendingRemovals';
 
 import "react-select2-wrapper/css/select2.css";
 
@@ -1180,10 +1181,7 @@ class Automation extends Component {
     const data = this.props.data || {};
     const nodes = (data.draft && data.draft.nodes) || [];
     const publishedNodes = (data.published && data.published.nodes) || [];
-    const countMap = summary.nodes;
-    const available = countMap && typeof countMap === 'object' && !Array.isArray(countMap);
-    const storedCount = available && Object.prototype.hasOwnProperty.call(countMap, node.id) ? countMap[node.id] : 0;
-    const count = opts.pending ? (available && typeof storedCount === 'number' && Number.isFinite(storedCount) && storedCount >= 0 ? storedCount : null) :
+    const count = opts.pending ? pendingRemovalContactCount(node, summary) :
       automationNodeContactCount(node, nodes, publishedNodes, summary);
     const filter = automationNodeContactFilterParam(node, nodes, publishedNodes, summary);
     const href = this.impersonatedHref(
@@ -2125,6 +2123,8 @@ class Automation extends Component {
                 (data.published && data.published.nodes) || [],
                 (this.props.enrolmentsData && this.props.enrolmentsData.summary) || {}
               )}
+              pendingNodeContactCount={node => pendingRemovalContactCount(node,
+                this.props.enrolmentsData && this.props.enrolmentsData.summary)}
               renderNodeContactCount={this.renderNodeContactCount.bind(this)}
             />
               </div>
