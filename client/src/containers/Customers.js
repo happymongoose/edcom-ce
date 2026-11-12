@@ -690,14 +690,14 @@ class Customers extends Component {
                   <div className="col-xs-6">
                     <FormControl id="filter" componentClass="select" value={this.state.filter} onChange={this.handleChange} style={{width: 'auto'}}>
                       <option value="all">All</option>
-                      <option value="banned">Banned</option>
-                      <option value="nosubmit">No Approval Submitted</option>
                       <option value="waiting">Awaiting Approval</option>
+                      <option value="banned">Banned</option>
                       <option value="free">Free Trial</option>
-                      <option value="ended">Trial Ended</option>
+                      <option value="nosubmit">No Approval Submitted</option>
                       <option value="paid">Paid</option>
                       <option value="paused">Paused</option>
                       <option value="probation">Probation</option>
+                      <option value="ended">Trial Ended</option>
                     </FormControl>
                   </div>
                   <div className="col-xs-6 text-right">

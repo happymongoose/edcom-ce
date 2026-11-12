@@ -19,7 +19,7 @@ import _ from "underscore";
 import LoaderButton from "../components/LoaderButton";
 import TemplateHeader from "../components/TemplateHeader";
 import fixTag from "../utils/fixtag";
-import Select2 from "react-select2-wrapper";
+import Select2 from "../components/AlphabeticalSelect2";
 import getvalue from "../utils/getvalue";
 import Beforeunload from "react-beforeunload"
 import { Prompt } from "react-router-dom";

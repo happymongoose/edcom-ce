@@ -10,7 +10,7 @@ import ConfirmButton from "../components/ConfirmButton";
 import _ from "underscore";
 import update from "immutability-helper";
 import shortid from "shortid";
-import Select2 from "react-select2-wrapper";
+import Select2 from "./AlphabeticalSelect2";
 import fixTag from "../utils/fixtag";
 
 import "react-select2-wrapper/css/select2.css";

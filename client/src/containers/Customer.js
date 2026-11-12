@@ -10,7 +10,7 @@ import getvalue from "../utils/getvalue";
 import SaveNavbar from "../components/SaveNavbar";
 import TitlePage from "../components/TitlePage";
 import { EDTabs, EDFormSection, EDFormBox, EDFormGroup } from "../components/EDDOM";
-import Select2 from "react-select2-wrapper";
+import Select2 from "../components/AlphabeticalSelect2";
 import _ from "underscore";
 import Datetime from "react-datetime";
 import moment from "moment";

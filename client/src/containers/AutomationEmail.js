@@ -1,3 +1,4 @@
+import AutomationTagsField from './AutomationTagsField';
 import PersistentEditorTabs from '../components/PersistentEditorTabs';
 import StudioPreview from '../components/StudioPreview';
 import {getDraft, patchDraft} from '../utils/editRevision';
@@ -63,6 +64,8 @@ function patchPayload(data) {
     rawText: data.rawText || '',
     parts: data.parts || [],
     bodyStyle: data.bodyStyle || {},
+    ...(data.track_replies !== undefined ? {track_replies: !!data.track_replies} : {}),
+    ...(data.reply_tags !== undefined ? {reply_tags: data.reply_tags} : {}),
   };
 }
 
@@ -352,6 +355,16 @@ class AutomationEmail extends Component {
                 space
               />
               <AutomationSubjectTests automationId={this.props.data.automation_id} emailId={this.props.data.id} saveEmail={this.save} />
+              <div className="form-group" style={{marginTop: 16}}>
+                <label><input type="checkbox" checked={!!this.props.data.track_replies}
+                  onChange={event => this.update({track_replies: {$set: event.target.checked}})} /> Track replies to this email</label>
+                <p className="help-block">Replies still reach the original Reply-To mailbox (or sender address). Connect reply tracking in Settings → Connections first. Tracking does not automatically stop the automation. Reply conditions and stop-on-reply also enable tracking for their relevant emails.</p>
+                {this.props.data.track_replies && <div><label>When someone replies, add these contact tags (optional)</label>
+                  <AutomationTagsField id="email-reply-tags" value={this.props.data.reply_tags || []} data={[]}
+                    onChange={tags => this.update({reply_tags: {$set: tags}})} />
+                </div>}
+              </div>
+
               <FormControlLabel
                 id="preheader"
                 label="Preheader"

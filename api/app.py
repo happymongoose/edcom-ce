@@ -124,11 +124,13 @@ class JSONTranslator(object):
             return
 
         private_backup_request = req.path.startswith('/api/admin/backups/') or req.path.startswith('/api/admin/deliverability/') or req.path.startswith('/api/dmarc-reporting') or req.path.startswith('/api/customer-connections') or req.path.startswith('/api/customer-postmark-feedback/')
+        private_reply_request = req.path.startswith('/api/customer-replies/')
         private_host_request = req.path.startswith('/api/host-health/')
-        private_feedback_request = private_host_request or req.path.startswith(('/api/events/','/api/delivery-admissions/'))
+        private_feedback_request = private_reply_request or private_host_request or req.path.startswith(('/api/events/','/api/delivery-admissions/'))
         if private_feedback_request:
-            body = req.bounded_stream.read(8193 if private_host_request else 2 * 1024 * 1024 + 1)
-            if len(body) > (8192 if private_host_request else 2 * 1024 * 1024):
+            limit = 20 * 1024 * 1024 if private_reply_request else 8192 if private_host_request else 2 * 1024 * 1024
+            body = req.bounded_stream.read(limit + 1)
+            if len(body) > limit:
                 raise falcon.HTTPPayloadTooLarge(title='Feedback batch too large')
         else:
             body = None
@@ -222,6 +224,7 @@ class RateLimit(object):
 
 
 allowedpaths = [
+    re.compile(r"^/api/customer-replies/[A-Za-z0-9_-]{1,64}$"),
     re.compile(r"^/api/customer-postmark-feedback/[A-Za-z0-9_-]{1,64}$"),
     re.compile(r"^/api/host-health/[a-z][a-z0-9-]{0,31}$"),
     re.compile(r"^/api/admin/backups/oauth/callback$"),
@@ -4268,3 +4271,7 @@ app.add_route('/api/workspace/emails', WorkspaceEmails())
 app.add_route('/api/studio/automations/{id}/emails/{email_id}/links', automations.AutomationEmailLinks(draft=True))
 app.add_route('/api/studio/automations/{id}/emails/{email_id}/duplicate', automations.AutomationEmailDuplicate(draft=True))
 app.add_route('/api/studio/automations/{id}/emails/from-source', automations.AutomationEmailFromSource(draft=True))
+
+from .replies import Settings as ReplySettings, Inbound as ReplyInbound
+app.add_route('/api/customer-connections/postmark/replies', ReplySettings())
+app.add_route('/api/customer-replies/{connection_id}', ReplyInbound())

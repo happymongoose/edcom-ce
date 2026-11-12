@@ -4,6 +4,8 @@ import { Link } from "react-router-dom";
 import axios from "axios";
 import _ from "underscore";
 import moment from "moment";
+import Select2 from "../components/AlphabeticalSelect2";
+
 import ConfirmDropdown from "../components/ConfirmDropdown";
 import LoaderPanel from "../components/LoaderPanel";
 import MenuNavbar from "../components/MenuNavbar";
@@ -11,6 +13,8 @@ import TitlePage from "../components/TitlePage";
 import withLoadSave from "../components/LoadSave";
 import { EDFormGroup, EDTableSection, EDTable, EDTableRow } from "../components/EDDOM";
 import notify from "../utils/notify";
+
+const tagFilterOptions = {placeholder: "Search automation tags", closeOnSelect: false};
 
 function errorMessage(error, fallback) {
   const data = error && error.response && error.response.data;
@@ -46,6 +50,9 @@ class Automations extends Component {
       archiveTarget: null,
       archiving: false,
       restoringId: null,
+      organisationTags: [],
+      tagInput: '',
+      filterTags: [],
     };
   }
 
@@ -55,6 +62,8 @@ class Automations extends Component {
       modalMode: 'create',
       automationId: null,
       name: '',
+      organisationTags: [],
+      tagInput: '',
     });
   }
 
@@ -67,7 +76,21 @@ class Automations extends Component {
       modalMode: 'rename',
       automationId: automation.id,
       name: automation.name,
+      organisationTags: (automation.organisation_tags || []).slice(),
+      tagInput: '',
     });
+  }
+
+  tagsClicked = automation => {
+    this.renameClicked(automation);
+    this.setState({modalMode: 'tags'});
+  }
+
+  addOrganisationTag = () => {
+    const tag = this.state.tagInput.trim();
+    if (tag && tag.length <= 100 && this.state.organisationTags.length < 100) {
+      this.setState({organisationTags: Array.from(new Set(this.state.organisationTags.concat(tag))), tagInput: ''});
+    }
   }
 
   openClicked = automation => {
@@ -117,9 +140,9 @@ class Automations extends Component {
     this.setState({isSaving: true});
     try {
       if (this.state.modalMode === 'create') {
-        await axios.post('/api/automations', {name: name});
+        await axios.post('/api/automations', {name: name, organisation_tags: this.state.organisationTags});
       } else {
-        await axios.patch('/api/automations/' + this.state.automationId, {name: name});
+        await axios.patch('/api/automations/' + this.state.automationId, this.state.modalMode === 'tags' ? {organisation_tags: this.state.organisationTags} : {name: name});
       }
 
       this.setState({
@@ -175,10 +198,10 @@ class Automations extends Component {
       <Modal show={this.state.showNameModal}>
         <form onSubmit={this.saveName}>
           <Modal.Header>
-            <Modal.Title>{creating ? 'Create Automation' : 'Rename Automation'}</Modal.Title>
+            <Modal.Title>{creating ? 'Create Automation' : this.state.modalMode === 'tags' ? 'Edit automation tags' : 'Rename Automation'}</Modal.Title>
           </Modal.Header>
           <Modal.Body>
-            <EDFormGroup space>
+            {this.state.modalMode !== 'tags' && <EDFormGroup space>
               <label htmlFor="name">Name</label>
               {' '}
               <FormControl
@@ -188,13 +211,33 @@ class Automations extends Component {
                 onChange={this.nameChanged}
                 required={true}
               />
-            </EDFormGroup>
+            </EDFormGroup>}
+            {(creating || this.state.modalMode === 'tags') && <div>
+              <label htmlFor="automation-organisation-tag">Automation tags</label>
+              <p>Organise automations. These tags do not change contacts or send emails.</p>
+              <FormControl id="automation-organisation-tag" value={this.state.tagInput} maxLength={100}
+                list="automation-organisation-tag-options" placeholder="Select or create tag"
+                onChange={event => this.setState({tagInput: event.target.value})}
+                onKeyDown={event => {if (event.key === 'Enter') {event.preventDefault(); this.addOrganisationTag();}}} />
+              <datalist id="automation-organisation-tag-options">
+                {Array.from(new Set((this.props.data || []).reduce((tags, item) => tags.concat(item.organisation_tags || []), [])))
+                  .sort((a, b) => a.toLowerCase().localeCompare(b.toLowerCase())).map(tag => <option key={tag} value={tag} />)}
+              </datalist>
+              <Button type="button" disabled={!this.state.tagInput.trim() || this.state.organisationTags.length >= 100} onClick={this.addOrganisationTag}>Add tag</Button>
+              <ul className="list-inline color_tag" style={{marginTop: 12}}>
+                {this.state.organisationTags.slice().sort((a, b) => a.toLowerCase().localeCompare(b.toLowerCase())).map(tag => <li key={tag}>
+                  <button type="button" className="gray_tag" aria-label={'Remove automation tag ' + tag}
+                    onClick={() => this.setState({organisationTags: this.state.organisationTags.filter(value => value !== tag)})}>{tag} ×</button>
+                </li>)}
+              </ul>
+              {!!this.state.tagInput.trim() && <p className="help-block">Choose Add tag before saving.</p>}
+            </div>}
           </Modal.Body>
           <Modal.Footer>
             <Button
               type="submit"
               bsStyle="primary"
-              disabled={this.state.isSaving || !this.state.name.trim()}
+              disabled={this.state.isSaving || !this.state.name.trim() || !!this.state.tagInput.trim()}
             >
               {this.state.isSaving ? 'Saving...' : 'Save'}
             </Button>
@@ -209,7 +252,10 @@ class Automations extends Component {
     let minWidth = '600px';
     let maxWidth = '1024px';
     const all=this.props.data || [], archived=all.filter(automation=>automation.archived);
-    const current=all.filter(automation=>!automation.archived), automations=this.state.showArchived?archived:current;
+    const current=all.filter(automation=>!automation.archived);
+    const automations=(this.state.showArchived?archived:current).filter(automation => this.state.filterTags.every(tag => (automation.organisation_tags || []).includes(tag)));
+    const tags=Array.from(new Set(all.reduce((values, automation) => values.concat(automation.organisation_tags || []), [])))
+      .sort((a, b) => a.toLowerCase().localeCompare(b.toLowerCase()));
 
     return (
       <MenuNavbar {...this.props}>
@@ -222,6 +268,16 @@ class Automations extends Component {
             <NavItem eventKey="current" role="tab" aria-selected={!this.state.showArchived}>Automations ({current.length})</NavItem>
             <NavItem eventKey="archived" role="tab" aria-selected={this.state.showArchived}>Archived ({archived.length})</NavItem>
           </Nav>
+          <div className="form-group" style={{marginTop: 16}}>
+            <label htmlFor="automation-tag-filter">Filter by automation tags</label>
+            <Select2 multiple id="automation-tag-filter" value={this.state.filterTags}
+              data={tags.map(tag => ({id: tag, text: tag}))} options={tagFilterOptions} style={{width: '100%'}}
+              onChange={event => this.setState({filterTags: Array.from(event.target.options).filter(option => option.selected).map(option => option.value)})} />
+            <p className="help-block">Search and select tags. Automations must match all selected tags.</p>
+            {!!this.state.filterTags.length && <div><p>Matching all: {this.state.filterTags.join(', ')}</p>
+              <Button onClick={() => this.setState({filterTags: []})}>Clear tag filter</Button></div>}
+            {!tags.length && <p className="help-block">Use an automation’s Actions menu to add organisation tags.</p>}
+          </div>
           <EDTableSection className="contact drop-blue">
             {
               automations.length ?
@@ -247,6 +303,9 @@ class Automations extends Component {
                               </h4>
                             </li>
                           </ul>
+                          <ul className="list-inline color_tag" aria-label="Automation tags">
+                            {(automation.organisation_tags || []).slice().sort((a, b) => a.toLowerCase().localeCompare(b.toLowerCase())).map(tag => <li key={tag}><span className="gray_tag">{tag}</span></li>)}
+                          </ul>
                         </td>
                         <td>
                           <h4 style={{whiteSpace: 'nowrap'}}>
@@ -268,12 +327,12 @@ class Automations extends Component {
                             prompt={`Are you sure you wish to delete '${automation.name}'?`}
                             onConfirm={this.deleteConfirmClicked.bind(this, automation)}
                           >
+                            {!automation.archived && <MenuItem onClick={()=>this.setState({archiveTarget:automation})}>Archive automation</MenuItem>}
+                            <MenuItem disabled={!!this.state.cloningId} onClick={this.cloneClicked.bind(this, automation)}>{this.state.cloningId === automation.id ? 'Cloning...' : 'Clone automation'}</MenuItem>
+                            {!automation.archived && <MenuItem onClick={() => this.tagsClicked(automation)}>Edit tags</MenuItem>}
                             <MenuItem onClick={this.openClicked.bind(this, automation)}>Open</MenuItem>
                             {!automation.archived && <MenuItem onClick={this.renameClicked.bind(this, automation)}>Rename</MenuItem>}
-                            <MenuItem disabled={!!this.state.cloningId} onClick={this.cloneClicked.bind(this, automation)}>{this.state.cloningId === automation.id ? 'Cloning...' : 'Clone automation'}</MenuItem>
-                            {automation.archived ?
-                              <MenuItem disabled={!!this.state.restoringId} onClick={()=>this.restoreClicked(automation)}>Restore automation</MenuItem> :
-                              <MenuItem onClick={()=>this.setState({archiveTarget:automation})}>Archive automation</MenuItem>}
+                            {automation.archived && <MenuItem disabled={!!this.state.restoringId} onClick={()=>this.restoreClicked(automation)}>Restore automation</MenuItem>}
                           </ConfirmDropdown>
                         </td>
                       </EDTableRow>
@@ -282,7 +341,7 @@ class Automations extends Component {
                 </EDTable>
               :
                 <div className="text-center space-top-sm">
-                  <h4>{this.state.showArchived?'No archived automations.':'No automations in this list.'}</h4>
+                  <h4>{this.state.filterTags.length ? 'No automations match all selected tags.' : this.state.showArchived?'No archived automations.':'No automations in this list.'}</h4>
                 </div>
             }
           </EDTableSection>

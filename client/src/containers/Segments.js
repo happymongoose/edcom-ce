@@ -13,7 +13,7 @@ import notify from "../utils/notify";
 import SearchControl from "../components/SearchControl";
 import fixTag from "../utils/fixtag";
 import getvalue from "../utils/getvalue";
-import Select2 from "react-select2-wrapper";
+import Select2 from "../components/AlphabeticalSelect2";
 import { automationImpersonatedHref } from "./Automation";
 
 import "react-select2-wrapper/css/select2.css";

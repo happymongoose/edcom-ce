@@ -149,6 +149,8 @@ export function automationAddNodeMenuItems(hasEmails, hasLists) {
 }
 
 export function automationConditionItemTypeLabel(type) {
+  if (type === 'replied_email') return 'Has replied to email';
+  if (type === 'not_replied_email') return 'Has not replied to email';
   if (type === 'clicked_any_marketing_email') return 'Has clicked a link in any email';
   if (type === 'not_clicked_any_marketing_email') return "Hasn't clicked a link in any email";
   if (type === 'clicked_any_automation_email') return 'Clicked any automation email';
@@ -175,6 +177,7 @@ export function automationConditionItemTypeLabel(type) {
 }
 
 export function createAutomationConditionItem(type, options) {
+  if (['replied_email', 'not_replied_email'].includes(type)) return {type, automation_email_id: ''};
   if (clickHistoryTypes.includes(type)) return {type};
   if (['clicked_any_automation_email','not_clicked_any_automation_email'].includes(type)) return {type};
   const opts = options || {};
@@ -228,6 +231,7 @@ function durationSummary(duration, releaseDays) {
 }
 
 function conditionItemSummary(item, options) {
+  if (['replied_email', 'not_replied_email'].includes(item.type)) return automationConditionItemTypeLabel(item.type) + ': ' + (item.automation_email_id ? (optionName(automationEmailOptions((options || {}).emails || []), item.automation_email_id) || 'Selected email not found') : 'Any email in this automation') + ' (current enrolment)';
   if (clickHistoryTypes.includes(item.type)) return automationConditionItemTypeLabel(item.type) + ' ' + clickHistoryWindowSummary(item.lookback);
   if (['clicked_any_automation_email','not_clicked_any_automation_email'].includes(item.type)) return automationConditionItemTypeLabel(item.type) + ' (current enrolment)';
   const opts = options || {};
@@ -1482,7 +1486,7 @@ class AutomationWorkflowEditor extends Component {
         }}><option value={2}>2 paths — 50% each</option><option value={3}>3 paths — one third each</option></FormControl>
       <p className="help-block">Each pass makes a fresh random choice with equal probability for every path. Retries of the same step keep their choice. Small groups may not split evenly.</p>
       {!this.props.hideBranchTargets && automationBranchLanes(node).map(lane => <SelectLabel key={lane.field} id={lane.field} label={lane.label} obj={node}
-        onChange={this.nodeTargetChange.bind(this,index)} options={this.nodeTargetOptions(node)} emptyVal="Select target" />)}
+        onChange={this.nodeTargetChange.bind(this,index)} alphabetical={false} options={this.nodeTargetOptions(node)} emptyVal="Select target" />)}
     </div>;
     if (['enrol_automation', 'remove_automation'].includes(node.type)) {
       return <AutomationTargetField action={node.type} id="automation_id" value={node.automation_id}
@@ -1511,7 +1515,7 @@ class AutomationWorkflowEditor extends Component {
                   label="Yes target"
                   obj={node}
                   onChange={this.nodeTargetChange.bind(this, index)}
-                  options={this.nodeTargetOptions(node)}
+                  alphabetical={false} options={this.nodeTargetOptions(node)}
                   emptyVal="Select target"
                 />
                 <SelectLabel
@@ -1519,7 +1523,7 @@ class AutomationWorkflowEditor extends Component {
                   label="No target"
                   obj={node}
                   onChange={this.nodeTargetChange.bind(this, index)}
-                  options={this.nodeTargetOptions(node)}
+                  alphabetical={false} options={this.nodeTargetOptions(node)}
                   emptyVal="Select target"
                 />
               </div>
@@ -1556,7 +1560,7 @@ class AutomationWorkflowEditor extends Component {
             label="Target"
             obj={node}
             onChange={this.nodeTargetChange.bind(this, index)}
-            options={this.nodeTargetOptions(node)}
+            alphabetical={false} options={this.nodeTargetOptions(node)}
             emptyVal="Select target"
           />
         </div>
@@ -1685,7 +1689,7 @@ class AutomationWorkflowEditor extends Component {
             label="Yes target"
             obj={node}
             onChange={this.nodeTargetChange.bind(this, index)}
-            options={this.nodeTargetOptions(node)}
+            alphabetical={false} options={this.nodeTargetOptions(node)}
             emptyVal="Select target"
           />
           <SelectLabel
@@ -1693,7 +1697,7 @@ class AutomationWorkflowEditor extends Component {
             label="No target"
             obj={node}
             onChange={this.nodeTargetChange.bind(this, index)}
-            options={this.nodeTargetOptions(node)}
+            alphabetical={false} options={this.nodeTargetOptions(node)}
             emptyVal="Select target"
           />
           </div>}
@@ -1734,7 +1738,7 @@ class AutomationWorkflowEditor extends Component {
               label="Yes target"
               obj={node}
               onChange={this.nodeTargetChange.bind(this, index)}
-              options={this.nodeTargetOptions(node)}
+              alphabetical={false} options={this.nodeTargetOptions(node)}
               emptyVal="Select target"
             />
             <SelectLabel
@@ -1742,7 +1746,7 @@ class AutomationWorkflowEditor extends Component {
               label="No target"
               obj={node}
               onChange={this.nodeTargetChange.bind(this, index)}
-              options={this.nodeTargetOptions(node)}
+              alphabetical={false} options={this.nodeTargetOptions(node)}
               emptyVal="Select target"
             />
           </div>}
@@ -1794,7 +1798,7 @@ class AutomationWorkflowEditor extends Component {
               value={item.type || 'has_tag'}
               onChange={this.conditionItemTypeChange.bind(this, index, itemIndex)}
             >
-              {['has_tag', 'missing_tag', 'in_list', 'not_in_list', 'opened_email', 'not_opened_email', 'clicked_email', 'not_clicked_email','clicked_any_automation_email','not_clicked_any_automation_email', ...clickHistoryTypes]
+              {['has_tag', 'missing_tag', 'in_list', 'not_in_list', 'opened_email', 'not_opened_email', 'clicked_email', 'not_clicked_email', 'replied_email', 'not_replied_email','clicked_any_automation_email','not_clicked_any_automation_email', ...clickHistoryTypes]
                 .map(type => ({type, label: automationConditionItemTypeLabel(type)}))
                 .sort((a, b) => a.label.localeCompare(b.label))
                 .map(option => <option key={option.type} value={option.type}>{option.label}</option>)}
@@ -1818,6 +1822,13 @@ class AutomationWorkflowEditor extends Component {
   }
 
   renderConditionItemFields(index, itemIndex, item, emailOptions, listOptions, clickMatch, discoveredLinks, selectedDiscoveredLink) {
+    if (['replied_email', 'not_replied_email'].includes(item.type)) return <div>
+      <SelectLabel id="automation_email_id" label="Reply to" obj={{automation_email_id: item.automation_email_id || ''}}
+        onChange={this.conditionItemChange.bind(this, index, itemIndex)}
+        options={[{id: '', name: 'Any email in this automation'}].concat(emailOptions)} />
+      <p className="help-block">Checks replies received during the current enrolment by the time this step runs. Add a Wait step first. Later replies do not revisit a completed branch. Any human reply counts; its wording is not interpreted.</p>
+    </div>;
+
     if (clickHistoryTypes.includes(item.type)) return <EmailClickHistoryFields id={'condition-history-' + index + '-' + itemIndex}
       value={item.lookback} onChange={value => this.conditionItemChange(index, itemIndex, {target: {id: 'lookback', value}})} />;
     if (['clicked_any_automation_email','not_clicked_any_automation_email'].includes(item.type)) return <p className="help-block">Checks recorded link clicks in any email during this contact’s current enrolment in this automation. Earlier enrolments and other automations are excluded.</p>;
@@ -2043,6 +2054,8 @@ class AutomationWorkflowEditor extends Component {
     if (node.type === 'if_clicked_email' && automationClickMatchValue(node) !== 'any' && !(node.link_url || '').trim()) return 'Enter the clicked URL.';
     if (node.type === 'if_conditions') {
       const items = (node.condition || {}).items || [];
+      const invalidReply = items.find(item => ['replied_email', 'not_replied_email'].includes(item.type) && item.automation_email_id && !automationEmailOptions(this.props.emails || []).some(option => option.id === item.automation_email_id));
+      if (invalidReply) return 'The selected reply email is not available in this automation.';
       if (!items.length) return 'Add at least one condition.';
       for (const item of items) {
         let error = clickHistoryTypes.includes(item.type) ? clickHistoryWindowError(item.lookback) : '';
@@ -2151,8 +2164,8 @@ class AutomationWorkflowEditor extends Component {
           <FormControl id="move-contact-action" componentClass="select" value={edit.contactAction}
             onChange={event => this.setState({structureEdit: {...edit, contactAction: event.target.value}, structureEditError: ''})}>
             <option value="">Choose an option</option>
-            <option value="follow">Follow the step to its new position</option>
             <option value="exit">Exit the automation when published</option>
+            <option value="follow">Follow the step to its new position</option>
           </FormControl>
           <p className="help-block">Nothing changes live until publication. This choice applies to everyone at this step then, even if the count changes. Following preserves wait progress and pause state. Moving again asks you to choose again.</p>
           {!(this.props.publishedNodes || []).some(item => item.id === edit.id) && <p className="help-block">This draft-only step has no live contacts.</p>}

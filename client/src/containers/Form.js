@@ -15,7 +15,7 @@ import { Prompt } from "react-router-dom";
 import TitlePage from "../components/TitlePage";
 import _ from "underscore";
 import fixTag from "../utils/fixtag";
-import Select2 from "react-select2-wrapper";
+import Select2 from "../components/AlphabeticalSelect2";
 import clipboardCopy from "../utils/clipboard";
 import { getWebroot } from "../utils/webroot";
 

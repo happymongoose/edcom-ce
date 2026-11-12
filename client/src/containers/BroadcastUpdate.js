@@ -14,7 +14,7 @@ import TemplateWYSIWYGEditor from "../components/TemplateWYSIWYGEditor";
 import TemplateBeefreeEditor from "../components/TemplateBeefreeEditor";
 import { EDTableSection, EDFormBox } from "../components/EDDOM";
 import fixTag from "../utils/fixtag";
-import Select2 from "react-select2-wrapper";
+import Select2 from "../components/AlphabeticalSelect2";
 import LoaderButton from "../components/LoaderButton";
 
 import "react-select2-wrapper/css/select2.css";

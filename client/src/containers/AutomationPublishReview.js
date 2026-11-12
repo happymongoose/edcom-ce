@@ -283,8 +283,8 @@ export default class AutomationPublishReview extends Component {
                   value={choice.action || ''} disabled={!!impact.blockers.length}
                   onChange={event => this.choose(source.node_id, {action: event.target.value})}>
                   <option value="">Choose a resolution</option>
-                  <option value="move">Move to another step</option>
                   <option value="exit">Exit automation immediately</option>
+                  <option value="move">Move to another step</option>
                 </FormControl>
                 {choice.action === 'move' && <div style={{marginTop: 8}}>
                   <label htmlFor={'migration-destination-' + source.node_id}>Destination for {nodeLabel(source)}</label>

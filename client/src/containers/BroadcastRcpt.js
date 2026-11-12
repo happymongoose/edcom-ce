@@ -15,7 +15,7 @@ import notify from "../utils/notify";
 import parse from "../utils/parse";
 import { EDFormSection } from "../components/EDDOM";
 import ScrollToTop from "../components/ScrollToTop";
-import Select2 from "react-select2-wrapper";
+import Select2 from "../components/AlphabeticalSelect2";
 
 import "react-select2-wrapper/css/select2.css";
 

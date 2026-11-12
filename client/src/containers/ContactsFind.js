@@ -14,7 +14,7 @@ import notify from "../utils/notify";
 import update from "immutability-helper";
 import ReactTable from "react-table";
 import fixTag from "../utils/fixtag";
-import Select2 from "react-select2-wrapper";
+import Select2 from "../components/AlphabeticalSelect2";
 import shortid from "shortid";
 import moment from "moment";
 import SearchControl from "../components/SearchControl";
@@ -469,10 +469,10 @@ class ContactsFind extends Component {
                   <div className="ed-contact-search-filters" style={{display: 'flex', gap: '12px', flexWrap:'wrap', minWidth:0}}>
                     <FormControl id="filter" componentClass="select" value={this.state.filter} onChange={this.filterChanged} style={{width: 'auto'}}>
                       <option>Active</option>
-                      <option>Unsubscribed</option>
                       <option>Complained</option>
                       <option>Hard Bounced</option>
                       <option>Soft Bounced</option>
+                      <option>Unsubscribed</option>
                     </FormControl>
                     <SearchControl value={this.state.search} onChange={this.searchChanged} />
                   </div>

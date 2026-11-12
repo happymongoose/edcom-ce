@@ -9,7 +9,7 @@ import { Button, Row, Col, Table, Modal } from "react-bootstrap";
 import SaveNavbar from "../components/SaveNavbar";
 import { EDFormSection, EDFormBox } from "../components/EDDOM";
 import parse from "../utils/parse";
-import Select2 from 'react-select2-wrapper';
+import Select2 from '../components/AlphabeticalSelect2';
 import _ from 'lodash';
 import notify from "../utils/notify";
 import moment from "moment";

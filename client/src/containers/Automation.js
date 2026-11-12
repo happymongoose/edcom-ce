@@ -5,7 +5,7 @@ import { Button, DropdownButton, FormControl, MenuItem, Modal, Panel, PanelGroup
 import axios from "axios";
 import _ from "underscore";
 import moment from "moment";
-import Select2 from "react-select2-wrapper";
+import Select2 from "../components/AlphabeticalSelect2";
 import LoaderButton from "../components/LoaderButton";
 import LoaderPanel from "../components/LoaderPanel";
 import SaveNavbar from "../components/SaveNavbar";
@@ -152,6 +152,8 @@ function patchPayload(data) {
     entry: entryPayload(data.entry),
     reentry: data.reentry || 'once',
     ...(data.exit_rules !== undefined ? {exit_rules: data.exit_rules} : {}),
+    ...(data.stop_on_reply !== undefined ? {stop_on_reply: !!data.stop_on_reply} : {}),
+    ...(data.reply_stop_sources !== undefined ? {reply_stop_sources: data.reply_stop_sources} : {}),
     draft: {
       nodes: data.draft.nodes,
       ...(data.draft.moves ? {moves: data.draft.moves} : {}),
@@ -277,7 +279,7 @@ export function automationHistoryLog(history, options) {
         parts.push('remaining_seconds=' + event.remaining_seconds);
       }
     } else if (event.type === 'rule_exit') {
-      parts.push('exited by rule ' + (event.rule_index + 1) + ' (' + event.rule_type + ')');
+      parts.push(event.rule_type === 'replied' ? 'Stopped: replied to ' + (event.email_name || 'automation email') : 'exited by rule ' + (event.rule_index + 1) + ' (' + event.rule_type + ')');
       parts.push('source=' + event.source);
     } else if (event.type === 'engagement') {
       parts.push('engagement ' + (event.event_type || ''));
@@ -1418,12 +1420,12 @@ class Automation extends Component {
                 onChange={this.emailCopyFilterChange}
                 style={{width: '220px'}}
               >
-                <option value="this">This automation</option>
-                <option value="other">Other automations</option>
-                <option value="all">All copy sources</option>
-                <option value="transactional_templates">Transactional templates</option>
                 <option value="broadcasts">Broadcasts</option>
                 <option value="funnel_messages">Funnel messages</option>
+                <option value="all">All copy sources</option>
+                <option value="other">Other automations</option>
+                <option value="this">This automation</option>
+                <option value="transactional_templates">Transactional templates</option>
               </FormControl>
               <FormControl
                 type="text"
@@ -1930,10 +1932,10 @@ class Automation extends Component {
                     value={this.state.historyContactSort}
                     onChange={this.historyContactSortChange}
                   >
-                    <option value="recent_desc">Most recent first</option>
-                    <option value="recent_asc">Oldest first</option>
                     <option value="email_asc">Email A-Z</option>
                     <option value="email_desc">Email Z-A</option>
+                    <option value="recent_desc">Most recent first</option>
+                    <option value="recent_asc">Oldest first</option>
                   </FormControl>
                 </div>
                 <div className="text-right" style={{paddingTop: '8px'}}>
@@ -2156,6 +2158,15 @@ class Automation extends Component {
               />
             </EDFormBox>
             <EDFormBox space>
+              <div className="form-group">
+                <label><input type="checkbox" checked={!!data.stop_on_reply} disabled={this.state.isSaving}
+                  onChange={event => this.props.update({stop_on_reply: {$set: event.target.checked}})} /> Stop this automation when the contact replies</label>
+                <p className="help-block">Tracks replies to any email sent during this enrolment. Stops remaining steps, including waits, without unsubscribing the contact. An email already submitted may still arrive. Changes take effect when published.</p>
+                {data.stop_on_reply && <SelectLabel id="reply_stop_sources" label="Also stop for replies to these linked automations (optional)"
+                  multiple obj={{reply_stop_sources: data.reply_stop_sources || []}}
+                  options={(this.props.automations || []).filter(item => item.id !== this.props.id).map(item => ({id: item.id, name: item.name}))}
+                  onChange={event => this.props.update({reply_stop_sources: {$set: Array.from(event.target.options).filter(option => option.selected).map(option => option.value)}})} />}
+              </div>
               <AutomationExitRules value={data.exit_rules || []} lists={this.listOptions()} tags={this.tagData()}
                 disabled={this.state.isPublishing || this.props.isSaving}
                 onEditingChange={exitRuleEditing => this.setState({exitRuleEditing})}

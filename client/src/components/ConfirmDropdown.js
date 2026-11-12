@@ -1,6 +1,18 @@
 import React, { Component } from "react";
 import { FormControl, DropdownButton, MenuItem, Button, Modal } from "react-bootstrap";
 import { EDFormGroup } from "./EDDOM";
+import {compareLabels} from '../utils/alphabeticalOptions';
+
+export function alphabeticalMenu(children) {
+  const result = [], group = [];
+  const flush = () => {result.push(...group.sort((a, b) => compareLabels(a.props.children, b.props.children))); group.length = 0;};
+  React.Children.toArray(children).forEach(child => {
+    if (!React.isValidElement(child) || child.props.divider || child.props.header || typeof child.props.children !== 'string') {
+      flush(); result.push(child);
+    } else group.push(child);
+  });
+  flush(); return result;
+}
 
 export default class ConfirmDropdown extends Component {
   constructor(props) {
@@ -49,7 +61,8 @@ export default class ConfirmDropdown extends Component {
     return (
       <div style={{display: 'inline-block', ...style}} className={'confirm-button' + (left ? ' left' : '')}>
         <DropdownButton id={id} title={text} className="LoaderButton" bsSize={bsSize} bsStyle={bsStyle} disabled={this.state.isLoading} {...props}>
-          {children}
+          {alphabeticalMenu(children)}
+          {menu && React.Children.count(children) > 0 && <MenuItem divider />}
           { menu &&
             <MenuItem onClick={this.onClicked} disabled={disabled}>{menu}</MenuItem>
           }

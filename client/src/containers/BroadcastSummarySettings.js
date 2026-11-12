@@ -8,7 +8,7 @@ import TemplateHeader from "../components/TemplateHeader";
 import { EDTabs, EDTableSection, EDFormBox } from "../components/EDDOM";
 import SaveNavbar from "../components/SaveNavbar";
 import TitlePage from "../components/TitlePage";
-import Select2 from "react-select2-wrapper";
+import Select2 from "../components/AlphabeticalSelect2";
 import { SelectLabel, CheckboxLabel } from "../components/FormControls";
 import parse from "../utils/parse";
 import qs from "qs";

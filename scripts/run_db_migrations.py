@@ -23,7 +23,7 @@ from api.migrations import add_image_library
 from api.migrations import add_image_previews
 from api.migrations import add_automation_email_publications
 from api.migrations import add_link_tag_actions
-from api.migrations import add_customer_connections
+from api.migrations import add_customer_connections, add_automation_replies
 from api.shared.log import get_logger
 
 log = get_logger()
@@ -68,6 +68,7 @@ migration_list = [
     ('add_automation_email_publications', add_automation_email_publications),
     ('add_link_tag_actions', add_link_tag_actions),
     ('add_customer_connections', add_customer_connections),
+    ('add_automation_replies', add_automation_replies),
 ]
 
 def run():

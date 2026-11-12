@@ -680,6 +680,13 @@ CONDITION_ITEM_SCHEMA['oneOf'].append({
     'additionalProperties':False,
 })
 
+CONDITION_ITEM_SCHEMA['oneOf'].append({
+    'type': 'object', 'required': ['type'],
+    'properties': {'type': {'enum': ['replied_email', 'not_replied_email']},
+        'automation_email_id': {'type': 'string', 'maxLength': 64}},
+    'additionalProperties': False,
+})
+
 EXIT_NODE_SCHEMA = {
     "type": "object",
     "required": ["id", "type", "label"],
@@ -915,6 +922,12 @@ EXIT_RULES_SCHEMA = {
 }
 
 
+ORGANISATION_TAGS_SCHEMA = {
+    "type": "array", "maxItems": 100, "uniqueItems": True,
+    "items": {"type": "string", "minLength": 1, "maxLength": 100, "pattern": r"^[^\s\x00-\x1f\x7f](?:[^\x00-\x1f\x7f]*[^\s\x00-\x1f\x7f])?$"},
+}
+
+
 AUTOMATION_CREATE_SCHEMA = {
     "type": "object",
     "required": ["name"],
@@ -929,6 +942,7 @@ AUTOMATION_CREATE_SCHEMA = {
             "enum": ["draft"],
         },
         "reentry": REENTRY_SCHEMA,
+        "organisation_tags": ORGANISATION_TAGS_SCHEMA,
     },
     "additionalProperties": False,
 }
@@ -949,6 +963,9 @@ AUTOMATION_PATCH_SCHEMA = {
         "reentry": REENTRY_SCHEMA,
         "entry": ENTRY_SCHEMA,
         "exit_rules": EXIT_RULES_SCHEMA,
+        "organisation_tags": ORGANISATION_TAGS_SCHEMA,
+        "stop_on_reply": {"type": "boolean"},
+        "reply_stop_sources": {"type": "array", "maxItems": 100, "uniqueItems": True, "items": NODE_ID_SCHEMA},
         "draft": DRAFT_SCHEMA,
     },
     "additionalProperties": False,
@@ -1179,6 +1196,12 @@ AUTOMATION_EMAIL_CREATE_SCHEMA = {
     },
     "additionalProperties": False,
 }
+
+AUTOMATION_EMAIL_CREATE_SCHEMA['properties'].update({
+    'track_replies': {'type': 'boolean'},
+    'reply_tags': {'type': 'array', 'maxItems': 100, 'uniqueItems': True,
+        'items': {'type': 'string', 'minLength': 1, 'maxLength': 1024, 'pattern': r'^[^\s\x00-\x1f\x7f](?:[^\x00-\x1f\x7f]*[^\s\x00-\x1f\x7f])?$'}},
+})
 
 AUTOMATION_EMAIL_PATCH_SCHEMA = copy.deepcopy(AUTOMATION_EMAIL_CREATE_SCHEMA)
 
@@ -1442,6 +1465,9 @@ def _validate_conditions_node(db: DB, automation: JsonObj, node: JsonObj, node_i
             if "tags" not in item and not (item.get("tag") or "").strip():
                 _validation_error("%s must select a tag." % label)
             _condition_selection(item, "tag", "tags")
+        elif item_type in ('replied_email', 'not_replied_email'):
+            if item.get('automation_email_id') and not _automation_email_exists(db, automation.get('cid'), automation.get('id'), item['automation_email_id']):
+                _validation_error('Reply conditions must reference an email from this automation.')
         elif item_type in ('clicked_any_automation_email','not_clicked_any_automation_email'):
             pass
         elif item_type in marketing_engagement.CLICK_TYPES:
@@ -1855,6 +1881,9 @@ def _automation_publish_inputs(automation: JsonObj) -> JsonObj:
         "reentry": automation.get("reentry", "once"),
         "draft": automation.get("draft"),
     }
+    for field in ('stop_on_reply', 'reply_stop_sources'):
+        if field in automation:
+            inputs[field] = copy.deepcopy(automation[field])
     # Absent and explicitly empty rules both mean disabled. Preserve the review
     # identity of existing workflows; every nonempty/invalid value is included.
     if "exit_rules" in automation and automation["exit_rules"] != []:
@@ -1875,6 +1904,9 @@ def _published_snapshot(db: DB, automation: JsonObj) -> JsonObj:
     if not inputs["name"] or not inputs["name"].strip():
         _validation_error("Automation must have a name before publishing.")
 
+    for source in inputs.get('reply_stop_sources') or []:
+        if db.automations.get(source) is None:
+            _validation_error('Reply stop sources must belong to this account.')
     entry = inputs["entry"]
     if entry is None:
         _validation_error("Automation entry is required.")
@@ -2009,6 +2041,7 @@ def _published_snapshot(db: DB, automation: JsonObj) -> JsonObj:
         "entry": copy.deepcopy(entry),
         "reentry": reentry,
         "nodes": copy.deepcopy(nodes),
+        **({'stop_on_reply': True, 'reply_stop_sources': inputs.get('reply_stop_sources', [])} if inputs.get('stop_on_reply') else {}),
         **({'email_draft_revision':inputs.get('email_draft_revision',0)} if automation.get('email_drafts_enabled') is True else {}),
         **({"exit_rules": _prepare_exit_rules(inputs["exit_rules"])} if inputs.get("exit_rules") else {}),
     }
@@ -2061,6 +2094,8 @@ def _default_automation_email(doc: JsonObj | None = None) -> JsonObj:
         "bodyStyle": doc.get("bodyStyle") or {},
         "created": now,
         "modified": now,
+        **({"track_replies": doc["track_replies"]} if "track_replies" in doc else {}),
+        **({"reply_tags": doc["reply_tags"]} if "reply_tags" in doc else {}),
     }
 
 
@@ -2180,6 +2215,8 @@ def _automation_email_copy_data(
         "rawText": source_email.get("rawText") or "",
         "parts": copy.deepcopy(source_email.get("parts") or []),
         "bodyStyle": copy.deepcopy(source_email.get("bodyStyle") or {}),
+        **({'track_replies': source_email['track_replies']} if 'track_replies' in source_email else {}),
+        **({'reply_tags': copy.deepcopy(source_email['reply_tags'])} if 'reply_tags' in source_email else {}),
         "created": now,
         "modified": now,
     }
@@ -3149,6 +3186,14 @@ def _automation_email_preflight(
     node_result["email_name"] = email_doc.get("name") or ""
     node_result["subject"] = email_doc.get("subject") or ""
     node_result["editor_type"] = email_doc.get("type", "raw")
+    from . import replies
+    automation = db.automations.get(automation_id)
+    candidate = {**automation, 'published': {**(automation.get('published') or {}),
+        **({'nodes': (automation.get('draft') or {}).get('nodes', []), 'stop_on_reply': automation.get('stop_on_reply', False)} if draft else {})}}
+    if replies.tracking_required(candidate, email_doc) and not replies.setting(db, cid):
+        node_result['errors'].append(_automation_preflight_message('error', 'reply_tracking_not_connected',
+            'Connect reply tracking in Settings → Connections before sending this email.'))
+
 
     if not (email_doc.get("fromname") or "").strip():
         node_result["errors"].append(
@@ -3662,7 +3707,7 @@ class AutomationDuplicate(object):
         while db.single("select id from automations where cid=%s and data->>'name'=%s", cid, clone_name()):
             number += 1
         new_id = shortuuid.uuid()
-        document = {key: copy.deepcopy(source[key]) for key in ('entry', 'reentry', 'exit_rules') if key in source}
+        document = {key: copy.deepcopy(source[key]) for key in ('entry', 'reentry', 'exit_rules', 'organisation_tags', 'stop_on_reply', 'reply_stop_sources') if key in source}
         document['name'] = clone_name()
         workflow = source.get('draft')
         if workflow is None:
@@ -4219,7 +4264,7 @@ class AutomationEmail(object):
                     description="Create a new automation email to use a different editor type.",
                 )
         experiment = subject_tests.active(db, cid, id, email_id)
-        shared_fields = {"type", "fromname", "fromemail", "replyto", "returnpath"}
+        shared_fields = {"type", "fromname", "fromemail", "replyto", "returnpath", "track_replies", "reply_tags"}
         if experiment and experiment["status"] in ("collecting", "observing") and any(
             field in doc and doc[field] != email.get(field) for field in shared_fields
         ):
@@ -6178,7 +6223,12 @@ def _evaluate_automation_condition_item(
         "type": item_type,
     }
 
-    if item_type in ("has_tag", "missing_tag"):
+    if item_type in ('replied_email', 'not_replied_email'):
+        from .replies import has_reply
+        replied = has_reply(db, cid, automation_id, {'id': enrolment_id, 'contact_id': contact_id}, item.get('automation_email_id'))
+        result = replied if item_type == 'replied_email' else not replied
+        metadata.update({'replied': replied, 'automation_email_id': item.get('automation_email_id')})
+    elif item_type in ("has_tag", "missing_tag"):
         tags = _condition_selection(item, "tag", "tags")
         has_tag = any(_contact_has_tag(db, cid, contact_id, tag) for tag in tags)
         result = has_tag if item_type == "has_tag" else not has_tag
@@ -6442,7 +6492,7 @@ def _run_next_automation_enrolment(
             now,
             now_dt - CLAIM_STALE_AFTER,
         )
-    if enrolment.get("pending_rule_exit") or exit_rules.matching_rule(db, cid, enrolment["contact_id"], published):
+    if enrolment.get("pending_rule_exit") or exit_rules.matching_rule(db, cid, enrolment["contact_id"], published, automation_id=id, previous=enrolment):
         _advance_claimed_enrolment(db, cid, id, enrolment_id, claim_token, {})
         return {"enrolment": _read_run_enrolment(db, cid, id, enrolment_id), "step_run": None}
     original_status = _running_status(enrolment)
@@ -6993,6 +7043,8 @@ def _run_next_automation_enrolment(
                     assignment = db.single("select data->'subject_assignment' from automation_step_runs where cid=%s and id=%s", cid, run_id)
                     if assignment:
                         subject = assignment["subject"]
+                    from .replies import route_reply
+                    replyto = route_reply(db, cid, automation, automation_email, enrolment, node, run_id, replyto, fromaddr)
                     if node.get('delivery_service')=='postmark':
                         from .automation_providers import execute as provider_execute
                         try:

@@ -23,7 +23,7 @@ import {getDraft,patchDraft,patchReviewedDraft} from '../utils/editRevision';
 import { EDTableSection, EDFormBox } from "../components/EDDOM";
 import ScrollToTop from "../components/ScrollToTop";
 import fixTag from "../utils/fixtag";
-import Select2 from "react-select2-wrapper";
+import Select2 from "../components/AlphabeticalSelect2";
 import InfoBox from "../components/InfoBox";
 import notify from "../utils/notify";
 import { routesHelp } from "../utils/template-utils";

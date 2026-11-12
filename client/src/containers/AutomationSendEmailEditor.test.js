@@ -74,7 +74,7 @@ it('does not open the editor if the canonical step changed during commit', async
 it('populates the current email using only supplied options, with no content editor or additional load', async () => {
   await mount(); const before = owner.state.data; open();
   expect(select().value).toBe('welcome');
-  expect(Array.from(select().options).map(option => option.value)).toEqual(['', 'welcome', 'followup']);
+  expect(Array.from(select().options).map(option => option.value)).toEqual(['', 'followup', 'welcome']);
   expect(dialog().querySelector('textarea')).toBe(null);
   choose('followup'); expect(select().value).toBe('followup'); expect(owner.state.data).toBe(before);
   expect(axios.get.mock.calls.length).toBe(0);
@@ -167,7 +167,7 @@ it('uses the scoped page email load and normal Save payload/reload without persi
   owner = ReactDOM.render(<Automation history={{location: {search: ''}}} match={{params: {id: 'test'}}} />, container);
   await tick(); editor = TestUtils.findRenderedComponentWithType(owner, AutomationWorkflowEditor);
   TestUtils.Simulate.click(button(container, 'Visual preview')); open();
-  expect(Array.from(select().options).map(option => option.value)).toEqual(['', 'welcome', 'followup']);
+  expect(Array.from(select().options).map(option => option.value)).toEqual(['', 'followup', 'welcome']);
   choose('followup'); TestUtils.Simulate.click(button(dialog(), 'Save')); expect(axios.patch.mock.calls.length).toBe(0);
   TestUtils.Simulate.click(button(container, 'Save')); await tick();
   const expected = definition(); expected.draft.nodes[1].automation_email_id = 'followup';

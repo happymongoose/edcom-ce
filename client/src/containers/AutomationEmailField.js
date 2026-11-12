@@ -24,7 +24,7 @@ export default function AutomationEmailField({id, value, options, onChange, inva
         aria-describedby={invalid ? id + '-error' : undefined}
         obj={{[id]: value || ''}}
         onChange={onChange}
-        options={missing ? [{id: value, name: 'Selected email not found'}].concat(choices) : choices}
+        options={missing ? [{id: value, name: 'Selected email not found', pinned: true}].concat(choices) : choices}
         emptyVal="Select email"
       />
       {!choices.length && <p className="help-block">No automation emails are available. Manage emails in the automation email library.</p>}

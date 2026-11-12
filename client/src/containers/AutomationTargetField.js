@@ -36,7 +36,7 @@ export default function AutomationTargetField({id, value, options, onChange, inv
     <SelectLabel id={id} label="Automation" aria-label={action === 'remove_automation' ? 'Automation to remove from' : 'Automation to enrol in'}
       aria-invalid={invalid || undefined} aria-describedby={invalid ? id + '-error' : undefined}
       obj={{[id]: value || ''}} onChange={onChange} emptyVal="Select automation"
-      options={missing ? [{id: value, name: 'Selected automation unavailable'}].concat(choices.filter(option => option.id !== value)) : choices} />
+      options={missing ? [{id: value, name: 'Selected automation unavailable', pinned: true}].concat(choices.filter(option => option.id !== value)) : choices} />
     {!choices.length && <p className="help-block">No other published automations are available in this account.</p>}
     {action === 'remove_automation' ? <div>
       <p className="help-block">Ends this contact’s active or paused enrolments in the selected automation; this automation continues. Completed history stays unchanged. If the contact is not enrolled, this step simply continues.</p>

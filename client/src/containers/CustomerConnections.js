@@ -1,3 +1,4 @@
+import ReplyTrackingSettings from './ReplyTrackingSettings';
 import React, {Component} from 'react';
 import axios from 'axios';
 import {Alert, Button, Modal} from 'react-bootstrap';
@@ -152,6 +153,7 @@ export default class CustomerConnections extends Component {
           {view && !view.encryption_ready && <Alert bsStyle="warning">Secure credential storage is unavailable. Ask the operator to check the server configuration before saving.</Alert>}
           {view && view.connections.map(c=><ConnectionForm key={identity(this.props)+':'+c.provider} {...this.props} connection={c}
             encryptionReady={view.encryption_ready} onSaved={this.saved}/>)}
+          {view && <ReplyTrackingSettings key={identity(this.props)+':replies'} connection={view.connections.find(c=>c.provider==='postmark')} requestHeaders={headers(this.props)}/>}
         </div>}
       </div>
     </MenuNavbar>;

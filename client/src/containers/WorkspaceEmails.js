@@ -32,7 +32,7 @@ export default class WorkspaceEmails extends Component {
     <label>Search emails<input className="form-control" type="search" maxLength={160} value={s.q} onChange={e=>this.setState({q:e.target.value})}/></label>
     <label>Type<select aria-label="Type" className="form-control" value={s.type} onChange={e=>{const type=e.target.value;this.setState({type},()=>this.apply());}}><option value="all">All types</option><option value="broadcast">Broadcast</option><option value="transactional">Transactional template</option></select></label>
     <label>Status<select aria-label="Status" className="form-control" value={s.status} onChange={e=>{const status=e.target.value;this.setState({status},()=>this.apply());}}>{['all','draft','scheduled','sent','template'].map(x=><option key={x} value={x}>{x.charAt(0).toUpperCase()+x.slice(1)}</option>)}</select></label>
-    <label>Sort<select aria-label="Sort" className="form-control" value={s.sort} onChange={e=>{const sort=e.target.value;this.setState({sort},()=>this.apply());}}><option value="updated">Recently updated</option><option value="name">Name A–Z</option></select></label>
+    <label>Sort<select aria-label="Sort" className="form-control" value={s.sort} onChange={e=>{const sort=e.target.value;this.setState({sort},()=>this.apply());}}><option value="name">Name A–Z</option><option value="updated">Recently updated</option></select></label>
     <button className="btn btn-default" type="submit" disabled={s.loading}>Search</button>
    </form>
    {s.loading && <p role="status">Loading emails…</p>}

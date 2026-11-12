@@ -11,7 +11,7 @@ import FunnelProgress from "../components/FunnelProgress";
 import { EDFormSection, EDFormBox } from "../components/EDDOM";
 import getvalue from "../utils/getvalue";
 import _ from "underscore";
-import Select2 from "react-select2-wrapper";
+import Select2 from "../components/AlphabeticalSelect2";
 import newMessage from "../utils/new-message";
 import ScrollToTop from "../components/ScrollToTop";
 import { routesHelp } from "../utils/template-utils";

@@ -3,6 +3,7 @@ import { FormControl, HelpBlock, Checkbox } from "react-bootstrap";
 import { EDFormGroup } from "./EDDOM";
 import _ from "underscore";
 import "./FormControls.css";
+import {alphabeticalOptions} from "../utils/alphabeticalOptions";
 
 export function TimespanLabel({ id, obj, label, onChange, inline, space, groupStyle, labelStyle, help, ...props}) {
   return (
@@ -77,8 +78,9 @@ export class SelectLabel extends Component {
   }
 
   render() {
-    var { id, obj, label, help, filter, options, groupStyle, labelStyle, emptyVal, space, inline, ...props } = this.props;
+    var { id, obj, label, help, filter, options, groupStyle, labelStyle, emptyVal, space, inline, alphabetical = true, ...props } = this.props;
 
+    if (options && alphabetical) options = alphabeticalOptions(options);
     if (emptyVal) {
       options = _.clone(options);
       options.unshift({id: '', name: emptyVal});

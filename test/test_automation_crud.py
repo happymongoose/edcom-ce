@@ -64,6 +64,29 @@ class TestAutomationCRUD(test_base.TestBase):
             )
         super(TestAutomationCRUD, self).tearDown()
 
+    def test_organisation_tags_persist_without_changing_execution_or_contact_tags(self):
+        created = self.user_post('/api/automations', json={'name': 'Tagged organisation', 'organisation_tags': ['scorecard', 'nurture']})
+        self.created_automation_ids.append(created['id'])
+        self.assertEqual(created['organisation_tags'], ['scorecard', 'nurture'])
+        updated = self.user_patch('/api/automations/' + created['id'], json={'organisation_tags': ['nurture']})
+        self.assertEqual(updated['organisation_tags'], ['nurture'])
+        self.assertEqual(updated['status'], created['status'])
+        self.assertEqual(updated.get('entry'), created.get('entry'))
+        listed = self.user_get('/api/automations')
+        self.assertEqual(next(item for item in listed if item['id'] == created['id'])['organisation_tags'], ['nurture'])
+        clone = self.user_post('/api/automations/' + created['id'] + '/duplicate')
+        self.created_automation_ids.append(clone['id'])
+        self.assertEqual(clone['organisation_tags'], ['nurture'])
+        self.user_patch('/api/automations/' + created['id'], json={'organisation_tags': []})
+        self.assertEqual(self.user_get('/api/automations/' + created['id'])['organisation_tags'], [])
+        self.assertEqual(self.user_get('/api/automations/' + clone['id'])['organisation_tags'], ['nurture'])
+
+    def test_organisation_tags_reject_invalid_labels(self):
+        for tags in [[''], [' padded '], ['x' * 101], ['duplicate', 'duplicate'], ['line\nbreak'], list(map(str, range(101)))]:
+            result = self.simulate_post('/api/automations', json={'name': 'Invalid organisation tags', 'organisation_tags': tags}, headers={
+                'X-Auth-UID': self.user_cookie['uid'], 'X-Auth-Cookie': self.user_cookie['id']})
+            self.assertEqual(result.status_code, 400, tags)
+
     def valid_workflow(self, label="Add onboarding tag", draft_tag="onboarding", reentry=None):
         workflow = {
             "entry": {

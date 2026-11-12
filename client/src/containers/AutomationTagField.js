@@ -1,6 +1,6 @@
 import React, { Component } from 'react';
 import $ from 'jquery';
-import Select2 from 'react-select2-wrapper';
+import Select2 from '../components/AlphabeticalSelect2';
 import fixTag from '../utils/fixtag';
 
 export function automationTagError(tag) {

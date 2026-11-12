@@ -5,6 +5,7 @@ import {MemoryRouter} from 'react-router-dom';
 import axios from 'axios';
 import Automations from './Automations';
 import notify from '../utils/notify';
+jest.mock('react-select2-wrapper',()=>()=>null);
 jest.mock('axios',()=>({post:jest.fn(),patch:jest.fn()}));
 jest.mock('../components/LoadSave',()=>options=>options.extend);
 jest.mock('../components/MenuNavbar',()=>({children})=>require('react').createElement('div',null,children));

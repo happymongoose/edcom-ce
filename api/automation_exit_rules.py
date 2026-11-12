@@ -1,8 +1,13 @@
 """Persistent automation exclusions and exit bookkeeping; no external actions."""
 
-def matching_rule(db, cid, contact_id, published):
+def matching_rule(db, cid, contact_id, published, automation_id=None, previous=None):
     from . import automations as a
     raw_rules = (published or {}).get("exit_rules", [])
+    if automation_id and previous:
+        from .replies import stop_match
+        match = stop_match(db, cid, automation_id, previous, published)
+        if match:
+            return match
     if raw_rules == []:
         return None
     rules = a._prepare_exit_rules(raw_rules)
@@ -94,9 +99,9 @@ def apply(db, cid, automation, enrolment_id, source, published=None, **extra):
     if not metadata and is_unsubscribed(db,cid,contact_id):
         metadata = unsubscribe_reason(previous,source,block_reason=suppression_reason(db,cid,contact_id))
     if not metadata:
-        if not (rules_snapshot or {}).get("exit_rules"):
+        if not (rules_snapshot or {}).get("exit_rules") and not (rules_snapshot or {}).get("stop_on_reply"):
             return None
-        match = matching_rule(db, cid, contact_id, published if published is not None else automation.get("published"))
+        match = matching_rule(db, cid, contact_id, rules_snapshot, automation_id=automation["id"], previous={**previous, "id": enrolment_id, "contact_id": contact_id})
         if match is None:
             return None
         metadata = reason(automation, previous, match, source, **extra)
@@ -120,7 +125,7 @@ def finish_claim(db, cid, automation_id, enrolment_id, token, update):
             metadata = unsubscribe_reason(previous,"action_finished",block_reason=suppression_reason(db,cid,contact_id))
         if not metadata:
             try:
-                match = matching_rule(db, cid, contact_id, automation.get("published"))
+                match = matching_rule(db, cid, contact_id, automation.get("published"), automation_id=automation_id, previous={**previous, "id": enrolment_id, "contact_id": contact_id})
             except a.falcon.HTTPBadRequest as error:
                 # A referenced list can disappear during an action. Release the
                 # claim into a hold rather than strand it or run another step.
@@ -137,7 +142,7 @@ def finish_claim(db, cid, automation_id, enrolment_id, token, update):
 
 def cohort(db, cid, automation, published):
     from . import automations as a
-    if not published.get("exit_rules"):
+    if not published.get("exit_rules") and not published.get("stop_on_reply"):
         # Pending decisions are still binding after rules are removed.
         condition = "and data->'pending_rule_exit' is not null and data->'pending_rule_exit' <> 'null'::jsonb"
     else:
@@ -146,7 +151,7 @@ def cohort(db, cid, automation, published):
     for eid, contact_id, previous in db.execute("""select id,contact_id,data from automation_enrolments
         where cid=%s and automation_id=%s and data->>'status'=any(%s) """ + condition + " order by id",
         cid, automation["id"], list(a.ACTIVE_ENROLMENT_STATUSES)).fetchall():
-        match = previous.get("pending_rule_exit") or matching_rule(db, cid, contact_id, published)
+        match = previous.get("pending_rule_exit") or matching_rule(db, cid, contact_id, published, automation_id=automation["id"], previous={**previous, "id": eid, "contact_id": contact_id})
         if match:
             matches.append((eid, previous, match))
     return matches

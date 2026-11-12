@@ -58,7 +58,7 @@ function choose(value) {
 it('populates the current list using only supplied options, without an additional load or enabling other node types', async () => {
   await mount(); const before = owner.state.data; open();
   expect(select().value).toBe('welcome');
-  expect(Array.from(select().options).map(option => option.value)).toEqual(['', 'welcome', 'followup']);
+  expect(Array.from(select().options).map(option => option.value)).toEqual(['', 'followup', 'welcome']);
   expect(container.querySelectorAll('.automation-list-preview-node').length).toBe(2);
   expect(container.querySelector('button[aria-label*="step 1:"]')).toBe(null);
   choose('followup'); expect(select().value).toBe('followup'); expect(owner.state.data).toBe(before);

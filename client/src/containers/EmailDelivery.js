@@ -245,8 +245,8 @@ export default class EmailDelivery extends Component {
                     <div className="ed-delivery-results">
                       <div className="form-inline space20">
                         <FormControl componentClass="select" value={this.state.viewType} onChange={this.handleViewChange}>
-                          <option value="server">View By Server</option>
                           <option value="settings">View By Policy/Account</option>
+                          <option value="server">View By Server</option>
                         </FormControl>
                       </div>
                       <div className="form-inline space20">

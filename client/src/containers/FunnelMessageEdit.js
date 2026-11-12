@@ -18,7 +18,7 @@ import { FormControlLabel } from "../components/FormControls";
 import TestButton from "../components/TestButton";
 import getvalue from "../utils/getvalue";
 import fixTag from "../utils/fixtag";
-import Select2 from "react-select2-wrapper";
+import Select2 from "../components/AlphabeticalSelect2";
 import parse from "../utils/parse";
 import notify from "../utils/notify";
 import TestLog from "../components/TestLog";
@@ -380,10 +380,10 @@ class FunnelMessageEdit extends Component {
                       :
                         <FormControl bsClass="form-control" componentClass="select" id="who" value={this.props.data.who} onChange={this.handleChange} style={{width: 'auto'}}>
                           <option value="all">Everyone</option>
-                          <option value="openany">Openers or Clickers of Any Message</option>
-                          <option value="openlast">Openers or Clickers of Last Message</option>
                           <option value="clickany">Clickers of Any Message</option>
                           <option value="clicklast">Clickers of Last Message</option>
+                          <option value="openany">Openers or Clickers of Any Message</option>
+                          <option value="openlast">Openers or Clickers of Last Message</option>
                         </FormControl>
                     }
                   </FormGroup>

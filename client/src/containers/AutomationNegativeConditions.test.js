@@ -80,7 +80,7 @@ async function mount(item) {
 it('orders the condition choices alphabetically by their displayed labels', async () => {
   await mount({type: 'has_tag', tag: 'legacy'});
   const labels = Array.from(dialog().querySelector('[id^="condition-type-"]').options).map(option => option.textContent);
-  expect(labels.length).toBe(12);
+  expect(labels.length).toBe(14);
   expect(labels).toContain('Clicked any automation email');
   expect(labels).toContain('No automation email clicks');
   expect(labels).toEqual(labels.slice().sort((a, b) => a.localeCompare(b)));

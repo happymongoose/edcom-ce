@@ -51,7 +51,7 @@ it('does not duplicate pending saves and keeps useful errors after failure',asyn
 });
 it('clears secrets on account switches and ignores stale account responses',async()=>{
  render();await tick();input('ntfy-token','old-customer-secret');let resolve;axios.get.mockImplementation(()=>new Promise(done=>{resolve=done;}));props={...props,loggedInImpersonate:'another-customer'};render();expect(root.querySelector('#ntfy-token')).toBe(null);
- resolve({data:fixtures()});await tick();expect(root.querySelector('#ntfy-token').value).toBe('');expect(axios.get.mock.calls[1][1].headers['X-Auth-Impersonate']).toBe('another-customer');
+ resolve({data:fixtures()});await tick();expect(root.querySelector('#ntfy-token').value).toBe('');expect(axios.get.mock.calls.filter(call=>call[0]==='/api/customer-connections').slice(-1)[0][1].headers['X-Auth-Impersonate']).toBe('another-customer');
 });
 it('ignores a save response from the previous customer after switching accounts',async()=>{
  render();await tick();let resolve;axios.put.mockImplementation(()=>new Promise(done=>{resolve=done;}));input('ntfy-token','owned');TestUtils.Simulate.submit(form('ntfy'));props={...props,loggedInImpersonate:'another'};render();await tick();resolve({data:{...data.connections[1],configured:true,revision:9}});await tick();expect(page.state.view.connections[1].revision).toBe(0);expect(root.querySelector('#ntfy-token').value).toBe('');

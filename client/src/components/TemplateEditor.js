@@ -23,7 +23,7 @@ import createStyles from "draft-js-custom-styles";
 import { stateToHTML } from "draft-js-export-html";
 import Toggle from "react-toggle";
 import moment from "moment";
-import Select2 from "react-select2-wrapper";
+import Select2 from "./AlphabeticalSelect2";
 
 import "codemirror/mode/xml/xml";
 import "codemirror/mode/css/css";
