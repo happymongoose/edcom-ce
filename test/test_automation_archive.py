@@ -72,9 +72,10 @@ class TestAutomationArchive(unittest.TestCase):
         self.assertEqual(self.f.resume(aid).status_code,200)
         self.f.db.execute("update automation_enrolments set data=data || %s where id=%s", {'status':'completed'},enrol['id'])
         self.assertEqual(count(),0)
-        self.f.db.execute("update automation_enrolments set data=data || %s, cid=%s where id=%s", {'status':'active'},'other-account-cid',enrol['id'])
+        self.f.db.execute("update automation_enrolments set data=data || %s, cid=%s where id=%s", {'status':'ready'},'other-account-cid',enrol['id'])
         try: self.assertEqual(count(),0)
         finally: self.f.db.execute('update automation_enrolments set cid=%s where id=%s',self.f.user_cookie['cid'],enrol['id'])
+        self.assertEqual(count(),1)
 
     def test_removing_automatic_entry_keeps_existing_waiting_contact(self):
         email=self.f.create_contact(); a=self.f.create_automation(nodes=self.f.wait_nodes()); aid=a['id']
