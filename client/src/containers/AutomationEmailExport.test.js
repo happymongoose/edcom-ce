@@ -40,7 +40,8 @@ it('preserves source when HTML is complex or invalid BeeFree, with fences safe f
 });
 it('distinguishes the saved draft body from a differing live body and includes a stored text alternative', () => {
   const output=exportMarkdown({id:'a'},[{id:'e',rawText:'<p>Draft</p>',plainText:'Text alternative'}],[{id:'e',rawText:'<p>Live</p>'}]);
-  expect(output).toContain('Live email body (differs from saved draft)');expect(output).toContain('Text alternative');
+  expect(output).toContain('Earlier saved body (differs from saved draft)');
+  expect(exportMarkdown({id:'a',published_at:'2026-11-13',published:{nodes:[{type:'send_email',automation_email_id:'e'}]}},[{id:'e',rawText:'Draft'}],[{id:'e',rawText:'Live'}])).toContain('Published body (differs from saved draft)');expect(output).toContain('Text alternative');
   expect(output).toContain('Unsaved edits are excluded');expect(output).toContain('Draft');expect(output).toContain('Live');
 });
 it('converts content inertly, excludes executable readable markup and avoids unsafe Markdown destinations', () => {

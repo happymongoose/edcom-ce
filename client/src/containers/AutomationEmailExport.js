@@ -108,7 +108,10 @@ export function exportMarkdown(automation, emails, liveEmails = [], experiments 
       const plain = email.plainText || email.plaintext || email.text_body;
       if (plain) lines.push('#### Plain-text alternative', '', fenced(plain), '');
       const live = liveEmails.find(item => item.id === email.id);
-      if (live && savedSource(live) !== savedSource(email)) lines.push('#### Live email body (differs from saved draft)', '', body(live) || 'No body content.', '', '#### Live body source', '', savedSource(live), '');
+      if (live && savedSource(live) !== savedSource(email)) {
+        const published = automation.published_at && ((automation.published || {}).nodes || []).some(node => ['send_email', 'send_postmark'].includes(node.type) && (node.automation_email_id || node.email_id) === email.id);
+        lines.push('#### ' + (published ? 'Published' : 'Earlier saved') + ' body (differs from saved draft)', '', body(live) || 'No body content.', '', '#### Other saved body source', '', savedSource(live), '');
+      }
     });
   });
   const missing = Array.from(refs.keys()).filter(id => !byId.has(id));
@@ -145,7 +148,7 @@ export default class AutomationEmailExport extends Component {
   render() {
     return <div style={{margin: '16px 0'}}>
       <Button type="button" onClick={this.export} disabled={this.props.disabled || this.state.loading}>{this.state.loading ? 'Exporting emails…' : 'Export emails (Markdown)'}</Button>
-      <p className="help-block">Includes used and unused emails. Save changes first; the download uses saved content.</p>
+      <p className="help-block">{this.props.archived ? 'Includes used and unused emails. The automation stays archived.' : 'Includes used and unused emails. Save changes first; the download uses saved content.'}</p>
       {this.state.loading && <p role="status">Preparing the Markdown download…</p>}
       {this.state.error && <p role="alert" className="text-danger">{this.state.error}</p>}
     </div>;

@@ -173,3 +173,11 @@ it('removes the final automatic entry trigger in the draft without pausing or pu
  expect(stored.status).toBe('published');
  expect(axios.post).not.toHaveBeenCalled();
 });
+
+it('offers a read-only export for an archived automation without restoring it', async () => {
+  stored = {...stored, archived: true};
+  await mount();
+  expect(button(container, 'Export emails (Markdown)')).toBeTruthy();
+  expect(button(container, 'Restore automation')).toBeTruthy();
+  expect(axios.post).not.toHaveBeenCalled();
+});

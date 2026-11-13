@@ -2078,6 +2078,7 @@ class Automation extends Component {
         <p>This automation is archived. New contacts cannot enrol and its published journey is paused. Its emails and activity history are retained.</p>
         <p>Restore it to edit or inspect the journey. A previously published automation stays paused after restoration until you deliberately resume it.</p>
         <p>Archived {data.archived_at ? moment(data.archived_at).format('lll') : ''}. {nodes.length} draft steps retained.</p>
+        <AutomationEmailExport automationId={this.props.id} disabled={this.state.isRestoring} archived />
       </EDFormBox>
     </SaveNavbar>;
 
