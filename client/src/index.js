@@ -7,6 +7,10 @@ import './index.css';
 import App from './App';
 //import registerServiceWorker from './registerServiceWorker';
 
+// Identify this compiled release without changing the visible interface.
+// CSS-only releases must also have distinct JavaScript and source-map names.
+document.documentElement.setAttribute('data-edcom-build', process.env.REACT_APP_EDCOM_BUILD || 'development');
+
 ReactDOM.render(
   <Router>
     <App />
