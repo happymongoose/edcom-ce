@@ -25,6 +25,7 @@ import AutomationSaveReminder, {shouldRemindAfterSave} from './AutomationSaveRem
 import AutomationWorkflowEditor, { automationEditorTypeLabel, automationListOptions, automationNodeTargetOptions } from "./AutomationWorkflowEditor";
 import {automationTags} from './AutomationTagsField';
 import LinkedAutomationPicker from './LinkedAutomationPicker';
+import AutomationEmailExport from './AutomationEmailExport';
 import {pendingRemovalContactCount} from './automationPendingRemovals';
 
 import "react-select2-wrapper/css/select2.css";
@@ -1532,6 +1533,7 @@ class Automation extends Component {
             <MenuItem onClick={this.openEmailCopyModal}>Copy existing email...</MenuItem>
           </DropdownButton>
         </div>
+        <AutomationEmailExport automationId={this.props.id} disabled={busy || this.props.isLoading || this.state.isPublishing} />
         {this.renderEmailCopyModal()}
         <Modal show={!!this.state.emailToDelete} onHide={this.cancelDeleteEmail} onExited={this.restoreEmailActionFocus} aria-labelledby="automation-email-delete-title">
           <Modal.Header closeButton><Modal.Title id="automation-email-delete-title">Delete automation email?</Modal.Title></Modal.Header>

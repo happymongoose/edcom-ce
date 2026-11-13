@@ -1,6 +1,6 @@
 # Final UI acceptance — 13 November 2026
 
-Status: local browser acceptance completed within the explicit coverage below; exact-candidate live release pending.
+Status: deployed as `80f62f0f9b74539e3c1dd91e14c53f5256299096`, with local/live Chrome acceptance within the explicit coverage below.
 
 ## Changes
 
@@ -47,4 +47,15 @@ The final candidate changes no schema, startup, queue or message format. Its onl
 
 ## New roadmap request
 
-The automation-email Markdown export specification has been added to the private roadmap as section 5. It is planned after this release checkpoint and is not represented as implemented by this UI acceptance report.
+The automation-email Markdown export is tracked in private roadmap section 5 and separately in `automation-email-export-acceptance-2026-11-13.md`; it follows this UI release.
+
+
+## Completed UI release
+
+Server-owned activation completed on 13 November at 09:15:59 UTC, version `1.20261113.090833.db8464eafd82`; phase complete at 09:16:19 UTC. Exact server frontend regression passed 79 suites / 861 tests. Isolated migrated-runtime compatibility passed. No migration, database replacement, queue purge or live email test was performed by this presentation/count release.
+
+Public post-activation verification matched all 25 runtime assets by status, MIME and digest and confirmed missing-static 404 behavior. All 21 previous runtime static assets remained publicly available with their original digests. Asset staging and collision rejection preceded switching; this receipt records the explicit public verification after activation. Live Chrome hard refresh showed current enrolment counts, full linked automation names, correct saved reply destination and working autocomplete filtering. The refreshed automation page made 19 requests, all 200/304, and its Console showed zero messages. This is bounded page-load evidence; it does not imply every possible request/state is certified.
+
+Server availability probe: 33 samples, zero failures. Independent Mac probe: 25 samples, three two-second timeouts (HTTP 000). The causes were not established; zero downtime from every vantage is not claimed. The existing Original automation was observed archived at 09:05 UTC; this pass did not restore, publish or otherwise change it.
+
+Six owned local picker/count fixtures were archived through the application lifecycle, retaining history and pausing the owned waiting enrolment. The private roadmap and five unrelated untracked documents remain untouched by Git uploads.
