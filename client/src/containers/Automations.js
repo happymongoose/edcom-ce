@@ -295,15 +295,9 @@ class Automations extends Component {
                     _.map(automations, (automation, index) =>
                       <EDTableRow key={automation.id} index={index}>
                         <td>
-                          <ul className="list-inline first-tr">
-                            <li>
-                              <h4 style={{whiteSpace: 'nowrap'}}>
-                                <Link to={'/automations/' + automation.id}>
-                                  {automation.name}
-                                </Link>
-                              </h4>
-                            </li>
-                          </ul>
+                          <h4 style={{whiteSpace: 'normal', overflowWrap: 'anywhere'}}>
+                            <Link to={'/automations/' + automation.id}>{automation.name}</Link>
+                          </h4>
                           <ul className="list-inline color_tag" aria-label="Automation tags">
                             {(automation.organisation_tags || []).slice().sort((a, b) => a.toLowerCase().localeCompare(b.toLowerCase())).map(tag => <li key={tag}><span className="gray_tag">{tag}</span></li>)}
                           </ul>

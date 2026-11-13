@@ -86,7 +86,7 @@ export default class DmarcReporting extends Component {
       obj={form} onChange={this.change} disabled={busy} space {...props}/>;
     return <MenuNavbar {...this.props} isAdmin={!!(this.props.user && this.props.user.admin && !this.props.loggedInImpersonate)}>
       <TitlePage title="DMARC reports"/>
-      <div className="container deliverability-page" style={{maxWidth:1100}}>
+      <div className="container deliverability-page" style={{width:'100%',maxWidth:1100}}>
         {this.props.user && this.props.user.admin && !this.props.loggedInImpersonate && <Alert bsStyle="info">These settings belong to your administrator account. To manage a customer's reports, use Login as Customer from Customer Accounts.</Alert>}
         <p>Email providers send summaries showing whether mail using your domains passed their identity checks. Receive these reports directly in EDCOM, or connect a dedicated inbox.</p>
         {form.mode==='imap' && <p>Mailboxes are read without deleting messages or marking them read. Use a separate mailbox for each customer: its login can read every message in that inbox.</p>}

@@ -715,7 +715,7 @@ class Automation extends Component {
 
   renderEntryTrigger(trigger, index, count) {
     return (
-      <div key={index} className="space-bottom" style={{borderBottom: '1px solid #eee', paddingBottom: '12px', maxWidth: '720px'}}>
+      <div key={index} className="automation-entry-trigger" style={{borderBottom: '1px solid #eee', paddingBottom: '12px', maxWidth: '720px'}}>
         <div style={{display: 'flex', alignItems: 'flex-start', gap: '12px'}}>
           <div style={{width: '260px'}}>
             <SelectLabel
@@ -2157,6 +2157,7 @@ class Automation extends Component {
               <h4>Entry</h4>
               {entryTriggers(data.entry).every(trigger => trigger.type === 'manual') && <p className="help-block">No automatic entry triggers. Existing contacts continue through this automation. Contacts can still be enrolled manually or by another automation. Publish to apply entry changes.</p>}
               {_.map(entryTriggers(data.entry), (trigger, index, triggers) => this.renderEntryTrigger(trigger, index, triggers.length))}
+              <div style={{marginBottom:16}}>
               <DropdownButton
                 id="add-entry-trigger"
                 title="Add trigger"
@@ -2167,6 +2168,7 @@ class Automation extends Component {
                   </MenuItem>
                 )}
               </DropdownButton>
+              </div>
               <SelectLabel
                 id="reentry"
                 label="Contact re-entry"

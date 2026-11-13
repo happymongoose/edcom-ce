@@ -8,7 +8,7 @@ const settle=async () => {for(let n=0;n<12;n++)await Promise.resolve();};
 const denied=status => ({response:{status,data:{description:'private server detail'}}});
 
 function mount(options={}) {
-  const loaded=jest.fn(),history={goBack:jest.fn(),location:{search:'?id='+(options.id || 'owned')}},seen={};
+  const loaded=jest.fn(),history={goBack:jest.fn(),location:{search:'?id='+(options.id || 'owned')+(options.query || '')}},seen={};
   class Page extends Component {
     constructor(props) {super(props);props.setLoadedCB(() => loaded(this.props));}
     render() {seen.props=this.props;return <div>{this.props.isLoading?'Loading':(this.props.data.name || 'New record')}</div>;}
@@ -102,4 +102,16 @@ it('ignores a late failed load after the editor has closed',async()=>{
  const page=new Wrapped({location:{search:'?id=owned'},history:{location:{search:'?id=owned'}},match:{params:{}}});
  page.setState=jest.fn();const pending=page.reloadData();page.componentWillUnmount();page.setState.mockClear();
  reject(new Error('late failure'));await pending;expect(page.setState).not.toHaveBeenCalled();
+});
+
+it('loads a route with additional query parameters when initial data is omitted',async()=>{
+ const test=mount({initial:undefined,query:'&spacing_review=test',get:()=>Promise.resolve({name:'Owned form'})});
+ await settle();expect(test.root.textContent).toBe('Owned form');expect(test.loaded).toHaveBeenCalledTimes(1);
+});
+it('keeps query-derived initial values scoped to each mounted form',async()=>{
+ const initial={name:'Fresh'};
+ const first=mount({id:'new',initial,query:'&source=first'});await settle();
+ const second=mount({id:'new',initial});await settle();
+ expect(first.seen.props.data.source).toBe('first');expect(second.seen.props.data.source).toBeUndefined();
+ expect(initial).toEqual({name:'Fresh'});
 });

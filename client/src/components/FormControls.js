@@ -10,13 +10,15 @@ export function TimespanLabel({ id, obj, label, onChange, inline, space, groupSt
     <EDFormGroup space={space} style={groupStyle} inline={inline}>
       {label && <label style={labelStyle}>{label}</label>}
       {' '}
+      <span className="ed-timespan-value">
       <FormControl id={id} onChange={onChange} style={{width:'100px', display: 'inline'}} {...props} value={obj[id]} />
       {' '}
-      <FormControl id={id + 'type'} style={{marginTop: '1px', display: 'inline', width: 'auto'}} componentClass="select" value={obj[id + 'type']} onChange={onChange}>
+      <FormControl id={id + 'type'} style={{display: 'inline', width: 'auto'}} componentClass="select" value={obj[id + 'type']} onChange={onChange}>
         <option value="secs">Seconds</option>
         <option value="mins">Minutes</option>
         <option value="hours">Hours</option>
       </FormControl>
+      </span>
       {help && <HelpBlock>{help}</HelpBlock>}
     </EDFormGroup>
   );

@@ -721,6 +721,7 @@ class Customers extends Component {
                 this.state.data !== null &&
                 (data.length ?
                   <div className="queue-dropdown">
+                    <div className="ed-table-actions">
                     <ConfirmDropdown
                       id="cust-split"
                       text="Actions"
@@ -753,7 +754,8 @@ class Customers extends Component {
                       <MenuItem onClick={this.unban} disabled={this.menuDisabled(true)}>Unban</MenuItem>
                       <MenuItem onClick={this.pause} disabled={this.menuDisabled(true)}>Pause</MenuItem>
                       <MenuItem onClick={this.unpause} disabled={this.menuDisabled(true)}>Unpause</MenuItem>
-                    </ConfirmDropdown>                        
+                    </ConfirmDropdown>
+                    </div>
                     <ReactTable
                       data={data}
                       columns={_.filter(columns, c => !c.hidden)}

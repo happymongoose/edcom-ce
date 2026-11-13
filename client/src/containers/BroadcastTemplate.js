@@ -202,7 +202,7 @@ class BroadcastTemplate extends Component {
             studio={this.props.workspacePreview} preview={<StudioPreview data={this.props.data}/>} onPreview={()=>this._saveCB ? this._saveCB() : Promise.resolve()}
             saveStatus={this.props.saveStatus}
             initialTab="content" tabs={[{key:'details',label:'Email details'},{key:'content',label:'Email content'}]}>
-            <div className="container" style={{maxWidth:1100,textAlign:'left'}}>
+            <div className="container" style={{width:'100%',maxWidth:1100,textAlign:'left'}}>
               <TemplateHeader user={this.props.user} data={this.props.data} update={this.update} readOnly={ro} fields={this.props.allfields}/>
               <BroadcastSubjectSettings data={this.props.data} update={this.update} readOnly={ro} available={this.props.user && this.props.user.broadcast_subject_tests_enabled}/>
               {!ro && this.props.data.type!=='raw' && <Preheader obj={this.props.data} onChange={this.handleChange}/>}

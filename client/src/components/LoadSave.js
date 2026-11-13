@@ -9,11 +9,12 @@ export default ({extend: ExtendedComponent, initial, get, extra, extramerge, pos
     constructor(props) {
       super(props);
 
-      var p = this.mergeParams(initial);
+      const initialData = _.clone(initial || {});
+      var p = this.mergeParams(initialData);
 
       this.state = {
         p: p,
-        data: initial,
+        data: initialData,
         isLoading: true,
         isSaving: false,
         loadError: null,

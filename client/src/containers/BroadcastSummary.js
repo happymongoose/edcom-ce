@@ -439,7 +439,7 @@ class BroadcastSummary extends Component {
               </div>
               }
               <div className="bc-status">
-                Broadcast started: {moment(c.sent_at).format('l LT')}
+                Broadcast started: {c.sent_at ? moment(c.sent_at).format('l LT') : 'Not started'}
                 {
                   c.finished_at &&
                   <span>

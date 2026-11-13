@@ -280,6 +280,9 @@
   margin-bottom: 16px;
 }
 .ed-workspace .ed-form-group.space30 {
+  margin-top: 0 !important;
+}
+.ed-workspace .white-box.space30 {
   margin-top: 24px !important;
 }
 .ed-workspace #msform fieldset .ed-form-group label,
@@ -292,4 +295,29 @@
 }
 .ed-workspace .automation-linked-picker {
   margin-bottom: 24px;
+}
+
+.ed-workspace #msform .ed-form-group .form-control {
+  margin-bottom: 0;
+}
+
+.ed-workspace .ed-table-actions {
+  margin-bottom: 16px;
+}
+
+.ed-workspace .ed-timespan-value {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  max-width: 100%;
+  vertical-align: middle;
+}
+
+.ed-workspace #msform fieldset .white-box + .white-box,
+.ed-workspace .white-box + .white-box {
+  margin-top: 24px;
+}
+
+.ed-workspace .automation-entry-trigger {
+  margin-bottom: 16px;
 }

@@ -635,7 +635,7 @@ class Frontend extends Component {
                 spellCheck={false}
                 style={{fontFamily:'Courier New, sans serif'}}
               />
-              <div className="pull-right">
+              <div className="text-right" style={{marginBottom:16}}>
                 <Button onClick={this.resetClick}>
                   Reset To Default
                 </Button>

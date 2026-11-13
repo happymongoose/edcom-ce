@@ -128,7 +128,7 @@ class ContactsDomains extends Component {
                 (this.props.stats.length ?
                   <Row>
                     <Col sm={8} smOffset={2}>
-                      <div className="space20">
+                      <div className="space20 ed-table-actions">
                         <div className="queue-dropdown">
                           <Button disabled={this.state.isSaving} onClick={this.deleteClicked}>
                             Delete Domains

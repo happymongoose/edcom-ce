@@ -144,7 +144,7 @@ export default class CustomerConnections extends Component {
   saved=connection=>this.setState(state=>({view:{...state.view,connections:state.view.connections.map(c=>c.provider===connection.provider?connection:c)}}));
   render(){const {view,error}=this.state;const admin=this.props.user && this.props.user.admin && !this.props.loggedInImpersonate;
     return <MenuNavbar {...this.props}><TitlePage title="Connections"/>
-      <div className="container" style={{maxWidth:960,paddingBottom:32}}>
+      <div className="container" style={{width:'100%',maxWidth:960,paddingBottom:32}}>
         <p><Link to="/workspace/settings">← Settings</Link></p>
         <p>Save your own Postmark and ntfy logins here. Saved secrets are encrypted and are never shown again.</p>
         <p>Saving these settings does not send emails or notifications, or verify the login with the provider.</p>
