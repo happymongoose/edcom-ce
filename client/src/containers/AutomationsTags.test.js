@@ -32,3 +32,12 @@ it('saves only organisation metadata when editing tags and displays sorted choic
   expect(axios.patch).toHaveBeenCalledWith('/api/automations/both', {organisation_tags:['scorecard','nurture','follow-up']});
   expect(props.reload).toHaveBeenCalledTimes(1);
 });
+
+it('shows current enrolments separately from historical admissions', () => {
+ props.data[0].active_enrolled_count=12; props.data[0].enrolled_count=999;
+ ReactDOM.render(<MemoryRouter><Automations {...props}/></MemoryRouter>,root);
+ expect(root.textContent).toContain('Currently enrolled');
+ const row=Array.from(root.querySelectorAll('tr')).find(row=>row.textContent.includes('Both tags'));
+ expect(row.children[2].textContent).toBe('12');
+ expect(row.textContent).not.toContain('999');
+});

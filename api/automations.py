@@ -3685,10 +3685,18 @@ class Automations(CRUDCollection):
         db = req.context["db"]
         used = {row[0] for row in db.execute('''select automation_id from automation_enrolments where cid=%s
             union select automation_id from automation_step_runs where cid=%s''', db.get_cid(), db.get_cid())}
+        active_counts = dict(db.execute(f"""
+            select e.automation_id, count(distinct coalesce(e.contact_id::text, e.contact_email))
+            from automation_enrolments e
+            join contacts."contacts_{db.get_cid()}" c on c.contact_id = e.contact_id
+            where e.cid=%s and e.data->>'status' = any(%s)
+            group by e.automation_id
+            """, db.get_cid(), list(ACTIVE_ENROLMENT_STATUSES)))
         result = []
         for automation in req.context["result"]:
             if mode != "all" and bool(automation.get("archived")) != (mode == "true"):
                 continue
+            automation["active_enrolled_count"] = active_counts.get(automation["id"], 0)
             automation["can_delete"] = not (automation.get("published_at") or automation.get("published")
                 or int(automation.get("enrolled_count", 0) or 0) > 0 or automation["id"] in used)
             result.append(automation)

@@ -274,3 +274,22 @@
   padding: 30px 30px 45px;
 }
 /* END EDCardsContainer and EDCard */
+
+/* Shared field rhythm: keep labels with their control and separate fields. */
+.ed-workspace .ed-form-group {
+  margin-bottom: 16px;
+}
+.ed-workspace .ed-form-group.space30 {
+  margin-top: 24px !important;
+}
+.ed-workspace #msform fieldset .ed-form-group label,
+.ed-workspace .ed-form-group label {
+  margin-bottom: 8px;
+}
+.ed-workspace .ed-form-group .help-block {
+  margin-top: 8px;
+  margin-bottom: 0;
+}
+.ed-workspace .automation-linked-picker {
+  margin-bottom: 24px;
+}

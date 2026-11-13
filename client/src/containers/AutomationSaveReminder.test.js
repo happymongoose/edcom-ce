@@ -158,3 +158,18 @@ it('cancels history-search Enter without saving, while explicit Save still works
   expect(axios.patch).toHaveBeenCalledTimes(1);
   expect(dialog().textContent).toContain('Saving does not update the live automation');
 });
+
+it('removes the final automatic entry trigger in the draft without pausing or publishing', async () => {
+ stored.entry={type:'tag_added',tag:'owned-signup'}; stored.status='published';
+ await mount({workspacePreview:true});
+ const settings=Array.from(container.querySelectorAll('[role=tab]')).find(node=>node.textContent==='Settings');
+ if(settings)click(settings); await tick();
+ const remove=Array.from(container.querySelectorAll('button')).find(node=>node.textContent.trim()==='Remove');
+ expect(remove).toBeDefined();click(remove);await tick();
+ expect(container.textContent).toContain('No automatic entry triggers');
+ await save();
+ expect(axios.patch.mock.calls[0][1].entry).toEqual({type:'manual'});
+ expect(axios.patch.mock.calls[0][1]).not.toHaveProperty('status');
+ expect(stored.status).toBe('published');
+ expect(axios.post).not.toHaveBeenCalled();
+});

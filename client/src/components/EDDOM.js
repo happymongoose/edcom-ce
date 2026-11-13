@@ -45,9 +45,9 @@ export function EDFormBox({...p}) {
 }
 
 export function EDFormGroup({...p}) {
-  var cn = '';
+  var cn = 'ed-form-group';
   if (p.space)
-    cn = 'space30';
+    cn += ' space30';
   if (p.className)
     cn += ' ' + p.className
   if (p.inline) {

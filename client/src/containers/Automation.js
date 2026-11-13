@@ -24,6 +24,7 @@ import AutomationExitRules from "./AutomationExitRules";
 import AutomationSaveReminder, {shouldRemindAfterSave} from './AutomationSaveReminder';
 import AutomationWorkflowEditor, { automationEditorTypeLabel, automationListOptions, automationNodeTargetOptions } from "./AutomationWorkflowEditor";
 import {automationTags} from './AutomationTagsField';
+import LinkedAutomationPicker from './LinkedAutomationPicker';
 import {pendingRemovalContactCount} from './automationPendingRemovals';
 
 import "react-select2-wrapper/css/select2.css";
@@ -726,7 +727,7 @@ class Automation extends Component {
             />
           </div>
           {
-            count > 1 ?
+            (count > 1 || trigger.type !== 'manual') ?
               <Button
                 bsStyle="link"
                 style={{marginTop: '27px'}}
@@ -2154,6 +2155,7 @@ class Automation extends Component {
             {this.props.workspacePreview && identity}
             <EDFormBox space>
               <h4>Entry</h4>
+              {entryTriggers(data.entry).every(trigger => trigger.type === 'manual') && <p className="help-block">No automatic entry triggers. Existing contacts continue through this automation. Contacts can still be enrolled manually or by another automation. Publish to apply entry changes.</p>}
               {_.map(entryTriggers(data.entry), (trigger, index, triggers) => this.renderEntryTrigger(trigger, index, triggers.length))}
               <DropdownButton
                 id="add-entry-trigger"
@@ -2183,10 +2185,10 @@ class Automation extends Component {
                 <label><input type="checkbox" checked={!!data.stop_on_reply} disabled={this.state.isSaving}
                   onChange={event => this.props.update({stop_on_reply: {$set: event.target.checked}})} /> Stop this automation when the contact replies</label>
                 <p className="help-block">Tracks replies to any email sent during this enrolment. Stops remaining steps, including waits, without unsubscribing the contact. An email already submitted may still arrive. Changes take effect when published.</p>
-                {data.stop_on_reply && <SelectLabel id="reply_stop_sources" label="Also stop for replies to these linked automations (optional)"
-                  multiple obj={{reply_stop_sources: data.reply_stop_sources || []}}
-                  options={(this.props.automations || []).filter(item => item.id !== this.props.id).map(item => ({id: item.id, name: item.name}))}
-                  onChange={event => this.props.update({reply_stop_sources: {$set: Array.from(event.target.options).filter(option => option.selected).map(option => option.value)}})} />}
+                {data.stop_on_reply && <LinkedAutomationPicker id="reply_stop_sources"
+                  value={data.reply_stop_sources || []} automations={this.props.automations || []} currentId={this.props.id}
+                  disabled={!!(data.archived || this.props.isSaving || this.state.isSaving || this.state.isPublishing)}
+                  onChange={ids => this.props.update({reply_stop_sources: {$set: ids}})} />}
                 {data.stop_on_reply && <SelectLabel id="reply_node_id" label="After a reply, continue at (optional)"
                   obj={{reply_node_id: data.reply_node_id || ''}}
                   options={[{id: '', name: 'Stop immediately'}, ...automationNodeTargetOptions(data.draft.nodes, {})]}

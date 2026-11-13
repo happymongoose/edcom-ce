@@ -286,6 +286,7 @@ class Automations extends Component {
                     <tr>
                       <th>Name</th>
                       <th>Status</th>
+                      <th>Currently enrolled</th>
                       <th>Modified</th>
                       <th></th>
                     </tr>
@@ -312,6 +313,7 @@ class Automations extends Component {
                             {statusLabel(automation)}
                           </h4>
                         </td>
+                        <td><h4>{Number(automation.active_enrolled_count || 0).toLocaleString()}</h4></td>
                         <td>
                           <h4 style={{whiteSpace: 'nowrap'}}>
                             {automation.modified ? moment(automation.modified).format('lll') : ''}

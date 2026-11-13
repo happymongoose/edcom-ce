@@ -60,3 +60,32 @@ class TestAutomationArchive(unittest.TestCase):
             self.assertEqual(self.post(a['id'],'archive').status_code,403);self.assertEqual(self.post(a['id'],'restore').status_code,403)
         finally:self.f.db.execute('update automations set cid=%s where id=%s',self.f.user_cookie['cid'],a['id'])
         r=self.f.simulate_get('/api/automations?archived=unexpected',headers=self.f.headers());self.assertEqual(r.status_code,400)
+
+    def test_list_reports_current_contacts_including_waiting_and_paused(self):
+        email=self.f.create_contact(); a=self.f.create_automation(nodes=self.f.wait_nodes()); aid=a['id']
+        def count():
+            return next(x for x in self.f.user_get('/api/automations') if x['id']==aid)['active_enrolled_count']
+        self.assertEqual(count(),0)
+        enrol=self.f.enrol(aid,email); self.assertEqual(count(),1)
+        self.f.run_next(aid,enrol['id']); self.assertEqual(count(),1)
+        self.assertEqual(self.f.pause(aid).status_code,200); self.assertEqual(count(),1)
+        self.assertEqual(self.f.resume(aid).status_code,200)
+        self.f.db.execute("update automation_enrolments set data=data || %s where id=%s", {'status':'completed'},enrol['id'])
+        self.assertEqual(count(),0)
+        self.f.db.execute("update automation_enrolments set data=data || %s, cid=%s where id=%s", {'status':'active'},'other-account-cid',enrol['id'])
+        try: self.assertEqual(count(),0)
+        finally: self.f.db.execute('update automation_enrolments set cid=%s where id=%s',self.f.user_cookie['cid'],enrol['id'])
+
+    def test_removing_automatic_entry_keeps_existing_waiting_contact(self):
+        email=self.f.create_contact(); a=self.f.create_automation(nodes=self.f.wait_nodes()); aid=a['id']
+        self.f.user_patch('/api/automations/'+aid,json={'entry':{'type':'tag_added','tag':'owned-entry-test'}})
+        self.assertEqual(self.post(aid,'publish').status_code,200)
+        enrol=self.f.enrol(aid,email); self.f.run_next(aid,enrol['id'])
+        before=self.f.list_enrolments(aid)[0]
+        self.f.user_patch('/api/automations/'+aid,json={'entry':{'type':'manual'}})
+        published=self.post(aid,'publish'); self.assertEqual(published.status_code,200,published.text)
+        self.assertEqual(published.json['published']['entry'],{'type':'manual'})
+        after=self.f.list_enrolments(aid)[0]
+        self.assertEqual(after['status'],'waiting'); self.assertEqual(after['id'],before['id'])
+        self.assertEqual(after['wake_at'],before['wake_at'])
+        self.assertEqual(published.json['status'],'published')

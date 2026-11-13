@@ -1,0 +1,7 @@
+.automation-linked-picker-search .select2-selection--single { height: 40px; }
+.automation-linked-picker-search .select2-selection--single .select2-selection__rendered { line-height: 38px; }
+.automation-linked-picker-search .select2-selection--single .select2-selection__arrow { height: 38px; }
+.automation-linked-picker-selections { list-style: none; padding: 0; margin: 8px 0 0; }
+.automation-linked-picker-selections li { display: flex; align-items: center; gap: 8px; padding: 6px 8px; margin-bottom: 8px; border: 1px solid #7D8999; border-radius: 8px; background: #F6F7F9; }
+.automation-linked-picker-name { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.automation-linked-picker-selections button { min-height: 44px; min-width: 44px; flex-shrink: 0; }
