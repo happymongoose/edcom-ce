@@ -13,7 +13,7 @@ export default function DmarcInsights({summary,collectorStale}) {
     <h2>What your reports mean</h2>
     {collectorStale && <p role="status"><strong>Report collection is overdue.</strong> These saved results may be out of date; check the collection status below.</p>}
     <p>Reports with a period ending in the last {summary.days} days. These counts come from receiving providers; overlapping reports can describe the same emails.</p>
-    {!summary.reports?<p>There are no recent reports to interpret yet. If you have been sending email, check the reporting address and collection status above.</p>:<div>
+    {!summary.reports?<p>There are no recent reports to interpret yet. If you have been sending email, check the reporting address and collection status below.</p>:<div>
       <p><strong>{number(summary.passed)} of {number(summary.messages)} reported emails passed the domain identity checks.</strong>
         {' '}{summary.failed?`${number(summary.failed)} could not be verified and need review.`:'No authentication failures were reported in this period.'}</p>
       <p>Passing either an aligned email-signature check (DKIM) or sending-permission check (SPF) is enough. A failure in only one check does not mean DMARC failed. Passing these checks does not prove Inbox placement.</p>
