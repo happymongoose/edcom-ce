@@ -24,3 +24,19 @@ Raw DMARC IMAP remains read-only. Proposed retention is 30 days for successfully
 ## Deployment gates
 
 Pending at candidate creation: fresh encrypted backup and independent isolated restore after cache cleanup; exact public static assets before/after activation; real live Chrome and independent counts; init-backed production cron health; automatic post-release retention and final free-space readback. Append actual evidence after completion.
+
+## First live activation completed
+
+Candidate `44bd504fcaabf5b9f81f5a46f6e35cab7980f560` completed, retaining `021a619eec030d7b8e4008e2be0c030c30526459` as fallback. Exact public checks passed for 25 candidate runtime assets, 23 retained previous runtime assets and seven missing-file 404 probes. Server public monitoring recorded 48 samples with zero failures. The real live Chrome summary matched independently aggregated 180 reports / 30,037 claims / 29,730 aligned / 307 failures; failure sources and the 90-more disclosure were exercised. Hard refresh had zero failed requests among 24, and the live console had no messages.
+
+Fresh encrypted pCloud snapshot `95a413acbc54d79c6c1dca2d065ad5beb5a5a877b5784cfa1f1bc8d7ec772c6b` was verified at 20:39:22 UTC. Independent encrypted database readback and network-isolated restore passed at 20:41:52 UTC, matching all **230** restored table counts. No live restore or queue replay occurred. The earlier build-lock backup refusal for unused candidate `368748a` remains recorded; it did not modify live services.
+
+Final private safeguards passed 83 tests, including pending image/manifest protection and archived-receipt ownership of build-only images. Future server checks now execute the new tests through their direct unittest entrypoints. Obsolete build-only images require a retained clean-source release receipt; unrelated tags remain protected. Pre-release cleanup receipt `1794602391074277306.json` retired one unused candidate and 78 obsolete images. A separate locked cleanup of unused cache in the dedicated `edcom-git-build` docker-container builder reduced it to a maximum 4 GB with 2 GB reserved, recovering 5.7 GB; receipt `diagnostics/owned-build-cache-1794602433015594778/receipt.json`. It did not prune runnable images or volumes.
+
+Automatic post-completion cleanup ran successfully: receipt `1794602595436783893.json`, one old checkout, seven stopped containers and four obsolete images retired. Exactly active plus one fallback checkout remained, with **139.7 GB available**, below the desired 150 GB. Actual backup payloads, failed-attempt evidence and required original runtime installations remain protected.
+
+Production cron has Docker init and daemon PID 7. Full next-topology inventory passed; every expected role was running. Only the managed receiver's old `postsuper` zombie remained. Scheduled host-health observations succeeded after cleanup.
+
+### Mobile correction awaiting final release
+
+Browser zoom differed between local/live tabs; reset it to normal before assessing layout. At normal 375 × 667, the production long `mailto:` reporting alias still visibly overflowed its card. The local owned fixture with a realistic long alias verified that scoped wrapping on `.deliverability-page` and its `code` elements keeps it inside the card. This CSS-only follow-up changes no backend, migrations, runtime data or sending behaviour; use the supported no-backup release path while retaining compatibility, exact-asset and real-browser gates. The encrypted recovery evidence above remains intact. Final mobile/live acceptance will be appended after that release.

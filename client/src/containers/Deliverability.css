@@ -23,3 +23,7 @@
 .dmarc-insights { overflow-wrap: anywhere; }
 .dmarc-insights h2 { margin-top: 0; }
 .dmarc-insights details[open] > summary { margin-bottom: 12px; }
+
+/* Long reporting aliases and DNS values must not widen the mobile viewport. */
+.deliverability-page { overflow-wrap: anywhere; min-width: 0; }
+.deliverability-page code { white-space: normal; overflow-wrap: anywhere; word-break: break-word; }
