@@ -3311,7 +3311,12 @@ def send_queued_camp(
                 reader = MPDictReader(stream)
 
                 outfile = BytesIO()
-                writer = MPDictWriter(outfile, reader.headers)
+                from . import replies
+                capture_replies = policytype not in ('mailgun', 'ses', 'sparkpost', 'easylink', 'smtprelay', 'debug_log') and bool(replies.setting(db, cid))
+                reply_field = '!!edcom_reply_to'
+                output_headers = list(reader.headers)
+                if capture_replies and reply_field not in output_headers: output_headers.append(reply_field)
+                writer = MPDictWriter(outfile, output_headers)
                 writer.writeheader()
                 c = 0
                 written = 0
@@ -3327,6 +3332,8 @@ def send_queued_camp(
                         else:
                             domaincounts[rowdomain] = domaincounts[rowdomain] + 1
 
+                        if capture_replies:
+                            row[reply_field] = replies.broadcast_reply(db, cid, campid, sendid, row, replyto, frm)
                         writer.writerow(row)
                         written += 1
                     if written >= tosend:
@@ -3483,7 +3490,7 @@ def send_queued_camp(
                         "domaincounts": domaincounts,
                         "from": frm,
                         "returnpath": returnpath,
-                        "replyto": replyto,
+                        "replyto": "{{!!edcom_reply_to}}" if capture_replies else replyto,
                         "subject": subject,
                         "accesskey": obj["accesskey"],
                         "template": html,

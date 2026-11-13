@@ -107,7 +107,7 @@ def smtp_forward(cfg,wire,destination):
 def forward(db,cfg,cid,ident,route,incoming,raw):
     with db.transaction():
         state=db.single("select data->>'forward_status' from automation_replies where cid=%s and id=%s for update",cid,ident)
-        if state in ('accepted','uncertain','sending','ignored_automatic'):return state
+        if state in ('accepted','uncertain','sending','ignored_automatic','handled_opt_out'):return state
         if incoming['automated']:
             db.execute('update automation_replies set data=data||%s where cid=%s and id=%s',{'forward_status':'ignored_automatic'},cid,ident)
             return 'ignored_automatic'
@@ -126,7 +126,8 @@ def forward(db,cfg,cid,ident,route,incoming,raw):
         msg['Auto-Submitted']='auto-generated';msg['X-EDCOM-Reply-Forward']=ident
         body=original.get_body(preferencelist=('plain',))
         text=body.get_content() if body else 'The original reply is attached, including its formatting and attachments.'
-        msg.set_content('Reply from: '+incoming['from']+'\nOriginal email: '+route['data'].get('email_name','')+'\n\n'+str(text))
+        note = 'Please review this reply request.\n' if incoming.get('reply_intent') == 'review' else ''
+        msg.set_content(note+'Reply from: '+incoming['from']+'\nOriginal email: '+route['data'].get('email_name','')+'\n\n'+str(text))
         # Attach the exact original message rather than rewriting its MIME parts.
         msg.add_attachment(original)
         outcome=smtp_forward(cfg,msg.as_bytes(),route['data']['forward_to'])
@@ -158,12 +159,18 @@ def ingest_headers(db,cfg,headers,uid,validity,load_raw):
             actual=db.single(f'select email from contacts."contacts_{cid}" where contact_id=%s',route['contact_id'])
             incoming['qualifying']=bool(incoming['qualifying'] and settings[1].get('enabled') and actual and actual.lower()==route['data']['contact_email'])
             incoming={key:incoming[key] for key in ('message_id','from','qualifying','automated')}
+            if incoming['qualifying']:
+                from .reply_intent import classify
+                if raw is None: raw=load_raw()
+                incoming.update(classify(raw))
+                if incoming.get('opt_out_request'): incoming['qualifying']=False
             ident=hashlib.sha256((cid+':'+route['id']+':'+incoming['message_id']).encode()).hexdigest()
             incoming.update(actions_status='pending',forward_status='pending',imap_uid=uid,imap_uid_validity=validity)
             db.execute('insert into automation_replies(id,cid,route_id,message_id,data) values(%s,%s,%s,%s,%s) on conflict(id) do nothing',ident,cid,route['id'],incoming['message_id'],incoming)
             saved=db.single('select data from automation_replies where cid=%s and id=%s',cid,ident)
             replies.apply_reply(db,cid,ident,route,saved)
-            if saved.get('forward_status') not in ('accepted','uncertain','sending','ignored_automatic'):
+            saved=db.single('select data from automation_replies where cid=%s and id=%s',cid,ident)
+            if saved.get('forward_status') not in ('accepted','uncertain','sending','ignored_automatic','handled_opt_out'):
                 if not saved['automated'] and raw is None:raw=load_raw()
                 status=forward(db,cfg,cid,ident,route,saved,raw or b'')
                 if status=='failed':raise mailbox.MailboxError('reply_forward_failed')

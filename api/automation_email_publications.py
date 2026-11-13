@@ -16,7 +16,10 @@ def mark_draft_edit(req,automation,draft=False):
     if requested and not req.get_header('If-Match'):
         raise falcon.HTTPBadRequest(title='A current draft revision is required')
     if not enabled and not requested:return
-    db=req.context['db'];cid=db.get_cid()
+    begin_draft_edit(req.context['db'],automation)
+
+def begin_draft_edit(db,automation):
+    enabled=automation.get('email_drafts_enabled') is True;cid=db.get_cid()
     if not enabled and automation.get('published'):
         # Freeze the original live content before the first new-studio edit.
         snapshot(db,cid,automation['id'])

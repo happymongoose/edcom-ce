@@ -125,13 +125,14 @@ class JSONTranslator(object):
 
         private_backup_request = req.path.startswith('/api/admin/backups/') or req.path.startswith('/api/admin/deliverability/') or req.path.startswith('/api/dmarc-reporting') or req.path.startswith('/api/customer-connections') or req.path.startswith('/api/customer-postmark-feedback/')
         private_reply_request = req.path.startswith('/api/customer-replies/')
+        private_email_text_request = bool(re.fullmatch(r'/api/automations/[^/]+/email-text',req.path))
         private_host_request = req.path.startswith('/api/host-health/')
-        private_feedback_request = private_reply_request or private_host_request or req.path.startswith(('/api/events/','/api/delivery-admissions/'))
+        private_feedback_request = private_email_text_request or private_reply_request or private_host_request or req.path.startswith(('/api/events/','/api/delivery-admissions/'))
         if private_feedback_request:
-            limit = 20 * 1024 * 1024 if private_reply_request else 8192 if private_host_request else 2 * 1024 * 1024
+            limit = 16 * 1024 * 1024 if private_email_text_request else 20 * 1024 * 1024 if private_reply_request else 8192 if private_host_request else 2 * 1024 * 1024
             body = req.bounded_stream.read(limit + 1)
             if len(body) > limit:
-                raise falcon.HTTPPayloadTooLarge(title='Feedback batch too large')
+                raise falcon.HTTPPayloadTooLarge(title='Email import request too large' if private_email_text_request else 'Feedback batch too large')
         else:
             body = None
         if body is None:
@@ -4197,6 +4198,9 @@ app.add_route("/api/automation-list-enrolments/{id}", automations.AutomationList
 app.add_route("/api/automations/{id}/enrolments/segment", automations.AutomationSegmentEnrolments())
 app.add_route("/api/automation-segment-enrolments/{id}", automations.AutomationSegmentEnrolmentStatus())
 app.add_route("/api/automations/{id}/history", automations.AutomationHistory())
+from .automation_journey import Journey, Control as JourneyControl
+app.add_route('/api/automations/{id}/enrolments/{enrolment_id}/journey', Journey())
+app.add_route('/api/automations/{id}/enrolments/{enrolment_id}/journey/control', JourneyControl())
 app.add_route(
     "/api/automations/{id}/enrolments/{enrolment_id}/run-next",
     automations.AutomationEnrolmentRunNext(),
@@ -4273,3 +4277,6 @@ app.add_route('/api/studio/automations/{id}/emails/from-source', automations.Aut
 
 from .reply_mailbox import Settings as ReplySettings
 app.add_route('/api/customer-connections/replies', ReplySettings())
+
+from .email_text_import import Transfer as AutomationEmailTextTransfer
+app.add_route("/api/automations/{id}/email-text", AutomationEmailTextTransfer())

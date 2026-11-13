@@ -1,3 +1,4 @@
+import {Link} from "react-router-dom";
 import React, { Component } from "react";
 import ContactConsent from '../components/ContactConsent';
 import axios from "axios";
@@ -529,6 +530,7 @@ export class ContactEdit extends Component {
                     <td>{enrolment.updated_at ? moment(enrolment.updated_at).format('l LTS') : ''}</td>
                     <td>{enrolment.source}</td>
                     <td>
+                      <Link className="btn btn-default btn-sm" to={automationImpersonatedHref('/automations/'+enrolment.automation_id+'/journey/'+enrolment.id,this.props.loggedInImpersonate)}>View journey</Link>{' '}
                       {
                         enrolment.cancellable ?
                           <Button

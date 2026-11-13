@@ -4041,7 +4041,7 @@ export class ReadOnlyTemplateEditor extends Component {
   }
 
   render() {
-    const raw = this.props.data && this.props.data.type === 'raw';
+    const raw = this.props.data && ['raw','beefree'].includes(this.props.data.type);
     const content = raw ? this.getBody(true).__html :
       '<!doctype html><html><head><meta charset="utf-8">' +
       (this.props.noPopups ? '' : popupCSS()) + '</head><body style="margin:0">' +

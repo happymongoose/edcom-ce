@@ -893,6 +893,7 @@ class AutomationWorkflowEditor extends Component {
 
   componentDidMount() {
     document.addEventListener('keydown', this.cancelGoToOnEscape);
+    if (this.props.readOnly && this.props.currentNodeId) this.jumpToPreviewStep(this.props.currentNodeId);
     this.layoutWidth=window.innerWidth;
     if(this.props.workspacePreview)window.addEventListener('resize',this.narrowLayout);
     this.loadVisibleClickedEmailLinks();
@@ -971,6 +972,7 @@ class AutomationWorkflowEditor extends Component {
   }
 
   renderGoToChoice(node) {
+    if (this.props.readOnly) return null;
     const selection = this.state.goToSelection;
     if (!selection || node.id === selection.id) return null;
     const nodes = selection.nodes;
@@ -983,7 +985,8 @@ class AutomationWorkflowEditor extends Component {
     </label>;
   }
 
-  componentDidUpdate() {
+  componentDidUpdate(previous) {
+    if (this.props.readOnly && previous.currentNodeId !== this.props.currentNodeId && this.props.currentNodeId) this.jumpToPreviewStep(this.props.currentNodeId);
     this.loadVisibleClickedEmailLinks();
   }
 
@@ -2614,7 +2617,7 @@ class AutomationWorkflowEditor extends Component {
     const compound = item.type === 'if_conditions';
     const structural = compound || item.type === 'go_to' || item.type === 'unsubscribe_contact';
     const tone = automationNodeTone(item.type);
-    const editable = structural || _.contains(['wait_duration', 'wait_calendar', 'add_tag', 'remove_tag', 'send_email', 'send_postmark', 'send_ntfy', 'add_to_list', 'remove_from_list', 'enrol_automation', 'remove_automation'], item.type);
+    const editable = !this.props.readOnly && (structural || _.contains(['wait_duration', 'wait_calendar', 'add_tag', 'remove_tag', 'send_email', 'send_postmark', 'send_ntfy', 'add_to_list', 'remove_from_list', 'enrol_automation', 'remove_automation'], item.type));
     const editLabel = automationNodeTypeLabel(item.type);
     const Card = editable ? 'button' : 'div';
     const Content = editable ? 'span' : 'div';
@@ -2622,6 +2625,7 @@ class AutomationWorkflowEditor extends Component {
       <div>
       <Card
         type={editable ? 'button' : undefined}
+        tabIndex={this.props.readOnly ? 0 : undefined}
         className={editable ? (structural ? 'automation-condition-preview-node' : ['wait_duration', 'wait_calendar'].includes(item.type) ? 'automation-wait-preview-node' : _.contains(['add_to_list', 'remove_from_list'], item.type) ? 'automation-list-preview-node' : ['enrol_automation', 'remove_automation'].includes(item.type) ? 'automation-target-preview-node' : ['send_email','send_postmark'].includes(item.type) ? 'automation-email-preview-node' : 'automation-tag-preview-node') : undefined}
         aria-label={editable ? 'Edit ' + editLabel + ' step ' + item.step + ': ' + item.summary : undefined}
         onClick={editable ? event => {
@@ -2641,9 +2645,10 @@ class AutomationWorkflowEditor extends Component {
           borderRadius: '6px',
           background: item.warning ? '#fffafa' : tone ? tone.background : '#fff',
           boxShadow: '0 1px 2px rgba(18, 32, 58, 0.04)',
-          padding: '14px 80px 14px 16px',
+          padding: this.props.readOnly ? '14px 16px' : '14px 80px 14px 16px',
         }}
       >
+        {this.props.readOnly && <div style={{marginBottom:8}}><strong>{this.props.currentNodeId === item.id ? 'Current position · ' : ''}</strong>{(this.props.journeyVisits || {})[item.id] ? 'Recorded ' + this.props.journeyVisits[item.id] + ((this.props.journeyVisits || {})[item.id]===1?' run':' runs') + ' in this revision' : 'No recorded runs in this revision'}</div>}
         <Content
           style={{
             display: 'flex',
@@ -2801,22 +2806,22 @@ class AutomationWorkflowEditor extends Component {
       rendered = <div>
         {this.renderGoToChoice(block.item.node)}
         {opts.detached && this.renderPathInsertion('Add before Exit step ' + block.item.step, block.item.id, 'before')}
-        <div className="automation-path-end-label" data-preview-node-id={block.item.id} title={'Step ' + block.item.step + ': ' + block.item.node.label}>
-          <i className="fa fa-ban" aria-hidden="true" /> Automation ends
+        <div className="automation-path-end-label" style={this.props.readOnly && this.props.currentNodeId === block.item.id ? {outline:'3px solid #3668d8',outlineOffset:3} : undefined} data-preview-node-id={block.item.id} title={'Step ' + block.item.step + ': ' + block.item.node.label}>
+          <i className="fa fa-ban" aria-hidden="true" /> Automation ends{this.props.readOnly && this.props.currentNodeId === block.item.id && <strong> · Current position</strong>}
           {block.item.contact_count !== null && block.item.contact_count !== undefined &&
             <span className="automation-end-count"> · {block.item.contact_count} live contacts</span>}
-          {!this.state.goToSelection && <button type="button" className="automation-node-icon"
+          {!this.props.readOnly && !this.state.goToSelection && <button type="button" className="automation-node-icon"
             aria-label={'Delete step ' + block.item.step} title="Delete step"
             onClick={() => this.openStructureEditor('delete', block.item.id)}><i className="fa fa-trash-o" aria-hidden="true" /></button>}
         </div>
       </div>;
     } else if (block.kind === 'node') {
-      rendered = <div className="automation-visual-card" data-preview-node-id={block.item.id} data-preview-node-type={block.item.type} draggable={!this.state.goToSelection && movableNode(block.item.node)}
-        onDragStart={event => {if (movableNode(block.item.node)) this.startMoving(block.item.id, event);}}
+      rendered = <div className="automation-visual-card" style={this.props.readOnly && this.props.currentNodeId === block.item.id ? {outline:'3px solid #3668d8',outlineOffset:3,borderRadius:8} : undefined} data-preview-node-id={block.item.id} data-preview-node-type={block.item.type} draggable={!this.props.readOnly && !this.state.goToSelection && movableNode(block.item.node)}
+        onDragStart={event => {if (!this.props.readOnly && movableNode(block.item.node)) this.startMoving(block.item.id, event);}}
         onDragEnd={() => {this.suppressNodeClickUntil = Date.now() + 300; this.setState({moving: null});}}>
         {this.renderPreviewNodeCard(block.item, {...opts, suppressBranchPanel: opts.suppressBranchPanel || !!block.branch})}
         {this.renderGoToChoice(block.item.node)}
-        {!this.state.goToSelection && <div className="automation-visual-card-tools">
+        {!this.props.readOnly && !this.state.goToSelection && <div className="automation-visual-card-tools">
           {block.item.type === 'go_to' && <button type="button" className="automation-node-icon"
             aria-label={'Show destination of step ' + block.item.step} title="Show destination"
             onClick={() => this.jumpToPreviewStep(block.item.node.target_node_id)}><i className="fa fa-crosshairs" aria-hidden="true" /></button>}
@@ -2843,8 +2848,8 @@ class AutomationWorkflowEditor extends Component {
         {block.kind === 'node' && <div>
           {fallsThrough(block.item.node) && this.renderPathInsertion('Add after step ' + block.item.step, block.item.id)}
           {fallsThrough(block.item.node) && block.item.terminal_label &&
-            <div className="automation-path-end-label"><i className="fa fa-ban" aria-hidden="true" /> Automation ends</div>}
-          {block.item.type === 'unsubscribe_contact' && <div className="automation-path-end-label"><i className="fa fa-ban" aria-hidden="true" /> Automation ends</div>}
+            <div className="automation-path-end-label"><i className="fa fa-ban" aria-hidden="true" /> Automation ends{this.props.readOnly && this.props.currentNodeId === block.item.id && <strong> · Current position</strong>}</div>}
+          {block.item.type === 'unsubscribe_contact' && <div className="automation-path-end-label"><i className="fa fa-ban" aria-hidden="true" /> Automation ends{this.props.readOnly && this.props.currentNodeId === block.item.id && <strong> · Current position</strong>}</div>}
           {automationBranchNode(block.item.type) && !block.branch && !opts.suppressBranchPanel && automationBranchLanes(block.item.node).map(({label}) =>
             <div key={label}>{label}{this.renderPathInsertion('Add on ' + label + ' path', block.item.id, automationLaneField(block.item.node,label), true)}</div>)}
         </div>}
@@ -2859,6 +2864,7 @@ class AutomationWorkflowEditor extends Component {
   }
 
   renderPathInsertion(label, id, field, terminal = false) {
+    if (this.props.readOnly) return <div className="automation-journey-connector" aria-hidden="true" />;
     if (this.state.goToSelection) return <div className="automation-path-insertion" aria-hidden="true" />;
     const moving = this.state.moving;
     return <div className={'automation-path-insertion' + (terminal ? ' automation-path-end' : '')}>
@@ -3064,7 +3070,7 @@ class AutomationWorkflowEditor extends Component {
     return (
       <div style={{marginTop: '18px', paddingBottom: this.state.goToSelection ? '180px' : undefined}}>
         <div className="automation-workflow-visual-preview-narrow-message">
-          Visual preview is available on wider screens. Use Edit list on this device.
+          {this.props.readOnly ? 'Use the timeline below to inspect the contact’s journey.' : 'Visual preview is available on wider screens. Use Edit list on this device.'}
           {pending.length > 0 && <div style={{marginTop: '8px'}}>
             {pending.length} pending {pending.length === 1 ? 'removal' : 'removals'} still live.{' '}
             <Button bsSize="small" onClick={this.showWorkflowView.bind(this, 'edit')}>View pending removals in Edit list</Button>
@@ -3072,7 +3078,7 @@ class AutomationWorkflowEditor extends Component {
         </div>
         <div className="automation-workflow-visual-preview">
           <div className="help-block" style={{marginBottom: '12px'}}>
-            Click a step to edit it, or use its pencil where shown. Add steps on the labelled path; shared continuations appear as references. Exit and Go to end a branch path. Scroll sideways to follow wider branches.
+            {this.props.readOnly ? 'Read-only published workflow. The current position is highlighted. Run counts include waits and retries in this revision; earlier revisions remain in the timeline. Shared paths and loops are shown as references.' : 'Click a step to edit it, or use its pencil where shown. Add steps on the labelled path; shared continuations appear as references. Exit and Go to end a branch path. Scroll sideways to follow wider branches.'}
           </div>
           <p className="help-block">Hover over or focus a Go to step to trace its destination while scrolling. Press Escape or click elsewhere to clear the arrow.</p>
           {this.state.moving && <p role="status">Choose a drop box for this step. <Button bsSize="small" onClick={() => this.setState({moving: null})}>Cancel move</Button></p>}
@@ -3113,6 +3119,7 @@ class AutomationWorkflowEditor extends Component {
     }
     const removedSteps = goToRemovals.filter(node => node.type !== 'exit');
     const removedEndings = goToRemovals.length - removedSteps.length;
+    if (this.props.readOnly) return <EDFormBox space><h4>Published journey</h4>{nodes.length ? this.renderWorkflowPreview(nodes, []) : <p>No published steps are available.</p>}</EDFormBox>;
     const pending = automationPendingRemovals(this.props.publishedNodes || [], nodes).filter(record =>
       !(['wait_duration', 'wait_calendar'].includes(record.node.type) && this.props.pendingNodeContactCount &&
         this.props.pendingNodeContactCount(record.node) === 0));

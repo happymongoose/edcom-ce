@@ -3541,6 +3541,7 @@ def _claim_run_enrolment(
     claim_token: str,
     now: str,
     stale_before: datetime,
+    debug_token: str | None = None,
 ) -> JsonObj:
     claimed = _enrolment_obj(
         db.row(
@@ -3564,6 +3565,7 @@ def _claim_run_enrolment(
                 and e.cid = %s
                 and e.automation_id = %s
                 and e.id = %s
+                and (e.data->>'debug_step_token' is null or e.data->>'debug_step_token'=%s)
                 and (
                     e.data->>'status' in ('ready', 'waiting')
                     or (
@@ -3580,6 +3582,7 @@ def _claim_run_enrolment(
             cid,
             automation_id,
             enrolment_id,
+            debug_token,
             stale_before,
         )
     )
@@ -5171,6 +5174,7 @@ class AutomationResume(object):
         for enrolment in rows:
             if exit_rules.apply(db, cid, automation, enrolment["id"], "resume"):
                 continue
+            if enrolment.get('debug_hold'):continue
             status = enrolment.get("status")
             update = None
             if status in ("held", "paused_ready"):
@@ -6484,16 +6488,22 @@ def _run_next_automation_enrolment(
     id: str,
     enrolment_id: str,
     skip_wait: bool = False,
+    debug_control: JsonObj | None = None,
 ) -> JsonObj:
     with _locked_automation(db, cid, id) as current:
         automation = current
         if automation is None:
             raise falcon.HTTPForbidden()
         current_enrolment = _read_run_enrolment(db, cid, id, enrolment_id)
+        if debug_control:
+            from .automation_journey import prepare_step
+            if prepare_step(db,cid,automation,current_enrolment,debug_control):
+                return {'enrolment':current_enrolment,'step_run':None,'replayed':True}
+            current_enrolment = _read_run_enrolment(db,cid,id,enrolment_id)
         if current_enrolment and not current_enrolment.get("claim_token") and current_enrolment.get("status") in AutomationEnrolmentCancel.CANCELLABLE_STATUSES:
             if exit_rules.apply(db, cid, automation, enrolment_id, "before_action") == "exited":
                 return {"enrolment": _read_run_enrolment(db, cid, id, enrolment_id), "step_run": None}
-        if automation.get("status") == "paused":
+        if automation.get("status") == "paused" and not debug_control:
             raise falcon.HTTPBadRequest(
                 title="Automation is paused",
                 description="Resume the automation before running test steps.",
@@ -6517,6 +6527,7 @@ def _run_next_automation_enrolment(
             claim_token,
             now,
             now_dt - CLAIM_STALE_AFTER,
+            debug_control['request_id'] if debug_control else None,
         )
     if enrolment.get("pending_rule_exit") or exit_rules.matching_rule(db, cid, enrolment["contact_id"], published, automation_id=id, previous=enrolment):
         _advance_claimed_enrolment(db, cid, id, enrolment_id, claim_token, {})
@@ -6627,6 +6638,8 @@ def _run_next_automation_enrolment(
             "id": run_id,
             "status": "running",
             "node_label": node.get("label"),
+            "node_snapshot": {k:copy.deepcopy(v) for k,v in node.items() if k not in ("provider_connection_context","provider_connection_id")},
+            **({'operator_uid':enrolment.get('debug_operator_uid'),'debug_request_id':enrolment.get('debug_step_token')} if enrolment.get('debug_step_token') else {}),
             "published_revision": automation.get("published_revision"),
             "claim_token": claim_token,
             "created": now,

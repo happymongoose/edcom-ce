@@ -143,6 +143,8 @@ def finish_claim(db, cid, automation_id, enrolment_id, token, update):
                 metadata = reason(automation, previous, match, "action_finished")
         if metadata:
             update = {**update, **exit_patch(previous, metadata)}
+        from .automation_journey import pause_after_step
+        update = pause_after_step(previous,update)
         return db.execute("update automation_enrolments set data=data||%s where cid=%s and id=%s and data->>'claim_token'=%s",
             update, cid, enrolment_id, token).rowcount
 

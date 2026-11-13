@@ -58,3 +58,10 @@ it('does not restart after a failed save or cancel', async () => {
   expect(axios.post).not.toHaveBeenCalled(); click(button(dialog(),'Cancel')); await tick();
   expect(root.textContent).toContain('Control'); expect(root.textContent).toContain('Challenger');
 });
+
+it('prefills imported subjects and limits without starting an experiment', async()=>{
+  const setup={variants:[{subject:'Imported A',weight:25},{subject:'Imported B',weight:75}],maximum_sends:2000,hours:2000,metric:'or'};
+  ReactDOM.render(<SubjectTests automationId="automation" emailId="email" saveEmail={saved} initialSetup={setup}/>,root);await tick();
+  expect(root.querySelector('[aria-label="Test subject 1"]').value).toBe('Imported A');expect(root.querySelector('[aria-label="Test weight 2"]').value).toBe('75');
+  expect(root.querySelector('[aria-label="Experiment hours"]').value).toBe('2000');expect(axios.post).not.toHaveBeenCalled();
+});

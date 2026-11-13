@@ -1,3 +1,4 @@
+import AutomationJourney from "./containers/AutomationJourney";
 import WorkspaceEmails from "./containers/WorkspaceEmails";
 import React from "react";
 import { Route, Switch } from "react-router-dom";
@@ -238,6 +239,7 @@ export default ({ childProps }) => {
     <AppliedRoute path="/funnels/message/stats" exact component={FunnelMessageStats} props={childProps} />
     <AppliedRoute path="/automations" exact component={Automations} props={childProps} />
     <AppliedRoute path="/automations/:automation_id/emails/:email_id" exact component={AutomationEmail} props={childProps} />
+    <AppliedRoute path="/automations/:id/journey/:enrolmentId" exact component={AutomationJourney} props={childProps} />
     <AppliedRoute path="/automations/:id/enrolments" exact component={AutomationEnrolments} props={childProps} />
     <AppliedRoute path="/automations/:id" exact component={Automation} props={childProps} />
     <AppliedRoute path="/automation-processing-status" exact component={AutomationProcessingStatus} props={childProps} />

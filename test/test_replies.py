@@ -269,3 +269,105 @@ class TestReplies(test_base.TestBase):
             with patch.object(m,'smtp_forward') as send:self.assertEqual(self.inbound(address,enrol['contact_email']),0);send.assert_not_called()
             self.assertFalse(r.has_reply(self.db,self.cid,doc['id'],enrol))
         finally:self.db.execute('update automation_reply_routes set cid=%s where cid=%s',self.cid,'synthetic-unconfigured-owner')
+
+    def test_opt_out_wins_over_handoff_tags_and_paused_other_enrolment(self):
+        from api.contact_status import statuses
+        followup=self.create([{'id':'welcome','type':'add_tag','label':'Welcome','draft_tag':'received_welcome_sequence'},self.end()])
+        source=self.create([{'id':'wait','type':'wait_duration','label':'Wait','duration':{'days':2,'hours':0,'minutes':0}},self.end(),
+            {'id':'handoff','type':'enrol_automation','label':'Follow up','automation_id':followup['id']},self.end('replyEnd')])
+        self.user_patch('/api/automations/'+source['id'],json={'stop_on_reply':True,'reply_node_id':'handoff'})
+        source=self.user_post('/api/automations/'+source['id']+'/publish')
+        source,enrol,email,address=self.route(doc=source,tags=['requested_gift'])
+        self.step(source,enrol)
+        other=self.create();other_enrol=self.enrol(other,enrol['contact_email']);self.user_post('/api/automations/'+other['id']+'/pause')
+        with patch.object(m,'smtp_forward',return_value='accepted') as sender:
+            self.inbound(address,enrol['contact_email'],{'TextBody':'Thanks, please unsubscribe me.'})
+            self.inbound(address,enrol['contact_email'],{'TextBody':'replay with changed body'})
+            sender.assert_not_called()
+        self.assertTrue(statuses(self.db,self.cid,[enrol['contact_email']])[enrol['contact_email']]['unsubscribed'])
+        self.assertEqual(self.state(enrol)['status'],'exited');self.assertEqual(self.state(other_enrol)['status'],'exited')
+        self.assertEqual(self.db.single('select count(*) from automation_enrolments where cid=%s and automation_id=%s',self.cid,followup['id']),0)
+        self.assertFalse(a._contact_has_tag(self.db,self.cid,enrol['contact_id'],'requested_gift'))
+        self.assertFalse(a._contact_has_tag(self.db,self.cid,enrol['contact_id'],'received_welcome_sequence'))
+        self.assertFalse(r.has_reply(self.db,self.cid,source['id'],enrol))
+        saved=self.db.single('select data from automation_replies where cid=%s',self.cid)
+        self.assertEqual(saved['opt_out_status'],'unsubscribed');self.assertEqual(saved['actions_status'],'processed');self.assertNotIn('text',saved)
+
+    def test_unsubscribe_never_forwards_and_negated_reply_stays_subscribed(self):
+        from api.contact_status import statuses
+        source,enrol,email,address=self.route()
+        with patch.object(m,'smtp_forward',side_effect=AssertionError('Opt-outs must never forward')) as forward:
+            self.inbound(address,enrol['contact_email'],{'TextBody':'opt-out'})
+            forward.assert_not_called()
+        self.assertEqual(self.db.single("select data->>'forward_status' from automation_replies where cid=%s",self.cid),'handled_opt_out')
+        self.assertTrue(statuses(self.db,self.cid,[enrol['contact_email']])[enrol['contact_email']]['unsubscribed'])
+        other,current,email,address=self.route()
+        with patch.object(m,'smtp_forward',return_value='accepted'):
+            self.inbound(address,current['contact_email'],{'TextBody':"Please don't unsubscribe me"})
+        self.assertFalse(statuses(self.db,self.cid,[current['contact_email']])[current['contact_email']]['unsubscribed'])
+
+    def test_account_enabled_captures_by_default_without_activating_reply_actions(self):
+        source=self.create();enrol=self.enrol(source)
+        address=r.route_reply(self.db,self.cid,source,{'id':'default-email','name':'Default capture'},enrol,
+            {'id':'send'},'default-'+enrol['id'],'owner@example.invalid','Owner <owner@example.invalid>')
+        self.assertIn('+edcom-',address)
+        with patch.object(m,'smtp_forward',return_value='accepted') as forward:
+            self.inbound(address,enrol['contact_email'],{'TextBody':'YES'})
+            self.assertEqual(forward.call_count,1)
+        self.assertEqual(self.state(enrol)['status'],'ready')
+        self.db.execute('update automation_reply_settings set data=data||%s where cid=%s',{'enabled':False},self.cid)
+        plain=r.route_reply(self.db,self.cid,source,{'id':'disabled-email'},enrol,{'id':'send'},'disabled-'+enrol['id'],
+            'owner@example.invalid','Owner <owner@example.invalid>')
+        self.assertEqual(plain,'owner@example.invalid')
+
+    def test_broadcast_default_routes_are_idempotent_and_opt_out_never_forwards(self):
+        source=self.create();enrol=self.enrol(source)
+        def route():return r.broadcast_reply(self.db,self.cid,'owned-broadcast','owned-send',{'Email':enrol['contact_email']},
+            'owner@example.invalid','Owner <owner@example.invalid>')
+        address=route();self.assertEqual(route(),address)
+        self.assertEqual(self.db.single("select count(*) from automation_reply_routes where cid=%s and automation_id='broadcast:owned-broadcast'",self.cid),1)
+        with patch.object(m,'smtp_forward',return_value='accepted') as forward:
+            self.inbound(address,enrol['contact_email'],{'TextBody':'Hello','MessageID':'<broadcast-normal@example.invalid>'})
+            self.assertEqual(forward.call_count,1)
+            self.assertEqual(self.state(enrol)['status'],'ready')
+            self.inbound(address,enrol['contact_email'],{'TextBody':'unsubscribe','MessageID':'<broadcast-optout@example.invalid>'})
+            self.assertEqual(forward.call_count,1)
+        self.assertEqual(self.state(enrol)['status'],'exited')
+        self.assertEqual(self.db.single('select count(*) from automation_email_events where cid=%s',self.cid),0)
+
+    def test_real_native_campaign_audience_encoder_assigns_distinct_default_reply_routes(self):
+        import io,os
+        from urllib.parse import urlsplit
+        from api import campaigns
+        from api.shared.utils import MPDictReader,MPDictWriter
+        from api.shared.s3 import s3_write,s3_write_stream,s3_read_stream
+        from unittest.mock import Mock
+        doc=self.create([{'id':'wait','type':'wait_duration','label':'Wait','duration':{'days':1,'hours':0,'minutes':0}},self.end()])
+        enrolments=[self.enrol(doc),self.enrol(doc)];cid=self.cid
+        company=self.db.single('select data from companies where id=%s',cid);parent=self.db.single('select cid from routes where id=%s',company['routes'][0])
+        sink=shortuuid.uuid();camp=shortuuid.uuid()
+        self.db.execute('insert into sinks(id,cid,data) values(%s,%s,%s)',sink,parent,{'name':'Owned native encoder fixture','url':'http://native.fixture.invalid','accesskey':'owned-fake-key','ipdata':[]})
+        self.db.execute('insert into campaigns(id,cid,data) values(%s,%s,%s)',camp,cid,{'name':'Owned default reply campaign','lists':[],'supplists':[]})
+        self.addCleanup(lambda:self.db.execute('delete from native_unsubscribe_keys where sink_id=%s',sink))
+        self.addCleanup(lambda:self.db.execute('delete from campaigns where id=%s',camp))
+        self.addCleanup(lambda:self.db.execute('delete from sinks where id=%s',sink))
+        stream=io.BytesIO();writer=MPDictWriter(stream,['Email','Name','!!edcom_reply_to']);writer.writeheader()
+        for index,enrol in enumerate(enrolments):writer.writerow({'Email':enrol['contact_email'],'Name':'Owner '+str(index),'!!edcom_reply_to':'forged@example.invalid'})
+        stream.seek(0);key='lists/owned-reply-'+camp+'/audience.blk';body='templates/owned-reply-'+camp
+        s3_write_stream(os.environ['s3_databucket'],key,stream);s3_write(os.environ['s3_databucket'],body,b'<p>Owned</p>')
+        payload={'policytype':'mta','sinkid':sink,'sendid':'owned-first','from':'{{Name}} <sender@example.invalid>',
+            'returnpath':'sender@example.invalid','fromdomain':'example.invalid','replyto':'owner@example.invalid',
+            'subject':'Owned','template':body,'listkey':key,'settingsid':sink}
+        with patch('api.campaigns.requests.post',return_value=Mock()) as native:
+            campaigns.send_queued_camp.run(cid,camp,'owned-first','',payload,0,2,strict=True)
+        request=next(call.kwargs['json'] for call in native.call_args_list if call.args[0].endswith('/send-lists'))
+        self.assertEqual(request['replyto'],'{{!!edcom_reply_to}}');self.assertEqual(request['from'],payload['from'])
+        selected=urlsplit(request['listurls'][0]).path.split('/transfer/',1)[1]
+        with s3_read_stream(os.environ['s3_transferbucket'],selected) as content:audience=list(MPDictReader(content))
+        self.assertEqual(len(audience),2);self.assertNotEqual(audience[0]['!!edcom_reply_to'],audience[1]['!!edcom_reply_to'])
+        for index,row in enumerate(audience):
+            self.assertNotEqual(row['!!edcom_reply_to'],'forged@example.invalid')
+            token=row['!!edcom_reply_to'].split('+edcom-')[1].split('@')[0]
+            route=self.db.single('select data from automation_reply_routes where cid=%s and id=%s',cid,token)
+            self.assertEqual(route['message_kind'],'broadcast');self.assertEqual(route['fromaddr'],'Owner '+str(index)+' <sender@example.invalid>')
+            self.assertEqual(route['forward_to'],'owner@example.invalid')

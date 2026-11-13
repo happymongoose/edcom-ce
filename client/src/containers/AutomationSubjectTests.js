@@ -16,7 +16,9 @@ export default class AutomationSubjectTests extends Component {
       const tests = (await axios.get(this.url())).data;
       const current = tests.find(t => t.status !== 'archived');
       const weights = {}; if (current) current.variants.forEach(v => {weights[v.id] = v.weight;});
-      this.setState({tests, weights});
+      const initial=this.props.initialSetup;
+      this.setState({tests,weights,...(!current && initial && !this.seeded?{variants:initial.variants.map(v=>({...v})),maximum:initial.maximum_sends,hours:initial.hours,metric:initial.metric}:{})});
+      this.seeded=true;
     } catch (error) {this.setState({error: message(error)});}
     finally {this.setState({loading: false});}
   }
@@ -42,6 +44,7 @@ export default class AutomationSubjectTests extends Component {
     const confirmation = this.state.confirmation;
     return <section aria-label="Subject-line experiments" style={{marginTop: 20, marginBottom: 20}}>
       <h4>Subject-line A/B testing</h4>
+      {!current && this.props.initialSetup && <p className="help-block">Imported test configuration is ready below. No experiment has been started.</p>}
       <p>Variants share the saved email body. Experiment controls affect future live sends immediately; publishing the automation is not required. Each eligible send is randomised; retries keep their assignment.</p>
       <p>You can edit the body and preheader while testing. Use Restart test after changes if you want a fresh comparison; otherwise the results include sends before and after your edits.</p>
       {this.state.error && <Alert bsStyle="danger">{this.state.error}</Alert>}

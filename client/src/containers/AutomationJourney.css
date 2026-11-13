@@ -1,0 +1,12 @@
+.automation-journey .white-box {margin-bottom:24px;}
+.automation-journey .ed-button-row {display:flex;gap:8px;flex-wrap:wrap;margin-bottom:16px;}
+.automation-journey .automation-workflow-visual-preview {display:block!important;}
+.automation-journey .automation-workflow-visual-preview-narrow-message {display:none!important;}
+.automation-journey .automation-visual-card {scroll-margin-top:24px;}
+.automation-journey td {vertical-align:top;overflow-wrap:anywhere;}
+
+.automation-journey-connector {height:28px;width:2px;background:#dce3ef;margin:0 auto;}
+.automation-journey .automation-preview-block-path {padding:4px;}
+.automation-journey .automation-visual-card:focus-within {outline:2px dashed #496bc5;outline-offset:3px;}
+
+.automation-journey p {overflow-wrap:anywhere;}

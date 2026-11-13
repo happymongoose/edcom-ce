@@ -26,6 +26,7 @@ import AutomationWorkflowEditor, { automationEditorTypeLabel, automationListOpti
 import {automationTags} from './AutomationTagsField';
 import LinkedAutomationPicker from './LinkedAutomationPicker';
 import AutomationEmailExport from './AutomationEmailExport';
+import AutomationEmailTextTransfer from './AutomationEmailTextTransfer';
 import {pendingRemovalContactCount} from './automationPendingRemovals';
 
 import "react-select2-wrapper/css/select2.css";
@@ -1534,6 +1535,7 @@ class Automation extends Component {
           </DropdownButton>
         </div>
         <AutomationEmailExport automationId={this.props.id} disabled={busy || this.props.isLoading || this.state.isPublishing} />
+        {this.props.workspacePreview && <AutomationEmailTextTransfer key={this.props.id} automationId={this.props.id} disabled={busy || this.props.isLoading || this.state.isPublishing} onImported={this.props.reloadExtra} />}
         {this.renderEmailCopyModal()}
         <Modal show={!!this.state.emailToDelete} onHide={this.cancelDeleteEmail} onExited={this.restoreEmailActionFocus} aria-labelledby="automation-email-delete-title">
           <Modal.Header closeButton><Modal.Title id="automation-email-delete-title">Delete automation email?</Modal.Title></Modal.Header>
@@ -2079,6 +2081,7 @@ class Automation extends Component {
         <p>Restore it to edit or inspect the journey. A previously published automation stays paused after restoration until you deliberately resume it.</p>
         <p>Archived {data.archived_at ? moment(data.archived_at).format('lll') : ''}. {nodes.length} draft steps retained.</p>
         <AutomationEmailExport automationId={this.props.id} disabled={this.state.isRestoring} archived />
+        <AutomationEmailTextTransfer key={this.props.id} automationId={this.props.id} disabled={this.state.isRestoring} archived />
       </EDFormBox>
     </SaveNavbar>;
 

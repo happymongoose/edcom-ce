@@ -135,3 +135,12 @@ for (const kind of ['raw', 'beefree', 'structured']) {
     } finally {ReactDOM.unmountComponentAtNode(root);document.body.removeChild(root);}
   });
 }
+
+it('preserves BeeFree responsive documents without adding a fixed legacy-width table',()=>{
+  const root=document.createElement('div');document.body.appendChild(root);
+  const html='<!doctype html><html><head><meta name="viewport" content="width=device-width"><style>@media(max-width:670px){.column{width:100%!important}}</style></head><body><p>Owned mobile preview</p><script>window.previewCanary=1</script></body></html>';
+  try{
+    ReactDOM.render(<ReadOnlyTemplateEditor data={{type:'beefree',rawText:JSON.stringify({html,json:{page:{}}})}} noPopups/>,root);
+    const frame=root.querySelector('iframe');expect(frame.getAttribute('srcdoc')).toBe(html);expect(frame.getAttribute('sandbox')).toBe('allow-same-origin');expect(frame.getAttribute('sandbox')).not.toContain('allow-scripts');
+  }finally{ReactDOM.unmountComponentAtNode(root);root.remove();}
+});
