@@ -59,3 +59,6 @@ Public post-activation verification matched all 25 runtime assets by status, MIM
 Server availability probe: 33 samples, zero failures. Independent Mac probe: 25 samples, three two-second timeouts (HTTP 000). The causes were not established; zero downtime from every vantage is not claimed. The existing Original automation was observed archived at 09:05 UTC; this pass did not restore, publish or otherwise change it.
 
 Six owned local picker/count fixtures were archived through the application lifecycle, retaining history and pausing the owned waiting enrolment. The private roadmap and five unrelated untracked documents remain untouched by Git uploads.
+
+
+The subsequent export release `76b5fc8747e7eca46b162846775f42c970be6dd4` includes these UI changes and is now live. Exact server frontend suite: 80 / 871. Active and archived export controls were checked in native Chrome; final live Original download and unchanged production state passed. See `automation-email-export-acceptance-2026-11-13.md` for the final release, pre/post asset checks, availability probes and remaining format/coverage limits.

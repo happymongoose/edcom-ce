@@ -1,6 +1,6 @@
 # Automation email Markdown export — 13 November 2026
 
-Status: implemented and accepted locally; exact-candidate live release pending.
+Status: deployed and accepted locally and in live Chrome as `76b5fc8747e7eca46b162846775f42c970be6dd4`.
 
 ## Behaviour
 
@@ -25,6 +25,18 @@ The component uses existing authenticated, account-scoped GET APIs only. It fetc
 - Independent before/after digest of owned automation, email/draft and subject-test documents remained identical after downloads; enrolment, step-run and subject-send counts were all zero. The fixture was never published and no real recipients were contacted.
 - Local dev console exposed an unnecessary regex escape warning; corrected and focused tests repeated. Dev HMR policy warnings are separate from production acceptance.
 
-## Remaining release checks
+## Completed release and live acceptance
 
-Exact candidate server build/runtime suite, staged public immutable asset checks, supported no-backup activation (frontend only), post-activation public/browser download verification and owned fixture archival. Live email sends are unnecessary for a read-only download.
+Final version `1.20261113.093844.01c9e81d45a4` activated at 09:45:44 UTC on 13 November; server-owned release phase is complete, including background handover. Exact server frontend: 80 suites / 871 tests passed, plus backend and isolated migrated-runtime checks. Earlier candidate `52516757a28718cb2bf247af3f3ff2f081cc58d8` passed build checks but was not activated; the final candidate adds archived export and precise body-version labels.
+
+Before activation, candidate assets were extracted by immutable image ID, validated and merged into the sole inventoried shared static mount with symlink/collision guards, preserving old files. Public HTTPS checks matched all 23 pre-activation runtime resources excluding the two traffic-specific HTML/manifest files, including MIME and digests. Seven missing-asset paths returned 404. After activation, all 25 runtime files including exact HTML/manifest passed public verification; 21 previous static runtime hashes remained retrievable unchanged. Receipts: server diagnostics `export-76b5fc8-prestage.json` and routine run `final-public-assets.json`.
+
+Live Chrome hard-refreshed the archived Original automation and downloaded a 503,926-byte Markdown file containing all seven authoritative email IDs exactly once and six subject variants, with no conversion errors. Independent before/after hashes of the actual production automation and saved email/draft data matched exactly; archive status and configuration were preserved. No Restore, Publish or Send action was used. The useful Original export remains in the user's Downloads folder; owned local test downloads were retained privately instead of cluttering Downloads.
+
+Final production page load: 20 requests, all 200/304, and Console showed zero messages. This is scoped page-load evidence, not every possible browser state. Server availability: 38 samples, zero failures. Independent Mac probe: 30 samples, two two-second timeouts (HTTP 000); cause not established. Zero interruption from every vantage is not claimed.
+
+The supported no-backup release changed only frontend code and documentation. No migration, database replacement, queue purge or live email send was performed. Both owned local export fixtures are archived, never published/enrolled, with history retained. The six earlier picker/count fixtures were separately archived. The existing Original automation stays archived; this export did not restore it.
+
+## Remaining limits
+
+Markdown cannot reproduce arbitrary email table layouts, styling or unknown legacy block types exactly. Saved source is retained for fidelity and the file is not an import/round-trip format. This export uses saved content; it does not capture unsaved editor changes. Existing broader UI/service coverage limits are recorded in `edcom-final-ui-acceptance-2026-11-13.md`; this feature does not certify unavailable local server-policy, backup, monitoring or external BeeFree canvas states. Wider recipient-provider mail tests are outside this read-only download change.
