@@ -96,7 +96,7 @@ export default class DmarcReporting extends Component {
         {!view && <p>Loading reporting settings…</p>}
         {view && !view.installed && <Alert bsStyle="warning">The operator must install the DMARC reporting migration.</Alert>}
         {view && view.installed && <div>
-          <DmarcInsights summary={view.insights} collectorStale={view.collector_stale}/>
+          <DmarcInsights summary={view.insights} collectorStale={view.collector_stale} lookupHeaders={this.headers()}/>
           {mailbox && <div className="deliverability-finding">
             <h3>{overdue?'Report checks are overdue':managed && !mailbox.enabled?'Report collection stopped':!managed && !mailbox.enabled && mailbox.password_configured?'Checks are paused':statusLabel(state.status)}</h3>
             <p>Last check: {date(state.last_checked_at)} · Last completed check: {date(state.last_success_at)} · Last new report: {date(state.last_new_report_at)} · Next check due: {collecting?date(mailbox.next_due_at):'Not scheduled'} · Times shown in Europe/London.</p>

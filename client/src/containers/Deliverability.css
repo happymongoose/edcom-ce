@@ -27,3 +27,6 @@
 /* Long reporting aliases and DNS values must not widen the mobile viewport. */
 .deliverability-page { overflow-wrap: anywhere; min-width: 0; }
 .deliverability-page code { white-space: normal; overflow-wrap: anywhere; word-break: break-word; }
+
+.dmarc-source-lookup { margin-top: 16px; }
+.dmarc-source-lookup [role="status"] { margin-top: 12px; }

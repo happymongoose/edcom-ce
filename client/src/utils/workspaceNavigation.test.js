@@ -1,4 +1,4 @@
-import { visibleDestinations, activeDestination, customerNavigation, storageRead } from './workspaceNavigation';
+import { visibleDestinations, activeDestination, customerNavigation, adminNavigation, storageRead } from './workspaceNavigation';
 import { workspaceEnabled } from '../components/WorkspaceShell';
 
 it('separates ordinary customer destinations from administration', () => {
@@ -43,3 +43,10 @@ it('works when browser storage is unavailable or throws', () => {
   expect(workspaceEnabled('localhost',null)).toBe(true);
   expect(workspaceEnabled('edcom.example',denied)).toBe(true);
 });
+it('makes owned DMARC reports discoverable from the customer Reports area',()=>{
+ const entries=visibleDestinations({user:{admin:false}});
+ expect(entries.some(x=>x[0]==='Reports' && x[1]==='DMARC reports' && x[2]==='/dmarc-reporting')).toBe(true);
+ expect(activeDestination('/dmarc-reporting',customerNavigation)).toBe('/workspace/reports');
+});
+
+it('keeps the administrator Domains destination active',()=>{expect(activeDestination('/dmarc-reporting',adminNavigation)).toBe('/dmarc-reporting');});

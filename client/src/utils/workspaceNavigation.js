@@ -53,6 +53,7 @@ export const destinations = [
   ['Reports', 'IP delivery', '/ipdelivery', 'admin'],
   ['Reports', 'Sending health', '/deliverability', 'admin'],
   ['Reports', 'Domain reporting', '/dmarc-reporting', 'admin'],
+  ['Reports', 'DMARC reports', '/dmarc-reporting', 'customer'],
   ['Reports', 'Broadcast results', '/broadcasts?tab=1', 'customer'],
   ['Reports', 'Transactional delivery log', '/transactional/log', 'customer'],
   ['Activity', 'Automation processing', '/automation-processing-status', 'diagnostic'],
@@ -74,6 +75,7 @@ export function visibleDestinations(props) {
 }
 export function activeDestination(path, items) {
   if(path==='/')return '/';
+  if(path==='/dmarc-reporting' && items.some(item=>item[1]==='/workspace/reports'))return '/workspace/reports';
   if (path.indexOf('/transactional') === 0 || path.indexOf('/broadcasts') === 0) return '/workspace/emails';
   if (path.indexOf('/funnels') === 0) return '/automations';
   if (/^\/(contacts|segments|suppression|exclusion)(\/|$)/.test(path)) return '/contacts/all';

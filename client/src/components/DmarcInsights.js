@@ -1,13 +1,15 @@
 import React from 'react';
+import DmarcSourceLookup from './DmarcSourceLookup';
 const number=value=>Number(value).toLocaleString('en-GB');
 const date=value=>new Date(value*1000).toLocaleString('en-GB',{timeZone:'Europe/London'});
-export default function DmarcInsights({summary,collectorStale}) {
+export default function DmarcInsights({summary,collectorStale,lookupHeaders}) {
   if(!summary)return null;
   const source=(item,index)=><details className="deliverability-finding" key={item.domain+':'+item.ip} open={item.failed>0 && index<3}>
     <summary>{item.known_edcom?'Your EDCOM server':'Unidentified sending server'} {item.ip}: {item.failed?`${number(item.failed)} could not be verified`:'identity checks passed'}</summary>
     <p>{item.domain}: {item.failed ? `${number(item.failed)} of ${number(item.messages)} reported emails from this server could not be verified as coming from your domain.` : `All ${number(item.messages)} reported emails from this server passed the domain identity checks.`}</p>
     {item.failed>0 && <p>{item.known_edcom?'This server is assigned to your EDCOM account. Ask the operator to check its signing and domain authentication configuration.':'If this is a service you use, check its domain authentication setup. If you do not recognise it, investigate before changing anything: it may be another service, forwarded mail or impersonation.'}</p>}
     <p>The receiving providers reported rejecting {number(item.rejected)} and quarantining {number(item.quarantined)}. Other emails had neither action reported; that does not establish delivery or Inbox placement.</p>
+    <DmarcSourceLookup ip={item.ip} headers={lookupHeaders}/>
   </details>;
   return <section className="deliverability-finding dmarc-insights" aria-label="What your reports mean">
     <h2>What your reports mean</h2>
@@ -19,7 +21,7 @@ export default function DmarcInsights({summary,collectorStale}) {
       <p>Passing either an aligned email-signature check (DKIM) or sending-permission check (SPF) is enough. A failure in only one check does not mean DMARC failed. Passing these checks does not prove Inbox placement.</p>
       {summary.domains.map(item=><div className="deliverability-finding" key={item.domain}>
         <h3>{item.domain}</h3>
-        <p>{item.reports} reports from {item.reporters} reporting {item.reporters===1?'organisation':'organisations'}: {number(item.passed)} passed, {number(item.failed)} could not be verified. Latest reported period ended {date(item.end)}.</p>
+        <p>{item.reports} {item.reports===1?'report':'reports'} from {item.reporters} reporting {item.reporters===1?'organisation':'organisations'}: {number(item.passed)} passed, {number(item.failed)} could not be verified. Latest reported period ended {date(item.end)}.</p>
       </div>)}
       <h3>{summary.failed?'Sending sources to review first':'Reported sending sources'}</h3>
       <p>EDCOM recognises servers assigned to this account. Other sources still need identification; an unfamiliar address is not proof of impersonation. Do not automatically authorise it.</p>
