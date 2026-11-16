@@ -626,7 +626,7 @@ describe('automation enrolment display helpers', () => {
 
     expect(_.pluck(_.map(flow.main, block => block.item), 'id')).toEqual(['pre', 'branch']);
     expect(flow.branch.lanes[0].blocks[0].kind).toBe('reference');
-    expect(flow.branch.lanes[0].blocks[0].label).toBe('Continues at');
+    expect(flow.branch.lanes[0].blocks[0].label).toBe('Go to');
     expect(flow.branch.lanes[0].blocks[0].target.label).toBe('Step 1 - Pre');
   });
 

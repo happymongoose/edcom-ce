@@ -404,6 +404,7 @@ it('adds a nested condition on Yes with separate explicit boundaries and leaves 
   await mount({draft: {nodes}});
   click(container.querySelector('[aria-label="Add on Yes path of step 1"]'));
   change('visual-step-type', 'if_conditions');
+  change('insert-branch-continuation','yes_node_id');
   const local = editor.state.structureEdit;
   const tag = $('#condition-tags-' + local.nodes.findIndex(node => node.id === local.id) + '-0');
   tag.select2('open');
@@ -633,4 +634,41 @@ it('allows a newly occupied ending in a moved group to be reviewed', async () =>
   change('move-contact-action','follow');click(button(dialog(),'Save step'));
   expect(owner.state.data.draft.moves.end.action).toBe('follow');
   expect(owner.state.data.draft.nodes.map(n=>n.id)).toEqual(['a','b','end']);
+});
+
+
+['yes_node_id','no_node_id'].forEach(choice => it('requires an explicit continuation branch and keeps the downstream run on ' + choice, async () => {
+  await mount();const before=owner.state.data;
+  click(container.querySelector('[aria-label="Add before first step"]'));change('visual-step-type','if_conditions');
+  expect(button(dialog(),'Save step').disabled).toBe(true);
+  change('insert-branch-continuation',choice);
+  const local=editor.state.structureEdit;const tag=$('#condition-tags-'+local.nodes.findIndex(n=>n.id===local.id)+'-0');
+  tag.select2('open');const search=$(dialog()).find('.select2-search__field');
+  search.val('vip').trigger('input');search.trigger($.Event('keydown',{which:13,keyCode:13}));
+  click(button(dialog(),'Save step'));
+  const nodes=owner.state.data.draft.nodes;expect(nodes[0][choice]).toBe('a');
+  expect(nodes.filter(n=>['a','b','end'].includes(n.id))).toEqual(before.draft.nodes);
+}));
+
+it('requires a second confirmation before deleting a downstream run and Cancel preserves it', async () => {
+  await mount();const before=owner.state.data;
+  click(container.querySelector('[aria-label="Add before first step"]'));change('visual-step-type','split_traffic');
+  change('insert-branch-continuation','delete');expect(dialog().textContent).toContain('3 following steps');
+  expect(button(dialog(),'Save step').disabled).toBe(true);
+  click(button(dialog(),'Confirm deletion of these steps'));click(button(dialog(),'Cancel'));
+  expect(owner.state.data).toBe(before);
+  click(container.querySelector('[aria-label="Add before first step"]'));change('visual-step-type','split_traffic');
+  change('insert-branch-continuation','delete');click(button(dialog(),'Confirm deletion of these steps'));
+  click(button(dialog(),'Save step'));expect(owner.state.data.draft.nodes.some(n=>n.id==='a')).toBe(false);
+  expect(owner.state.data.draft.nodes[0].type).toBe('split_traffic');
+} );
+
+
+it('requires reassignment when the chosen continuation lane is removed from a three-way split',async()=>{
+  await mount();click(container.querySelector('[aria-label="Add before first step"]'));change('visual-step-type','split_traffic');
+  const id=editor.state.structureEdit.id;change('split-count-'+id,'3');change('insert-branch-continuation','path_c_node_id');
+  expect(button(dialog(),'Save step').disabled).toBe(false);
+  change('split-count-'+id,'2');expect(button(dialog(),'Save step').disabled).toBe(true);
+  change('insert-branch-continuation','path_b_node_id');click(button(dialog(),'Save step'));
+  expect(owner.state.data.draft.nodes[0].path_b_node_id).toBe('a');
 });
