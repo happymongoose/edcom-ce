@@ -863,7 +863,7 @@ DRAFT_SCHEMA = {
         "moves": {"type": "object", "propertyNames": NODE_ID_SCHEMA, "additionalProperties": {
             "type": "object", "required": ["action", "published_revision", "placement"],
             "properties": {
-                "action": {"enum": ["follow", "exit"]},
+                "action": {"enum": ["follow", "exit", "review_if_occupied"]},
                 "published_revision": {"type": "integer", "minimum": 1},
                 "placement": MOVE_PLACEMENT_SCHEMA,
             }, "additionalProperties": False,
@@ -4701,16 +4701,20 @@ def _assess_move_decisions(automation: JsonObj, proposed: JsonObj, groups: List[
     current = {node["id"]: node for node in nodes}
     moves, blockers = [], []
     for node_id, decision in sorted(decisions.items()):
-        if (node_id not in old or node_id not in current or current[node_id]["type"] not in MOVABLE_NODE_TYPES
+        states = {group["status"]: group["count"] for group in groups
+                  if group["node_id"] == node_id and group["status"] in ACTIVE_ENROLMENT_STATUSES}
+        # Historical terminal enrolments need no move decision. Recomputed under
+        # the publication lock, so new arrivals still require explicit review.
+        if not sum(states.values()):
+            continue
+        if (decision["action"] == "review_if_occupied" or node_id not in old or node_id not in current
                 or old[node_id]["type"] != current[node_id]["type"]
                 or decision["published_revision"] != (automation.get("published_revision") or 0)
                 or decision["placement"] != _move_placement(nodes, node_id)):
             blockers.append({"code": "stale_move_decision", "node_id": node_id,
                 "title": "Moved-step contact decision needs review",
-                "description": "Review the move decision for step %s in the visual editor before publishing. Its placement or published workflow changed. Nothing was moved." % json.dumps(node_id)})
+                "description": "Review what happens to %s contact(s) at %s in the visual editor before publishing. The step or its affected contacts changed. Nothing was moved." % (sum(states.values()), json.dumps(current.get(node_id, old.get(node_id, {})).get("label", node_id)))})
             continue
-        states = {group["status"]: group["count"] for group in groups
-                  if group["node_id"] == node_id and group["status"] in ACTIVE_ENROLMENT_STATUSES}
         moves.append({"node_id": node_id, "label": old[node_id]["label"], "action": decision["action"],
                       "enrolment_count": sum(states.values()), "states": states})
     return moves, blockers

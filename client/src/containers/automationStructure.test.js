@@ -1,5 +1,5 @@
 import {createAutomationNode, automationWorkflowPreviewFlow} from './AutomationWorkflowEditor';
-import {insertOnPath, removeStep, structureError, targetFields, fallsThrough, branchFallsIntoSibling, moveOnPath, deleteCondition, retargetGoTo} from './automationStructure';
+import {insertOnPath, removeStep, structureError, targetFields, fallsThrough, branchFallsIntoSibling, moveOnPath, moveGroupOnPath, downstreamMoveNodes, deleteCondition, retargetGoTo} from './automationStructure';
 
 const wait = id => ({id, type: 'wait_duration', label: id, duration: {days: 1, hours: 0, minutes: 0}});
 const exit = id => ({id, type: 'exit', label: id});
@@ -246,4 +246,35 @@ it('reuses an adjacent ending and retains the original three-argument boundary g
 it('rejects a self replacement before creating a boundary and preserves the original graph',()=>{
  const nodes=[wait('a'),{id:'jump',type:'go_to',target_node_id:'end'},wait('other'),exit('end')];
  const snapshot=JSON.stringify(nodes);expect(()=>removeStep(nodes,'jump','jump',create)).toThrow(/different replacement/);expect(JSON.stringify(nodes)).toBe(snapshot);
+});
+
+
+it('moves the complete downstream branch once, preserving IDs, paths and endings', () => {
+  const nodes = [branch('root', 'a', 'dest'), wait('a'), branch('fork', 'yes', 'no'), wait('yes'), exit('ye'), wait('no'), exit('ne'), wait('dest'), exit('de')];
+  const before = JSON.stringify(nodes);
+  const result = moveGroupOnPath(nodes, 'a', {id: 'dest'}, create);
+  expect(result.movedIds).toEqual(['a', 'fork', 'yes', 'ye', 'no', 'ne']);
+  expect(result.nodes.find(n => n.id === 'fork')).toEqual(nodes[2]);
+  expect(result.nodes.find(n => n.id === 'root').yes_node_id).not.toBe('a');
+  expect(path(result.nodes, 'a')).toEqual(path(nodes, 'a'));
+  expect(structureError(result.nodes)).toBe('');
+  expect(JSON.stringify(nodes)).toBe(before);
+  expect(() => moveGroupOnPath(nodes, 'a', {id: 'yes'}, create)).toThrow('outside');
+});
+
+it('leaves shared destinations in place and makes the moved fall-through explicit', () => {
+  const nodes = [branch('root', 'a', 'shared'), wait('a'), wait('shared'), exit('end'), wait('dest'), exit('de')];
+  expect(downstreamMoveNodes(nodes, 'a').map(n => n.id)).toEqual(['a']);
+  const result = moveGroupOnPath(nodes, 'a', {id: 'dest'}, create);
+  expect(result.nodes.find(n => n.id === 'root').no_node_id).toBe('shared');
+  expect(path(result.nodes, 'a').filter(id => !id.startsWith('new-'))).toEqual(['a', 'shared', 'end']);
+  expect(structureError(result.nodes)).toBe('');
+});
+
+it('terminates traversal through cycles and preserves the moved loop', () => {
+  const nodes = [branch('root', 'a', 'dest'), wait('a'), {id: 'back', label: 'Loop', type: 'go_to', target_node_id: 'a'}, wait('dest'), exit('de')];
+  const result = moveGroupOnPath(nodes, 'a', {id: 'dest'}, create);
+  expect(result.movedIds).toEqual(['a', 'back']);
+  expect(result.nodes.find(n => n.id === 'back').target_node_id).toBe('a');
+  expect(structureError(result.nodes)).toBe('');
 });

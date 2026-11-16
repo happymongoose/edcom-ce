@@ -151,7 +151,7 @@ it('keeps removals discoverable when the draft is empty or the preview is unavai
   expect(container.querySelector('.automation-workflow-visual-preview-narrow-message').textContent).toContain('1 pending removal still live');
   TestUtils.Simulate.click(button(container, 'View pending removals in Edit list')); expect(cards().length).toBe(1);
   owner.updateData({draft: {nodes: {$set: []}}}); TestUtils.Simulate.click(button(container, 'Visual preview'));
-  expect(cards().map(card => card.getAttribute('data-node-id'))).toEqual(['a', 'b', 'exit']);
+  expect(cards().map(card => card.getAttribute('data-node-id'))).toEqual(['a', 'b']);
   expect(container.querySelector('[aria-label="Other pending removals"]')).not.toBe(null);
 });
 it('renders one annotation even if its anchor is shared by both preview lanes', async () => {
@@ -193,3 +193,16 @@ it('does not optimistically remove pending cards while a publication request is 
     expect(stored.published.nodes.map(node => node.id)).toEqual(['a', 'b', 'exit']);
   });
 });
+
+
+['add_tag','exit','send_email'].forEach(type => it('hides empty removed ' + type + ' nodes without any pending summary', async () => {
+  stored.draft.nodes[0] = {...stored.draft.nodes[0], type, draft_tag:'done'};
+  stored.published = clone(stored.draft);summary = {nodes:{}};
+  await mount();removeFirst();
+  expect(cards()).toEqual([]);
+  expect(container.textContent).not.toContain('pending removal');
+  expect(container.textContent).not.toContain('Still live until you publish');
+  TestUtils.Simulate.click(button(container, 'Visual preview'));
+  expect(cards()).toEqual([]);
+  expect(container.textContent).not.toContain('pending removal');
+}));

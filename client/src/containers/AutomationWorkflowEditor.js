@@ -21,7 +21,7 @@ import AutomationWaitFields, { automationWaitError, withAutomationWait, automati
 import automationPendingRemovals from "./automationPendingRemovals";
 import AutomationGoToConnections from './AutomationGoToConnections';
 import AutomationViewport from './AutomationViewport';
-import {fallsThrough, targetFields, incomingTargets, uniqueNode, insertOnPath, removeStep, structureError, branchFallsIntoSibling, movableNode, moveOnPath, movePlacement, deleteCondition, retargetGoTo} from './automationStructure';
+import {fallsThrough, targetFields, incomingTargets, uniqueNode, insertOnPath, removeStep, structureError, branchFallsIntoSibling, movableNode, moveOnPath, moveGroupOnPath, downstreamMoveNodes, movePlacement, deleteCondition, retargetGoTo} from './automationStructure';
 
 const AlertUnsubscribeNotice = () => <p className="help-block">This unsubscribes the current contact from marketing across this customer account and ends their active automation journeys. Messages already submitted cannot be recalled. Saving a draft does not unsubscribe anyone.</p>;
 
@@ -1986,7 +1986,8 @@ class AutomationWorkflowEditor extends Component {
       this.structureSaving = false;
       this.setState({structureEdit: {mode, id, field, original, nodes: original,
         originalMoves: JSON.parse(JSON.stringify(this.props.moveDecisions || {})),
-        replacement, draftOnly, routing: false, contactAction: '', deleteChoice: ''}, structureEditError: ''});
+        replacement, draftOnly, routing: false, contactAction: '', deleteChoice: '',
+        ...(mode === 'move' ? {moveScope: 'single', movedIds: [id], reviewOnly: true} : {})}, structureEditError: ''});
     } catch (error) {
       this.setState({structureEditError: error.message});
     }
@@ -2012,8 +2013,27 @@ class AutomationWorkflowEditor extends Component {
       this.structureSaving = false;
       this.setState({moving: null, structureEditError: '', structureEdit: {mode: 'move', id: moving.id,
         original: moving.original, originalMoves: JSON.parse(JSON.stringify(this.props.moveDecisions || {})),
-        nodes: result.nodes, routing: result.routing, contactAction: ''}});
+        nodes: result.nodes, routing: result.routing, location: {id, field}, moveScope: '', movedIds: [moving.id], contactAction: ''}});
     } catch (error) {this.setState({moving: null, structureEditError: error.message});}
+  }
+
+  chooseMoveScope = event => {
+    const edit = this.state.structureEdit;
+    try {
+      const scope = event.target.value;
+      const result = scope === 'below' ? moveGroupOnPath(edit.original, edit.id, edit.location,
+        type => createAutomationNode(type, {emails: this.props.emails, lists: this.props.lists})) :
+        moveOnPath(edit.original, edit.id, edit.location,
+          type => createAutomationNode(type, {emails: this.props.emails, lists: this.props.lists}));
+      this.setState({structureEdit: {...edit, nodes: result.nodes, routing: result.routing,
+        movedIds: result.movedIds || [edit.id], moveScope: scope, contactAction: ''}, structureEditError: ''});
+    } catch (error) {this.setState({structureEdit: {...edit, moveScope: ''}, structureEditError: error.message});}
+  };
+
+  moveContactNodes(edit) {
+    const count = this.props.pendingNodeContactCount || this.props.nodeContactCount;
+    return (edit.movedIds || [edit.id]).map(id => (this.props.publishedNodes || []).find(node => node.id === id))
+      .filter(node => node && (!count || count(node) !== 0));
   }
 
   chooseStructureType = event => {
@@ -2037,7 +2057,7 @@ class AutomationWorkflowEditor extends Component {
 
   structureFieldError(edit) {
     if (edit.mode === 'delete') return automationBranchNode(uniqueNode(edit.original, edit.id).type) && !edit.deletePlan ? 'Choose which paths to keep.' : '';
-    if (edit.mode === 'move') return !(this.props.publishedNodes || []).some(node => node.id === edit.id) || edit.contactAction ? '' : 'Choose what happens to contacts at this step when published.';
+    if (edit.mode === 'move') return !edit.moveScope ? 'Choose which steps to move.' : !this.moveContactNodes(edit).length || edit.contactAction ? '' : 'Choose what happens to contacts at the affected steps when published.';
     if (edit.mode === 'add' && !edit.selected) return 'Choose a step type.';
     const node = edit.nodes.find(item => item.id === edit.id);
     if (!node || !(node.label || '').trim()) return 'Enter a step label.';
@@ -2106,9 +2126,13 @@ class AutomationWorkflowEditor extends Component {
         // inside the canonical update, and reject all concurrent changes.
         if (!_.isEqual(current.nodes, edit.original) || !_.isEqual(current.moves || {}, edit.originalMoves)) return current;
         const moves = {...(current.moves || {})};
-        if (edit.mode === 'move' && (this.props.publishedNodes || []).some(node => node.id === edit.id)) {
-          moves[edit.id] = {action: edit.contactAction, published_revision: this.props.publishedRevision,
-            placement: movePlacement(next, edit.id)};
+        if (edit.mode === 'move') {
+          const occupied = new Set(this.moveContactNodes(edit).map(node => node.id));
+          (edit.movedIds || [edit.id]).forEach(id => {
+            if ((this.props.publishedNodes || []).some(node => node.id === id)) moves[id] = {
+              action: occupied.has(id) ? edit.contactAction : 'review_if_occupied',
+              published_revision: this.props.publishedRevision, placement: movePlacement(next, id)};
+          });
         }
         Object.keys(moves).forEach(id => {if (!next.some(node => node.id === id)) delete moves[id];});
         committed = true;
@@ -2167,10 +2191,23 @@ class AutomationWorkflowEditor extends Component {
       </Modal.Title></Modal.Header>
       <Modal.Body>
         {edit.routing && <p className="help-block">A visible Go to step preserves the other paths into the shared destination.</p>}
-        {edit.mode === 'move' && !(this.props.publishedNodes || []).some(item => item.id === edit.id) && <p>Move “{node.label}”? This draft-only step has no live contacts.</p>}
-        {edit.mode === 'move' && (this.props.publishedNodes || []).some(item => item.id === edit.id) && <div>
-          <p>Move “{node.label}”? Choose what happens to contacts at this live step when you publish.</p>
-          <label htmlFor="move-contact-action">Contacts at this step</label>
+        {edit.mode === 'move' && !edit.reviewOnly && <div className="form-group">
+          <label htmlFor="move-scope">What would you like to move?</label>
+          <FormControl id="move-scope" componentClass="select" value={edit.moveScope} onChange={this.chooseMoveScope}>
+            <option value="">Choose an option</option>
+            <option value="single">This node only</option>
+            <option value="below">This node and all nodes below it</option>
+          </FormControl>
+          {edit.moveScope && <div style={{marginTop: 16}}>
+            <strong>Steps to move</strong>
+            <ul>{(edit.movedIds || []).map(id => {const item = edit.original.find(n => n.id === id);
+              return <li key={id}>{item.label} · {automationNodeTypeLabel(item.type)}</li>;})}</ul>
+            {edit.moveScope === 'below' && <p className="help-block">Includes the paths and endings below this node. Shared steps used by other paths stay in place. Endings still end their path at the new position. Any continuation after a moved ending remains as an unconnected path.</p>}
+          </div>}
+        </div>}
+        {edit.mode === 'move' && edit.moveScope && this.moveContactNodes(edit).length > 0 && <div>
+          <p>Choose what happens to contacts at the affected steps when you publish.</p>
+          <label htmlFor="move-contact-action">Contacts at the moved steps</label>
           <FormControl id="move-contact-action" componentClass={AlphabeticalSelect} value={edit.contactAction}
             onChange={event => this.setState({structureEdit: {...edit, contactAction: event.target.value}, structureEditError: ''})}>
             <option value="">Choose an option</option>
@@ -2205,7 +2242,8 @@ class AutomationWorkflowEditor extends Component {
             <p>Delete step {edit.original.findIndex(item=>item.id===node.id)+1} (“{node.label}”) from the draft? Downstream steps remain.</p>
             <p>{fallsThrough(node) ? 'Incoming paths continue to the next step. Removing the last step ends that path.' : 'Removing this ending stops the path here. Other paths remain separate.'}</p>
           </div>}
-          <p>{edit.draftOnly ? 'This step is new to the draft and has no live contacts.' : 'Live contacts stay at their published steps until you publish and review any required migration.'}</p>
+          {edit.draftOnly ? <p>This step is new to the draft and has no live contacts.</p> :
+            this.moveContactNodes({id: node.id}).length > 0 && <p>Live contacts stay at their published steps until you publish and review any required migration.</p>}
           {!deletingCondition && incoming.length > 0 && !(edit.draftOnly && edit.replacement) && <div>
             <p>These incoming paths will be reconnected: {incoming.map(ref => ref.label + ' (' + ref.id + ', ' + ref.field + ')').join('; ')}.</p>
             <label htmlFor="delete-replacement">Replacement for incoming paths</label>
@@ -2838,7 +2876,8 @@ class AutomationWorkflowEditor extends Component {
           <button type="button" className="automation-node-icon" aria-label={'Delete step ' + block.item.step} title="Delete step"
             onClick={() => this.openStructureEditor('delete', block.item.id)}><i className="fa fa-trash-o" aria-hidden="true" /></button>
         </div>}
-        {!this.state.goToSelection && (this.props.moveDecisions || {})[block.item.id] && <button type="button" className="automation-move-decision"
+        {!this.state.goToSelection && (this.props.moveDecisions || {})[block.item.id] &&
+          (!(this.props.pendingNodeContactCount || this.props.nodeContactCount) || (this.props.pendingNodeContactCount || this.props.nodeContactCount)(block.item) !== 0) && <button type="button" className="automation-move-decision"
           onClick={() => this.openStructureEditor('move', block.item.id)}>Review move decision</button>}
       </div>;
     } else if (block.kind === 'missing') {
@@ -3126,8 +3165,7 @@ class AutomationWorkflowEditor extends Component {
     const removedEndings = goToRemovals.length - removedSteps.length;
     if (this.props.readOnly) return <EDFormBox space><h4>Published journey</h4>{nodes.length ? this.renderWorkflowPreview(nodes, []) : <p>No published steps are available.</p>}</EDFormBox>;
     const pending = automationPendingRemovals(this.props.publishedNodes || [], nodes).filter(record =>
-      !(['wait_duration', 'wait_calendar'].includes(record.node.type) && this.props.pendingNodeContactCount &&
-        this.props.pendingNodeContactCount(record.node) === 0));
+      !(this.props.pendingNodeContactCount && this.props.pendingNodeContactCount(record.node) === 0));
     const workflowView = this.state.workflowView || 'preview';
     return (
       <EDFormBox space>

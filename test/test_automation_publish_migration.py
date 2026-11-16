@@ -474,6 +474,32 @@ class TestAutomationPublishMigration(test_base.TestBase):
         }}})
         return {"request_id": shortuuid.uuid(), "review": self.user_get(self.path(a) + "/publish-impact")["review"], "resolutions": {}}
 
+    def test_empty_stale_moves_do_not_block_or_rewrite_exited_history(self):
+        a = self.create()
+        eid = self.add_enrolment(a, status="exited")
+        request = self.moved_review(a)
+        draft = self.user_get(self.path(a))["draft"]
+        draft["moves"]["old_a"]["placement"]["next"] = "stale"
+        self.user_patch(self.path(a), json={"draft": draft})
+        before = self.state(eid)
+        impact = self.user_get(self.path(a) + "/publish-impact")
+        self.assertEqual(impact["blockers"], [])
+        self.assertEqual(impact["moves"], [])
+        request["review"] = impact["review"]
+        self.committed(a, request)
+        self.assertEqual(self.state(eid), before)
+
+    def test_empty_move_requires_review_if_a_contact_arrives_before_publish(self):
+        a = self.create()
+        request = self.moved_review(a, "review_if_occupied")
+        self.assertEqual(self.user_get(self.path(a) + "/publish-impact")["blockers"], [])
+        eid = self.add_enrolment(a, status="paused_waiting")
+        impact = self.user_get(self.path(a) + "/publish-impact")
+        self.assertEqual(impact["blockers"][0]["code"], "stale_move_decision")
+        request["review"] = impact["review"]
+        self.assert_refused(a, request)
+        self.assertEqual(self.state(eid)["status"], "paused_waiting")
+
     def test_follow_moved_step_preserves_all_operational_state_and_replays_once(self):
         for status in ("ready", "waiting", "held", "paused_ready", "paused_waiting"):
             with self.subTest(status=status):

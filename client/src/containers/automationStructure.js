@@ -182,6 +182,82 @@ export function moveOnPath(nodes, id, location, create) {
   return result;
 }
 
+// Traverse executable paths once, including branch endings, without taking
+// shared continuations away from paths outside the selected group.
+export function downstreamMoveNodes(nodes, id) {
+  const root = uniqueNode(nodes, id);
+  if (!movableNode(root)) throw new Error('Only actions and Wait steps can start a move.');
+  const byId = new Map(nodes.map(node => [node.id, node]));
+  if (byId.size !== nodes.length) throw new Error('Repair duplicate step IDs before moving.');
+  const edges = new Map(nodes.map((node, index) => [node.id, fallsThrough(node) ?
+    (nodes[index + 1] ? [nodes[index + 1].id] : []) : targetFields(node).map(field => node[field])]));
+  const reach = seeds => {
+    const found = new Set(), todo = seeds.slice();
+    while (todo.length) {
+      const key = todo.pop();
+      if (found.has(key)) continue;
+      if (!byId.has(key)) throw new Error('Repair missing path destinations before moving.');
+      found.add(key);todo.push(...edges.get(key));
+    }
+    return found;
+  };
+  const reachable = reach([id]);
+  const shared = [];
+  nodes.filter(node => !reachable.has(node.id)).forEach(node => edges.get(node.id).forEach(target => {
+    if (target !== id && reachable.has(target)) shared.push(target);
+  }));
+  const protectedIds = reach(shared);
+  if (protectedIds.has(id)) throw new Error('This loop shares its entry with another path. Move one node instead.');
+  const selected = nodes.filter(node => reachable.has(node.id) && !protectedIds.has(node.id));
+  const start = selected.indexOf(root);return selected.slice(start).concat(selected.slice(0, start));
+}
+
+export function moveGroupOnPath(nodes, id, location, create) {
+  const group = downstreamMoveNodes(nodes, id), ids = new Set(group.map(node => node.id));
+  if (ids.has(location.id)) throw new Error('Choose a destination outside the steps being moved.');
+  const occupiedIds = new Set(nodes.map(node => node.id));
+  const make = type => {
+    const node = create(type);
+    if (!node.id || occupiedIds.has(node.id)) throw new Error('Could not create a unique path boundary. Try again.');
+    occupiedIds.add(node.id);return node;
+  };
+  const replacement = make('exit');replacement.label = 'End original path';
+  const remaining = [];
+  nodes.forEach(node => {
+    if (node.id === id) remaining.push(replacement);
+    if (!ids.has(node.id)) {
+      const patch = {};
+      targetFields(node).forEach(field => {if (node[field] === id) patch[field] = replacement.id;});
+      remaining.push(Object.keys(patch).length ? {...node, ...patch} : node);
+    }
+  });
+  // Materialise any fall-through edge to a shared continuation before moving
+  // the group, so its new array neighbours cannot change that path.
+  const block = [];
+  group.forEach((node, index) => {
+    block.push(node);
+    if (fallsThrough(node)) {
+      const next = nodes[nodes.indexOf(node) + 1];
+      if (!next || !group[index + 1] || group[index + 1].id !== next.id) {
+        const boundary = make(next ? 'go_to' : 'exit');
+        boundary.label = next ? 'Continue shared path' : 'End moved path';
+        if (next) boundary.target_node_id = next.id;
+        block.push(boundary);
+      }
+    }
+  });
+  let first = true;
+  const inserted = insertOnPath(remaining, location, group[0].type, type => {
+    if (first) {first = false;return group[0];}
+    return make(type);
+  });
+  const position = inserted.nodes.findIndex(node => node.id === id);
+  const result = inserted.nodes.slice();result.splice(position, 1, ...block);
+  const error = structureError(result);
+  if (error) throw new Error(error);
+  return {nodes: result, movedIds: group.map(node => node.id), routing: inserted.routing || block.some(node => !ids.has(node.id))};
+}
+
 export function deleteCondition(nodes, id, choice, create) {
   const condition = uniqueNode(nodes, id);
   if (!isBranch(condition) || !(condition.type === 'split_traffic' ? targetFields(condition).concat('both') : ['yes','no','both']).includes(choice)) throw new Error('Choose which condition paths to keep.');

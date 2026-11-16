@@ -156,6 +156,7 @@ it('moves by explicit drop choice, preserves stable configuration and persists t
   await mount(); const before = owner.state.data;
   click(container.querySelector('[aria-label="Move step 1"]'));
   click(container.querySelector('[aria-label="Move here: Add after step 2"]'));
+  change('move-scope', 'single');
   expect(owner.state.data).toBe(before);
   expect(button(dialog(), 'Save step').disabled).toBe(true);
   change('move-contact-action', 'follow');
@@ -171,6 +172,7 @@ it('cancels a proposed move without changing canonical order or decisions', asyn
   await mount(); const before = owner.state.data;
   click(container.querySelector('[aria-label="Move step 1"]'));
   click(container.querySelector('[aria-label="Move here: Add after step 2"]'));
+  change('move-scope', 'single');
   change('move-contact-action', 'exit'); click(button(dialog(), 'Cancel'));
   expect(owner.state.data).toBe(before);
 });
@@ -311,9 +313,11 @@ it('asks again on a subsequent move and overwrites the earlier contact decision'
   await mount();
   click(container.querySelector('[aria-label="Move step 1"]'));
   click(container.querySelector('[aria-label="Move here: Add after step 2"]'));
+  change('move-scope', 'single');
   change('move-contact-action', 'follow'); click(button(dialog(), 'Save step'));
   click(container.querySelector('[aria-label="Move step 2"]'));
   click(container.querySelector('[aria-label="Move here: Add before first step"]'));
+  change('move-scope', 'single');
   expect(dialog().querySelector('#move-contact-action').value).toBe('');
   change('move-contact-action', 'exit'); click(button(dialog(), 'Save step'));
   expect(owner.state.data.draft.moves.a.action).toBe('exit');
@@ -326,6 +330,7 @@ it('supports native drag/drop and rejects a concurrent canonical change', async 
   TestUtils.Simulate.dragStart(container.querySelector('.automation-visual-card'), {dataTransfer});
   expect(dataTransfer.setData).toHaveBeenCalledWith('text/plain', 'a');
   TestUtils.Simulate.drop(container.querySelector('[aria-label="Move here: Add after step 2"]'));
+  change('move-scope', 'single');
   change('move-contact-action', 'follow');
   editor.props.update({draft: {nodes: {0: {label: {$set: 'Concurrent change'}}}}});
   click(button(dialog(), 'Save step'));
@@ -567,4 +572,41 @@ it('deletes a referenced final action, its routing step and the final ending wit
  expect(owner.state.data.draft.nodes).toHaveLength(1);expect(owner.state.data.draft.nodes[0].type).toBe('exit');
  editor.showWorkflowView('edit');editor.deleteNode(0);click(button(dialog(),'Delete step'));
  expect(owner.state.data.draft.nodes).toEqual([]);expect(container.textContent).toContain('does not have any nodes');
+});
+
+
+it('moves all downstream steps with an exact preview and no empty-contact decision', async () => {
+  const nodes = [{id:'if', label:'Role', type:'if_has_tag', draft_tag:'vip', yes_node_id:'a', no_node_id:'dest'}, wait('a'), wait('b'), exit('end'), wait('dest'), exit('destEnd')];
+  await mount({draft:{nodes}}, nodes, {if:0,a:0,b:0,end:0,dest:0,destEnd:0});
+  const before = owner.state.data;
+  click(container.querySelector('[aria-label="Move step 2"]'));
+  click(container.querySelector('[aria-label="Move here: Add after step 5"]'));
+  expect(button(dialog(), 'Save step').disabled).toBe(true);
+  change('move-scope', 'below');
+  expect(dialog().querySelectorAll('li').length).toBe(3);
+  expect(dialog().querySelector('#move-contact-action')).toBe(null);
+  click(button(dialog(), 'Cancel'));expect(owner.state.data).toBe(before);
+  click(container.querySelector('[aria-label="Move step 2"]'));
+  click(container.querySelector('[aria-label="Move here: Add after step 5"]'));
+  change('move-scope', 'below');click(button(dialog(), 'Save step'));
+  const moved = owner.state.data.draft;
+  expect(moved.nodes.filter(n => ['a','b','end'].includes(n.id)).map(n => n.id)).toEqual(['a','b','end']);
+  expect(moved.moves.a.action).toBe('review_if_occupied');
+  expect(moved.moves.b.action).toBe('review_if_occupied');
+  expect(container.textContent).not.toContain('Review move decision');
+  expect(container.querySelector('[data-preview-node-id="a"]')).not.toBe(null);
+  expect(container.querySelector('[data-preview-node-id="b"]')).not.toBe(null);
+});
+
+
+it('allows occupied move decisions to be reviewed without repeating the move', async () => {
+  await mount();click(container.querySelector('[aria-label="Move step 1"]'));
+  click(container.querySelector('[aria-label="Move here: Add after step 2"]'));
+  change('move-scope','single');change('move-contact-action','follow');click(button(dialog(),'Save step'));
+  const order = owner.state.data.draft.nodes.map(n=>n.id);
+  click(button(container,'Review move decision'));
+  expect(dialog().querySelector('#move-scope')).toBe(null);
+  change('move-contact-action','exit');click(button(dialog(),'Save step'));
+  expect(owner.state.data.draft.nodes.map(n=>n.id)).toEqual(order);
+  expect(owner.state.data.draft.moves.a.action).toBe('exit');
 });
