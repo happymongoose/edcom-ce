@@ -10,7 +10,7 @@ Go to/reference cards have solid borders and use “Go to step …” wording. H
 
 ## Investigation and changes
 
-Read-only production inspection found Family First in the legacy funnels implementation, not the modern automation engine. Its live configuration differs from the requested description: `family_first_nurture` is the entry tag; the first message adds `family_first`; the last message removes `family_first_nurture`; `ff_unengaged` is an exit tag. No live configuration was changed. Cancellation follows the actual configured entry tag, so the members application removing both Family First tags cancels this configured funnel. The members removal/readback/deletion integration was inspected without modification.
+Read-only production inspection found Family First in the legacy funnels implementation, not the modern automation engine. The owner confirmed during deployment that this live configuration is correct: `family_first_nurture` is the entry tag; the first message adds `family_first`; the last message removes `family_first_nurture`; `ff_unengaged` is an exit tag. No live configuration was changed. Cancellation follows the actual configured entry tag, so the members application removing both Family First tags cancels this configured funnel. The members removal/readback/deletion integration was inspected without modification.
 
 Confirmed defects before changes:
 
@@ -40,4 +40,4 @@ Test logs on the workstation: `/private/tmp/edcom-funnel-completion-final.log`, 
 
 Cancellation cannot recall mail already accepted by an external provider. Native admission commits just before SMTP; cancellation after that permission can still allow the already admitted handoff. The tests deliberately model this race and verify its late receipt does not run progression or completion. Direct-provider cancellation serializes with handoff, so a cancellation that waits for an already active call cannot recall that accepted message either. API acceptance is not claimed as inbox delivery.
 
-Rollout remains outstanding. This change requires the additive database migration, API/worker restart and coordinated Velocity update. Preserve existing participation and queued identities; do not backfill or replay queues. No live-send acceptance was attempted because this task explicitly requires fake delivery and no production contact changes. Live Family First tag meanings need owner review if they should match the originally described semantics; the implementation does not silently rename them.
+Rollout remains outstanding. This change requires the additive database migration, API/worker restart and coordinated Velocity update. Preserve existing participation and queued identities; do not backfill or replay queues. No live-send acceptance was attempted because this task explicitly requires fake delivery and no production contact changes. The owner confirmed `family_first_nurture` is the correct Family First entry tag. No tag renaming is needed.
