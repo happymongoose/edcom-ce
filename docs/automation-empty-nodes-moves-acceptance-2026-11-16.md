@@ -17,3 +17,12 @@ Owner authorised implementation/deployment and explicitly requested no pre-updat
 - Full exact-candidate server gates, final Chrome checks, public assets and live read-only publish-impact acceptance pending at candidate creation.
 
 No migration is introduced. Application rollback retains database and queue state; older code cannot interpret the new draft-only marker, so workflow editing/publication should use the updated runtime. No automatic customer publication is performed.
+
+
+## Completed local Chrome and refinement checks
+
+Final focused frontend gate: **110 passed across three suites**. Grouped moves now choose scope before validating the path: actual Chrome caught that a preliminary single-node move could reject a valid moved loop. Its regression verifies the dialog remains available and the loop target is preserved. Occupied move decisions can be reviewed without moving again, including a newly occupied ending; empty review links remain absent.
+
+Actual Chrome saved/reloaded the single move, then previewed and saved a seven-node group containing a nested branch, both child waits and both endings. Independent database readback confirmed stable IDs, preserved branch targets and the exact new order. Deleted an empty published ending and used Review and publish on this owned zero-enrolment fixture: revision advanced to two with no contact-migration blocker. The fixture account remained automatically disabled. A second actual group move contained a wait/Go to cycle: Chrome rendered one bounded reference rather than expanding endlessly, and the saved draft reloaded normally. Console had zero messages; a hard-refresh network check had zero failures among 23 requests after filtering successful 200/304/101 responses. The group dialog was visually checked at iPhone SE 375 x 667; selector, preview, help and both actions were readable/reachable. Device emulation was then disabled.
+
+The first server production build correctly rejected an unused import; it was removed, retaining the failed-build evidence. Later build-only candidates were superseded before activation as the browser refinements were added. Only the final exact candidate will be activated. No customer automation was edited or published during this work.

@@ -2843,6 +2843,13 @@ class AutomationWorkflowEditor extends Component {
       !item.terminal_label;
   }
 
+  renderMoveReview(node) {
+    const count = this.props.pendingNodeContactCount || this.props.nodeContactCount;
+    if (this.props.readOnly || this.state.goToSelection || !(this.props.moveDecisions || {})[node.id] || (count && count(node) === 0)) return null;
+    return <button type="button" className="automation-move-decision"
+      onClick={() => this.openStructureEditor('move', node.id)}>Review move decision</button>;
+  }
+
   renderPreviewBlock(block, index, blocks, options) {
     const opts = options || {};
     let rendered = null;
@@ -2877,9 +2884,6 @@ class AutomationWorkflowEditor extends Component {
           <button type="button" className="automation-node-icon" aria-label={'Delete step ' + block.item.step} title="Delete step"
             onClick={() => this.openStructureEditor('delete', block.item.id)}><i className="fa fa-trash-o" aria-hidden="true" /></button>
         </div>}
-        {!this.state.goToSelection && (this.props.moveDecisions || {})[block.item.id] &&
-          (!(this.props.pendingNodeContactCount || this.props.nodeContactCount) || (this.props.pendingNodeContactCount || this.props.nodeContactCount)(block.item) !== 0) && <button type="button" className="automation-move-decision"
-          onClick={() => this.openStructureEditor('move', block.item.id)}>Review move decision</button>}
       </div>;
     } else if (block.kind === 'missing') {
       rendered = this.renderPreviewMissingBlock(block);
@@ -2889,6 +2893,7 @@ class AutomationWorkflowEditor extends Component {
 
     const path = <div className="automation-preview-block-path">
         {rendered}
+        {block.kind === 'node' && this.renderMoveReview(block.item.node)}
         {block.branch && this.renderPreviewBranchLanes(block.branch, opts.pendingByBlock || new Map())}
         {block.kind === 'node' && <div>
           {fallsThrough(block.item.node) && this.renderPathInsertion('Add after step ' + block.item.step, block.item.id)}

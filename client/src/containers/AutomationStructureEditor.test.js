@@ -623,3 +623,14 @@ it('offers a group move even when moving just its first node would break a loop'
   expect(owner.state.data.draft.nodes.find(n=>n.id==='loop').target_node_id).toBe('a');
   expect(container.querySelector('[aria-label="Show destination of step 5"]')).not.toBe(null);
 });
+
+
+it('allows a newly occupied ending in a moved group to be reviewed', async () => {
+  const data = definition();data.draft.moves = {end:{action:'review_if_occupied',published_revision:1,placement:{previous:'b',next:null,incoming:[]}}};
+  await mount(data, data.draft.nodes, {a:0,b:0,end:1});
+  click(button(container,'Review move decision'));
+  expect(dialog().querySelector('#move-scope')).toBe(null);
+  change('move-contact-action','follow');click(button(dialog(),'Save step'));
+  expect(owner.state.data.draft.moves.end.action).toBe('follow');
+  expect(owner.state.data.draft.nodes.map(n=>n.id)).toEqual(['a','b','end']);
+});
