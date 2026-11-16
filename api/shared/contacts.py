@@ -412,7 +412,21 @@ def load_campaign_or_message(db: DB, campid: str) -> Tuple[JsonObj | None, bool]
     return camp, is_msg
 
 
-def add_send(db: DB, campid: str, emails: List[str], txntag: str | None = None) -> None:
+def add_send(db: DB, campid: str, emails: List[str], txntag: str | None = None, *, funnel_run_id: str | None = None, scoped_funnel: bool = False) -> None:
+    from ..funnel_participation import suppress_unscoped_callback,transaction,lock
+    if suppress_unscoped_callback.get() and not scoped_funnel:return
+    if txntag is None and len(campid)<=30:
+        if scoped_funnel:
+            camp=json_obj(db.row('select id,cid,data from messages where id=%s',campid));is_msg=True
+        else:camp,is_msg=load_campaign_or_message(db,campid)
+        if camp and is_msg:
+            with transaction(db):
+                for email in sorted(set(emails)):lock(db,camp['cid'],email)
+                return _add_send(db,campid,emails,txntag,funnel_run_id=funnel_run_id,scoped_funnel=scoped_funnel)
+    return _add_send(db,campid,emails,txntag,funnel_run_id=funnel_run_id,scoped_funnel=scoped_funnel)
+
+
+def _add_send(db: DB, campid: str, emails: List[str], txntag: str | None = None, *, funnel_run_id: str | None = None, scoped_funnel: bool = False) -> None:
     webhook_msgs = []
 
     ts = datetime.utcnow().isoformat() + "Z"
@@ -438,7 +452,10 @@ def add_send(db: DB, campid: str, emails: List[str], txntag: str | None = None) 
                 }
             )
     else:
-        camp, is_msg = load_campaign_or_message(db, campid)
+        if scoped_funnel:
+            camp=json_obj(db.row('select id,cid,data from messages where id=%s',campid));is_msg=True
+        else:
+            camp, is_msg = load_campaign_or_message(db, campid)
 
         if camp is None:
             return
@@ -471,6 +488,12 @@ def add_send(db: DB, campid: str, emails: List[str], txntag: str | None = None) 
                     if i == 0:
                         m["who"] = "all"
 
+        if is_msg:
+            from ..funnel_participation import callback_allowed,suppress_unscoped_callback
+            if suppress_unscoped_callback.get() and not scoped_funnel:return
+            emails=[email for email in emails if callback_allowed(db,cid,camp.get('funnel'),email,
+                run_id=funnel_run_id if scoped_funnel else None)]
+
         contactids = list(
             db.execute(
                 f"""select email, contact_id from contacts."contacts_{cid}" where email = any(%s)""",
@@ -479,7 +502,7 @@ def add_send(db: DB, campid: str, emails: List[str], txntag: str | None = None) 
         )
 
         for email, contact_id in contactids:
-            inserted = db.execute(
+            inserted = db.single(
                 f"""
                 insert into contacts."contact_send_logs_{cid}" (contact_id, campid) values (%s, %s) on conflict (contact_id, campid) do nothing returning contact_id
             """,
@@ -487,7 +510,7 @@ def add_send(db: DB, campid: str, emails: List[str], txntag: str | None = None) 
                 camp["id"],
             )
 
-            if inserted:
+            if inserted or scoped_funnel:
                 msg: JsonObj = {
                     "type": "send",
                     "source": {},
@@ -501,16 +524,16 @@ def add_send(db: DB, campid: str, emails: List[str], txntag: str | None = None) 
                 webhook_msgs.append(msg)
 
             if (
-                inserted
+                (inserted or scoped_funnel)
                 and funnel is not None
                 and funnel.get("active")
                 and len(funnel["messages"]) > 0
             ):
-                currindex = -1
-                for m in funnel["messages"]:
-                    currindex += 1
-                    if m["id"] == campid:
-                        break
+                currindex = next((i for i,m in enumerate(funnel['messages']) if m['id']==campid),-1)
+                active_messages=[m for i,m in enumerate(funnel['messages']) if i==0 or not m.get('unpublished')]
+                if active_messages and active_messages[-1]['id']==campid:
+                    from ..funnel_participation import complete_run
+                    complete_run(db,cid,funnel['id'],email,funnel_run_id if scoped_funnel else None)
                 while currindex >= 0 and currindex < len(funnel["messages"]) - 1:
                     if funnel["messages"][currindex + 1].get("unpublished"):
                         currindex += 1
@@ -713,6 +736,10 @@ def remove_tag(
     automation_trigger_strict: bool = False,
 ) -> bool:
     exit_required = matching_exit_rule_exists(db, cid, "tags", tag)
+    # Acquire the funnel/recipient boundary before deleting the membership row;
+    # late delivery callbacks use the same order and cannot tag after removal.
+    from ..funnel_participation import tag_removed
+    tag_removed(db,cid,email,tag,contact_id)
     is_del = db.execute(
         f"""delete from contacts."contact_values_{cid}"
                             where contact_id = %s and type = 'tag' and value = %s""",
@@ -754,7 +781,9 @@ def remove_tag(
 
 
 def erase(db: DB, cid: str, emails: List[str], unsublog: bool = False) -> None:
-    with db.transaction():
+    with db.transaction() if db.conn.autocommit else nullcontext():
+        from ..funnel_participation import deleted
+        deleted(db,cid,emails)
         listemails = {
             listid: emaillist
             for listid, emaillist in db.execute(
@@ -869,6 +898,17 @@ def erase(db: DB, cid: str, emails: List[str], unsublog: bool = False) -> None:
                     complained=unsublogs.complained or excluded.complained,
                     bounced=unsublogs.bounced or excluded.bounced""",
                     cid,address,retained_ids[address],unsubscribed,complained,bounced)
+
+
+
+def _erase_profiles_where(db: DB, cid: str, condition: str, *params: Any) -> None:
+    """Cancel the exact deletion cohort before dropping recipient identities."""
+    from ..funnel_participation import deleted,transaction
+    with transaction(db):
+        emails=[row[0] for row in db.execute(f'select c.email from contacts."contacts_{cid}" c where '+condition,*params)]
+        if not emails:return
+        deleted(db,cid,emails)
+        db.execute(f'delete from contacts."contacts_{cid}" c where c.email=any(%s) and ('+condition+')',emails,*params)
 
 
 def clear_unsublogs(db: DB, cid: str, emails: List[str]) -> None:
@@ -1325,7 +1365,9 @@ def _update_contact_event(db: DB, cid: str, upd: JsonObj) -> None:
                             currindex = ind
                             break
                         ind += 1
-                    if currindex is not None and currindex < len(fun["messages"]) - 1:
+                    from ..funnel_participation import callback_allowed
+                    if (currindex is not None and currindex < len(fun["messages"]) - 1
+                            and callback_allowed(db,cid,fid,fn.email,engagement=True,message_id=fn.campid)):
                         who = fun["messages"][currindex + 1]["who"]
                         if (
                             who == "clicklast" and fn.prop == "Clicked"
@@ -1456,14 +1498,10 @@ def erase_domains_bucket(
                 )
             db.execute("delete from alltags where count <= 0 and cid = %s", cid)
 
-            db.execute(
-                f"""
-                delete from contacts."contacts_{cid}" c
-                where ({hashlimit} = 1 or mod(c.contact_id, {hashlimit}) = %s)
+            _erase_profiles_where(db, cid, f"""({hashlimit} = 1 or mod(c.contact_id, {hashlimit}) = %s)
                 and (
                     {domain_or_expr}
-                )
-            """,
+                )""",
                 hashval,
                 *domain_params,
             )
@@ -1646,10 +1684,7 @@ def remove_list_contacts(db: DB, cid: str, listid: str, emails: List[str]) -> in
             )
         db.execute("delete from alltags where count <= 0 and cid = %s", cid)
 
-        db.execute(
-            f"""
-            delete from contacts."contacts_{cid}" c
-            where c.email = any(%s)
+        _erase_profiles_where(db, cid, f"""c.email = any(%s)
             and not exists (
                 select true
                 from contacts."contact_lists_{cid}" l
@@ -1659,10 +1694,9 @@ def remove_list_contacts(db: DB, cid: str, listid: str, emails: List[str]) -> in
                 select true
                 from contacts."contact_supplists_{cid}" l
                 where l.contact_id = c.contact_id
-            )
-        """,
+            )""",
             emails,
-        )
+            )
 
         for domain, count in domaincounts.items():
             db.execute(
@@ -1776,10 +1810,7 @@ def remove_list_domains_bucket(
                 )
             db.execute("delete from alltags where count <= 0 and cid = %s", cid)
 
-            db.execute(
-                f"""
-                    delete from contacts."contacts_{cid}" c
-                    where ({hashlimit} = 1 or mod(c.contact_id, {hashlimit}) = %s)
+            _erase_profiles_where(db, cid, f"""({hashlimit} = 1 or mod(c.contact_id, {hashlimit}) = %s)
                     and not exists (
                         select true
                         from contacts."contact_lists_{cid}" l
@@ -1791,8 +1822,7 @@ def remove_list_domains_bucket(
                         from contacts."contact_supplists_{cid}" l
                         where l.contact_id = c.contact_id
                         and ({hashlimit} = 1 or mod(l.contact_id, {hashlimit}) = %s)
-                    )
-                    """,
+                    )""",
                 hashval,
                 hashval,
                 hashval,
@@ -2556,28 +2586,35 @@ def bulktag(db: DB, cid: str, segment: JsonObj, tags: List[str]) -> None:
 def remove_tag_all_bucket(cid: str, hashval: int, hashlimit: int, tag: str) -> None:
     with open_db() as db:
         try:
-            webhook_count = db.single(
-                "select count(id) from resthooks where cid = %s and data->>'event' = 'tag_remove'",
-                cid,
-            )
-            webhook_msgs = []
+            with db.transaction():
+                from ..funnel_participation import tag_removed
+                targets=list(db.execute(f"""select c.email,c.contact_id from contacts."contacts_{cid}" c
+                    join contacts."contact_values_{cid}" v using(contact_id)
+                    where v.type='tag' and v.value=%s and ({hashlimit}=1 or mod(c.contact_id,{hashlimit})=%s)
+                    order by c.email""",tag,hashval))
+                for email,contact_id in targets:tag_removed(db,cid,email,tag,contact_id)
+                webhook_count = db.single(
+                    "select count(id) from resthooks where cid = %s and data->>'event' = 'tag_remove'",
+                    cid,
+                )
+                webhook_msgs = []
 
-            changed = execute_exit_rule_change(db, cid, "tags", tag, "tag_removed",
-                f"""delete from contacts."contact_values_{cid}"
-                    where type = 'tag' and value = %s
-                    and ({hashlimit} = 1 or mod(contact_id, {hashlimit}) = %s)
-                    returning contact_id""", tag, hashval)
-            if webhook_count and changed:
-                for (email,) in db.execute(
-                    f'select email from contacts."contacts_{cid}" where contact_id=any(%s)',
-                    [row[0] for row in changed]).fetchall():
-                    webhook_msgs.append({
-                        "type": "tag_remove", "tag": tag, "email": email,
-                        "timestamp": datetime.utcnow().isoformat() + "Z",
-                    })
+                changed = execute_exit_rule_change(db, cid, "tags", tag, "tag_removed",
+                    f"""delete from contacts."contact_values_{cid}"
+                        where type = 'tag' and value = %s
+                        and ({hashlimit} = 1 or mod(contact_id, {hashlimit}) = %s)
+                        returning contact_id""", tag, hashval)
+                if webhook_count and changed:
+                    for (email,) in db.execute(
+                        f'select email from contacts."contacts_{cid}" where contact_id=any(%s)',
+                        [row[0] for row in changed]).fetchall():
+                        webhook_msgs.append({
+                            "type": "tag_remove", "tag": tag, "email": email,
+                            "timestamp": datetime.utcnow().isoformat() + "Z",
+                        })
 
-            if len(webhook_msgs):
-                send_webhooks(db, cid, webhook_msgs)
+                if len(webhook_msgs):
+                    send_webhooks(db, cid, webhook_msgs)
         except:
             log.exception("error")
 

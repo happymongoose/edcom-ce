@@ -25,7 +25,7 @@ export function uniqueNode(nodes, id) {
   return matches[0];
 }
 
-export function insertOnPath(nodes, location, type, create) {
+export function insertOnPath(nodes, location, type, create, continuationChoice) {
   const result = nodes.slice();
   const ids = new Set(nodes.map(node => node.id));
   if (ids.size !== nodes.length) throw new Error('Duplicate step IDs must be repaired in Edit list first.');
@@ -84,7 +84,39 @@ export function insertOnPath(nodes, location, type, create) {
       result.splice(index + 1, 0, added);
     }
   }
-  if (isBranch(added) && added.type !== 'split_traffic' && continuation && continuation.type === 'exit') {
+  let removed = [], preserved = [];
+  if (isBranch(added) && continuationChoice && continuation) {
+    const fields = targetFields(added);
+    if (continuationChoice !== 'delete' && !fields.includes(continuationChoice)) throw new Error('Choose a branch for the existing steps.');
+    if (continuationChoice === 'delete') {
+      const originalEdges = node => fallsThrough(node) ? (nodes[nodes.indexOf(node) + 1] ? [nodes[nodes.indexOf(node) + 1].id] : []) : targetFields(node).map(field => node[field]);
+      const reach = seeds => {
+        const found = new Set(), todo = seeds.slice();
+        while (todo.length) {
+          const id = todo.pop();if (found.has(id)) continue;
+          const node = nodes.find(item => item.id === id);if (!node) continue;
+          found.add(id);todo.push(...originalEdges(node));
+        }
+        return found;
+      };
+      const candidates = reach([continuation.id]), external = [];
+      result.filter(node => node.id !== added.id && !candidates.has(node.id)).forEach(node => {
+        const targets = fallsThrough(node) ? (result[result.indexOf(node) + 1] ? [result[result.indexOf(node) + 1].id] : []) : targetFields(node).map(field => node[field]);
+        targets.forEach(id => {if (candidates.has(id)) external.push(id);});
+      });
+      const protectedIds = reach(external);
+      removed = nodes.filter(node => candidates.has(node.id) && !protectedIds.has(node.id));
+      preserved = nodes.filter(node => candidates.has(node.id) && protectedIds.has(node.id));
+      const removedIds = new Set(removed.map(node => node.id));
+      for (let i = result.length - 1; i >= 0; i -= 1) if (removedIds.has(result[i].id)) result.splice(i, 1);
+    }
+    const ends = [];
+    fields.forEach(field => {
+      if (field === continuationChoice) added[field] = continuation.id;
+      else {const end = make('exit');added[field] = end.id;ends.push(end);}
+    });
+    result.splice(result.indexOf(added) + 1, 0, ...ends);
+  } else if (isBranch(added) && added.type !== 'split_traffic' && continuation && continuation.type === 'exit') {
     // An existing terminal is already a path boundary: retain its stable ID
     // for Yes and create a separate No terminal, rather than routing through
     // generated Go tos which hide the continuation from the tree preview.
@@ -107,7 +139,7 @@ export function insertOnPath(nodes, location, type, create) {
     result.splice(result.indexOf(added) + 1, 0, continuation);
   }
   if (added.type === 'go_to') added.target_node_id = continuation.id;
-  return {nodes: result, id: added.id, routing};
+  return {nodes: result, id: added.id, routing, continuation, removed, preserved};
 }
 
 export function removeStep(nodes, id, replacement, create) {

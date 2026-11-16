@@ -119,6 +119,7 @@ class TestAutomationNotifications(unittest.TestCase):
             send_backend_mail(*args[:2],{'cid':self.cid},*args[3:],untracked_recipient=True)
 
     def test_native_transport_feedback_is_owned_replay_safe_and_not_contact_engagement(self):
+        unsubs_before=self.db.single('select count(*) from unsublogs where cid=%s',self.cid)
         self.db.set_cid(None);route=self.f.create_policy_sink_route();self.f.assign_company_routes([route]);self.db.set_cid(self.cid)
         sink_id=self.f.created_sink_ids[-1];sink=self.db.row('select cid,data from sinks where id=%s',sink_id)
         source=self.workflow();email,enrol=self.p.enrol(source)
@@ -133,7 +134,7 @@ class TestAutomationNotifications(unittest.TestCase):
         self.assertFalse(self.db.single('select count(*) from automation_email_events where cid=%s',self.cid))
         bad=copy.deepcopy(doc);bad['batch_id']='b'*32;bad['events'][0].update(t='hard',e=email)
         rejected=self.f.simulate_post('/api/events/'+sink_id,json=bad);self.assertEqual(rejected.status_code,202,rejected.text);self.assertEqual(rejected.json['status'],'held')
-        self.assertFalse(self.db.single('select count(*) from unsublogs where cid=%s',self.cid))
+        self.assertEqual(self.db.single('select count(*) from unsublogs where cid=%s',self.cid),unsubs_before)
         self.db.execute('delete from native_feedback_events where sink_id=%s',sink_id);self.db.execute('delete from native_feedback_batches where sink_id=%s',sink_id)
         self.db.execute('delete from hourstats where campid=%s',rid)
     def test_notification_feedback_rejects_foreign_provider_and_preserves_delivered_state(self):

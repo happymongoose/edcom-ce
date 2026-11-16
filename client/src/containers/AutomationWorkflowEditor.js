@@ -595,7 +595,7 @@ function automationWorkflowPreviewReferenceBlock(workflowNodes, nodeId, label) {
   return {
     kind: 'reference',
     target: automationPreviewTarget(workflowNodes, nodeId),
-    label: label || 'Continues at',
+    label: label || 'Go to',
   };
 }
 
@@ -645,7 +645,7 @@ function automationWorkflowPreviewPath(workflowNodes, startId, options, visited,
     }
 
     if (currentVisited[nodeId] || opts.rendered.has(nodeId)) {
-      blocks.push(automationWorkflowPreviewReferenceBlock(workflowNodes, nodeId, 'Continues at'));
+      blocks.push(automationWorkflowPreviewReferenceBlock(workflowNodes, nodeId, 'Go to'));
       return blocks;
     }
 
@@ -715,7 +715,7 @@ export function automationWorkflowPreviewFlow(nodes, options) {
     }
 
     if (visited[nodeId]) {
-      main.push(automationWorkflowPreviewReferenceBlock(workflowNodes, nodeId, 'Continues at'));
+      main.push(automationWorkflowPreviewReferenceBlock(workflowNodes, nodeId, 'Go to'));
       break;
     }
 
@@ -2050,18 +2050,35 @@ class AutomationWorkflowEditor extends Component {
         });
         return;
       }
-      this.setState({structureEdit: {...edit, ...added, sourceId: edit.id, selected: true}, structureEditError: ''});
+      this.setState({structureEdit: {...edit, ...added, sourceId: edit.id, selected: true,
+        continuationRequired: automationBranchNode(event.target.value) && !!added.continuation, branchChoice: '', deletionConfirmed: false}, structureEditError: ''});
     } catch (error) {
       this.setState({structureEditError: error.message});
     }
   }
 
+  chooseInsertedBranch = event => {
+    const edit = this.state.structureEdit, choice = event.target.value;
+    if (!choice) {this.setState({structureEdit: {...edit, branchChoice: '', deletionConfirmed: false}});return;}
+    try {
+      const selected = uniqueNode(edit.nodes, edit.id);let first = true;
+      const plan = insertOnPath(edit.original, {id: edit.sourceId, field: edit.field}, selected.type, type => {
+        if (first) {first = false;return {...selected};}
+        return createAutomationNode(type, {emails: this.props.emails, lists: this.props.lists});
+      }, choice);
+      this.setState({structureEdit: {...edit, ...plan, branchChoice: choice, deletionConfirmed: false}, structureEditError: ''});
+    } catch (error) {this.setState({structureEditError: error.message});}
+  };
+
   structureFieldError(edit) {
     if (edit.mode === 'delete') return automationBranchNode(uniqueNode(edit.original, edit.id).type) && !edit.deletePlan ? 'Choose which paths to keep.' : '';
     if (edit.mode === 'move') return !edit.moveScope ? 'Choose which steps to move.' : !this.moveContactNodes(edit).length || edit.contactAction ? '' : 'Choose what happens to contacts at the affected steps when published.';
+    if (edit.continuationRequired && (!edit.branchChoice || (edit.branchChoice === 'delete' && !edit.deletionConfirmed))) return 'Choose what happens to the existing steps and confirm any deletion.';
     if (edit.mode === 'add' && !edit.selected) return 'Choose a step type.';
     const node = edit.nodes.find(item => item.id === edit.id);
     if (!node || !(node.label || '').trim()) return 'Enter a step label.';
+    if (edit.continuationRequired && edit.branchChoice !== 'delete' &&
+        (!targetFields(node).includes(edit.branchChoice) || node[edit.branchChoice] !== edit.continuation.id)) return 'Choose a current branch for the existing steps.';
     const providerError=providerFieldError(node);if(providerError)return providerError;
     if (node.type === 'split_traffic') {
       if (![2,3].includes(node.path_count)) return 'Choose two or three paths.';
@@ -2218,8 +2235,22 @@ class AutomationWorkflowEditor extends Component {
           <p className="help-block">Nothing changes live until publication. This choice applies to everyone at this step then, even if the count changes. Following preserves wait progress and pause state. Moving again asks you to choose again.</p>
           {!(this.props.publishedNodes || []).some(item => item.id === edit.id) && <p className="help-block">This draft-only step has no live contacts.</p>}
         </div>}
+        {edit.continuationRequired && <div className="form-group">
+          <label htmlFor="insert-branch-continuation">Add nodes below to which branch, or delete them?</label>
+          <FormControl componentClass="select" id="insert-branch-continuation" value={edit.branchChoice} onChange={this.chooseInsertedBranch}>
+            <option value="">Choose an option</option>
+            {automationBranchLanes(node).map(lane => <option key={lane.field} value={lane.field}>{lane.label} branch</option>)}
+            <optgroup label="Delete"><option value="delete">Delete nodes below</option></optgroup>
+          </FormControl>
+          {edit.branchChoice === 'delete' && <div style={{marginTop:16}}>
+            <p>{edit.removed.length} following steps will be removed from the draft:</p>
+            <ul>{edit.removed.map(item => <li key={item.id}>{item.label}</li>)}</ul>
+            {edit.preserved.length > 0 && <p>{edit.preserved.length} shared steps stay because other paths use them.</p>}
+            {!edit.deletionConfirmed ? <Button bsStyle="danger" onClick={() => this.setState({structureEdit:{...edit,deletionConfirmed:true}})}>Confirm deletion of these steps</Button> : <p>Deletion confirmed. Save step to apply it to the draft.</p>}
+          </div>}
+        </div>}
         {edit.selected && automationBranchNode(node.type) && <p className="help-block">
-          New paths end independently. An existing non-ending continuation is preserved through Go to steps. Use Edit list to inspect target references.
+          {edit.continuationRequired ? 'Existing steps continue on the chosen branch; other branches end separately. Shared steps used elsewhere are kept.' : 'New paths end independently. Use Edit list to inspect target references.'}
         </p>}
         {(edit.mode === 'edit' || edit.selected) && <AutomationWorkflowEditor
           {...this.props} nodes={edit.nodes} configurationOnly={edit.id}
@@ -2521,11 +2552,11 @@ class AutomationWorkflowEditor extends Component {
             borderRadius: '4px',
             background: target.missing ? '#f8eeee' : '#f6f8fb',
             color: target.missing ? '#a94442' : '#334155',
-            border: (isGoTo && !target.missing ? '1px dashed #d79a25' : '1px solid ' + (target.missing ? '#ebcccc' : '#dfe5ef')),
+            border: (isGoTo && !target.missing ? '1px solid #d79a25' : '1px solid ' + (target.missing ? '#ebcccc' : '#dfe5ef')),
             fontSize: '13px',
           }}
         >
-          {isGoTo && !target.missing ? 'Go to Step ' + target.step : target.label + (target.type_label ? ' (' + target.type_label + ')' : '')}
+          {isGoTo && !target.missing ? 'Go to step ' + target.step : target.label + (target.type_label ? ' (' + target.type_label + ')' : '')}
         </span>
         {
           isBranch && !target.missing ?
@@ -2550,7 +2581,7 @@ class AutomationWorkflowEditor extends Component {
             padding: '10px 12px',
             borderRadius: '6px',
             background: '#fffaf0',
-            border: '1px dashed #d79a25',
+            border: '1px solid #d79a25',
             color: '#8a5a00',
             fontSize: '13px',
             fontWeight: 600,
@@ -2634,7 +2665,7 @@ class AutomationWorkflowEditor extends Component {
             padding: '12px',
             borderRadius: '6px',
             background: '#fffaf0',
-            border: '1px dashed #d79a25',
+            border: '1px solid #d79a25',
           }}
         >
           <div className="text-muted" style={{fontSize: '11px', textTransform: 'uppercase', marginBottom: '6px'}}>
@@ -2815,9 +2846,9 @@ class AutomationWorkflowEditor extends Component {
   renderPreviewReferenceBlock(block) {
     const target = block.target || {};
     return (
-      <div
+      <div data-preview-reference-target={target.id || undefined} tabIndex={0}
         style={{
-          border: '1px dashed #d79a25',
+          border: '1px solid #d79a25',
           borderRadius: '6px',
           background: block.warning ? '#fffafa' : '#fffaf0',
           color: block.warning ? '#a94442' : '#8a5a00',
@@ -2825,7 +2856,7 @@ class AutomationWorkflowEditor extends Component {
           fontWeight: 600,
         }}
       >
-        {block.label || 'Continues at'} {target.label}{target.type_label ? ' (' + target.type_label + ')' : ''}
+        {block.label || 'Go to'} {(target.label || '').replace(/^Step /, 'step ')}{target.type_label ? ' (' + target.type_label + ')' : ''}
         {target.id && !target.missing && <Button bsSize="xsmall" style={{marginLeft: 8}}
           onClick={() => this.jumpToPreviewStep(target.id)}>Show step</Button>}
       </div>

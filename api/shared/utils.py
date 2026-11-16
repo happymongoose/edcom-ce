@@ -274,7 +274,7 @@ def insert_funnel_tag(
     funnelcounts: Dict[str, int],
 ) -> None:
     for funnel in funnels.get(tag, ()):
-        insert_funnel(db, cid, email, funnel, 0, funnelcounts)
+        insert_funnel(db, cid, email, funnel, 0, funnelcounts, fresh_entry=True)
 
 
 def funnel_next_time(m: JsonObj) -> datetime:
@@ -321,40 +321,10 @@ def insert_funnel(
     funnel: JsonObj,
     index: int,
     funnelcounts: Dict[str, int] | None,
+    *, fresh_entry: bool = False,
 ) -> None:
-    if not funnel.get("multiple", False):
-        # make sure they werent sent this message already
-        if db.single(
-            "select count(id) from funnelqueue where email = %s and messageid = %s",
-            email,
-            funnel["messages"][index]["id"],
-        ):
-            return
-    else:
-        # make sure they arent about to be sent this message already
-        if db.single(
-            "select count(id) from funnelqueue where email = %s and messageid = %s and not sent",
-            email,
-            funnel["messages"][index]["id"],
-        ):
-            return
-
-    # figure out when to send it
-    ts = funnel_next_time(funnel["messages"][index])
-
-    domain = email.split("@")[1]
-
-    db.execute(
-        "insert into funnelqueue (email, rawhash, messageid, domain, ts, cid) values (%s, %s, %s, %s, %s, %s)",
-        email,
-        get_contact_id(db, cid, email),
-        funnel["messages"][index]["id"],
-        domain,
-        ts,
-        cid,
-    )
-    if funnelcounts is not None:
-        funnelcounts[funnel["id"]] = funnelcounts.get(funnel["id"], 0) + 1
+    from ..funnel_participation import enqueue
+    enqueue(db,cid,email,funnel,index,funnelcounts,fresh_entry=fresh_entry)
 
 
 def incr_funnel_counts(db: DB, funnelcounts: Dict[str, int]) -> None:

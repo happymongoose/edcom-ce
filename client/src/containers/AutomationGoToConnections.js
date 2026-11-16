@@ -30,7 +30,7 @@ export default class AutomationGoToConnections extends Component {
 
   anchor = element => {
     while (element && element !== this.root) {
-      if (element.getAttribute && element.hasAttribute('data-preview-node-id')) return element;
+      if (element.getAttribute && (element.hasAttribute('data-preview-node-id') || element.hasAttribute('data-preview-reference-target'))) return element;
       element = element.parentElement;
     }
     return null;
@@ -39,7 +39,7 @@ export default class AutomationGoToConnections extends Component {
     const anchor = this.anchor(event.target);
     const node = anchor && this.props.nodes.find(item => item.id === anchor.getAttribute('data-preview-node-id'));
     // Keep the connection visible while moving to an off-screen destination.
-    if (node && node.type === 'go_to') {
+    if (anchor && (anchor.hasAttribute('data-preview-reference-target') || (node && node.type === 'go_to'))) {
       this.source = anchor;
       this.schedule();
     }
@@ -49,7 +49,7 @@ export default class AutomationGoToConnections extends Component {
   dismissOnClick = event => {
     const anchor = this.root.contains(event.target) && this.anchor(event.target);
     const node = anchor && this.props.nodes.find(item => item.id === anchor.getAttribute('data-preview-node-id'));
-    if (!node || node.type !== 'go_to') this.dismiss();
+    if (!anchor || (!anchor.hasAttribute('data-preview-reference-target') && (!node || node.type !== 'go_to'))) this.dismiss();
   }
   schedule = () => {
     if (!window.requestAnimationFrame) {this.measure(); return;}
@@ -67,7 +67,8 @@ export default class AutomationGoToConnections extends Component {
     if (!this.props.disabled && this.source && this.root.contains(this.source)) {
       const sourceId = this.source.getAttribute('data-preview-node-id');
       const sources = this.props.nodes.filter(node => node.id === sourceId);
-      const node = sources.length === 1 && sources[0];
+      const reference = this.source.getAttribute('data-preview-reference-target');
+      const node = reference ? {target_node_id: reference} : sources.length === 1 && sources[0];
       const targets = node ? this.props.nodes.filter(item => item.id === node.target_node_id) : [];
       const destination = targets.length === 1 && Array.from(this.root.querySelectorAll('[data-preview-node-id]'))
         .find(element => element !== this.source && element.getAttribute('data-preview-node-id') === node.target_node_id);

@@ -8,6 +8,7 @@ const nodes = [{id: 'go', type: 'go_to', target_node_id: 'target'}, {id: 'target
 const render = (data = nodes, disabled = false, scale = 1) => {
   component = ReactDOM.render(<AutomationGoToConnections nodes={data} disabled={disabled} scale={scale}>
     <div data-preview-node-id="go"><button>Go to</button></div>
+    <div data-preview-reference-target="target" tabIndex={0}>Go to step 2</div>
     <div data-preview-node-id="other">Same label</div>
     <div data-preview-node-id="target">Same label</div>
     <div data-preview-node-id="target">Shared occurrence</div>
@@ -64,4 +65,15 @@ it('remeasures backwards/cross-branch destinations and clears missing or ambiguo
   expect(container.querySelector('svg')).toBe(null);
   render(nodes, true); component.measure();
   expect(container.querySelector('.automation-jump-destination')).toBe(null);
+});
+
+
+it('traces solid shared-path references on hover and keyboard focus',()=>{
+  render();const ref=container.querySelector('[data-preview-reference-target]');
+  ref.getBoundingClientRect=()=>({right:300,top:50,width:200,height:50});
+  TestUtils.Simulate.mouseOver(ref);component.measure();
+  expect(container.querySelector('svg')).not.toBe(null);
+  expect(container.querySelector('.automation-jump-destination').getAttribute('data-preview-node-id')).toBe('target');
+  component.dismiss();component.measure();TestUtils.Simulate.focus(ref);component.measure();
+  expect(container.querySelector('svg')).not.toBe(null);
 });

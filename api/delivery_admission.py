@@ -3,6 +3,7 @@
 An admission commits before network handoff and is the explicit irreversible
 dispatch boundary. Unresolved admissions cannot expire into an automatic resend.
 """
+from contextlib import nullcontext
 import hashlib
 import hmac
 import re
@@ -86,19 +87,24 @@ class Admission:
             sink=authenticate(db,sink_id,doc)
             if not db.single("select to_regclass('delivery_admissions')"):
                 raise falcon.HTTPServiceUnavailable(title='Delivery admission migration required')
-            cid=doc.get('test_owner') if doc['send_id']=='test' else owner(db,doc['send_id'])
+            email=doc['recipient'].strip().lower()
+            bound=db.single('select cid from funnel_dispatches where batch_id=%s and email=%s and message_id=%s',doc['delivery_id'],email,doc['send_id']) if doc['send_id']!='test' else None
+            cid=doc.get('test_owner') if doc['send_id']=='test' else bound or owner(db,doc['send_id'])
             parent=db.single('select cid from companies where id=%s',cid) if cid else None
             if not cid or sink['cid'] not in (cid,parent):
                 raise falcon.HTTPForbidden(title='Delivery owner mismatch')
             email=doc['recipient'].strip().lower()
             with db.transaction():
+                from .shared.contacts import lock_exit_rule_changes
+                lock_exit_rule_changes(db,cid)
                 recipient_lock(db,cid,email)
                 existing=db.row("""select cid,send_id,delivery_id,email,status
                     from delivery_admissions where sink_id=%s and attempt_id=%s for update""",
                     sink_id,doc['attempt_id'])
                 if existing and existing[:4]!=(cid,doc['send_id'],doc['delivery_id'],email):
                     raise falcon.HTTPConflict(title='Attempt identity conflicts with stored delivery')
-                reason=blocked(db,cid,email)
+                from .funnel_participation import dispatch_block
+                reason=blocked(db,cid,email) or dispatch_block(db,cid,doc['send_id'],email,doc['delivery_id'])
                 if existing:
                     result={'allowed':False,'reason':'already_sent' if existing[4]=='sent' else 'prior_outcome_unknown'}
                 elif reason:
@@ -145,15 +151,16 @@ class Admission:
 
 
 def finish(db,sink_id,attempt_id,outcome):
-    with db.transaction():
-        row=db.row("""select status from delivery_admissions
-            where sink_id=%s and attempt_id=%s for update""",sink_id,attempt_id)
-        if not row:
-            raise falcon.HTTPNotFound(title='Admission not found')
+    with db.transaction() if db.conn.autocommit else nullcontext():
+        identity=db.row('select cid,send_id,delivery_id,email from delivery_admissions where sink_id=%s and attempt_id=%s',sink_id,attempt_id)
+        if not identity:raise falcon.HTTPNotFound(title='Admission not found')
+        from .funnel_participation import lock,delivered
+        lock(db,identity[0],identity[3])
+        row=db.row("select status from delivery_admissions where sink_id=%s and attempt_id=%s for update",sink_id,attempt_id)
         if row[0] not in ('admitted',outcome):
             raise falcon.HTTPConflict(title='Conflicting admission outcome')
-        db.execute("""update delivery_admissions set status=%s,updated_at=now()
-            where sink_id=%s and attempt_id=%s""",outcome,sink_id,attempt_id)
+        db.execute("update delivery_admissions set status=%s,updated_at=now() where sink_id=%s and attempt_id=%s",outcome,sink_id,attempt_id)
+        if outcome=='sent' and row[0]!='sent':delivered(db,identity[0],identity[1],identity[3],identity[2])
 
 
 class FinishAdmission:

@@ -651,8 +651,15 @@ def write_list(
             taglist = list(set([fix_tag(tag) for tag in addtags if fix_tag(tag)]))
             taglist.extend(set(["-" + fix_tag(tag) for tag in remtags if fix_tag(tag)]))
 
+            from .funnel_participation import callback_allowed,transaction,lock
             if len(taglist):
-                contacts.update_tags(db, campcid, [email], taglist, webhook_msgs)
+                if is_camp:
+                    contacts.update_tags(db, campcid, [email], taglist, webhook_msgs)
+                else:
+                    with transaction(db):
+                        lock(db,campcid,email)
+                        if callback_allowed(db,campcid,camp.get('funnel'),email,engagement=True,message_id=c):
+                            contacts.update_tags(db,campcid,[email],taglist,webhook_msgs)
 
         prop = campprops[ct]
         if is_camp:

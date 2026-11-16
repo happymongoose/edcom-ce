@@ -122,7 +122,7 @@ func transportFixture(t *testing.T, mode string) (*smtp.Client, *smtpCapture) {
 }
 
 func TestActualSMTPHandoffHonoursAdmissionAndRetainsUnknown(t *testing.T) {
-	for _, mode := range []string{"success", "blocked", "api-down", "expired", "ambiguous", "rcpt-reject", "data-reject", "finish-down"} {
+	for _, mode := range []string{"success", "blocked", "funnel-cancelled", "api-down", "expired", "ambiguous", "rcpt-reject", "data-reject", "finish-down"} {
 		t.Run(mode, func(t *testing.T) {
 			feedbackFixture(t)
 			mainSender.MTAs = map[string]*MTA{"fixture-settings": {}}
@@ -173,7 +173,11 @@ func TestActualSMTPHandoffHonoursAdmissionAndRetainsUnknown(t *testing.T) {
 					valid = 1
 					time.Sleep(4 * time.Millisecond)
 				}
-				json.NewEncoder(w).Encode(map[string]interface{}{"allowed": mode != "blocked", "attempt_id": doc["attempt_id"], "valid_for_ms": valid, "reason": "unsubscribed"})
+				reason := "unsubscribed"
+				if mode == "funnel-cancelled" {
+					reason = "funnel_cancelled"
+				}
+				json.NewEncoder(w).Encode(map[string]interface{}{"allowed": mode != "blocked" && mode != "funnel-cancelled", "attempt_id": doc["attempt_id"], "valid_for_ms": valid, "reason": reason})
 			}))
 			defer server.Close()
 			config.UpstreamURL = server.URL
@@ -191,7 +195,10 @@ func TestActualSMTPHandoffHonoursAdmissionAndRetainsUnknown(t *testing.T) {
 					hasMail = true
 				}
 			}
-			denied := mode == "blocked" || mode == "api-down" || mode == "expired"
+			if mode == "funnel-cancelled" && result.retry {
+				t.Fatal("Cancelled funnel recipient must be retired without retry")
+			}
+			denied := mode == "blocked" || mode == "funnel-cancelled" || mode == "api-down" || mode == "expired"
 			if hasMail == denied {
 				t.Fatalf("unexpected SMTP handoff in %s: %v", mode, commands)
 			}

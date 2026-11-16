@@ -474,6 +474,30 @@ class TestAutomationPublishMigration(test_base.TestBase):
         }}})
         return {"request_id": shortuuid.uuid(), "review": self.user_get(self.path(a) + "/publish-impact")["review"], "resolutions": {}}
 
+    def test_inserted_condition_keeps_existing_contacts_on_the_chosen_downstream_path(self):
+        for field in ('yes_node_id','no_node_id'):
+            a=self.create();eid=self.add_enrolment(a,status='waiting',wait={'remaining_seconds':73})
+            before=self.state(eid)
+            node={'id':'new_condition','type':'if_has_tag','label':'New choice','draft_tag':'fixture',
+                  field:'old_a',('no_node_id' if field=='yes_node_id' else 'yes_node_id'):'new_end'}
+            self.user_patch(self.path(a),json={'draft':{'nodes':[node,{'id':'new_end','type':'exit','label':'Other path'}]+self.nodes()}})
+            impact=self.user_get(self.path(a)+'/publish-impact');self.assertEqual(impact['blockers'],[])
+            result=self.committed(a,{'request_id':shortuuid.uuid(),'review':impact['review'],'resolutions':{}})
+            self.assertEqual(result['published']['nodes'][0][field],'old_a');self.assertEqual(self.state(eid),before)
+
+    def test_deleting_the_continuation_below_a_new_split_requires_occupied_node_resolution(self):
+        a=self.create();eid=self.add_enrolment(a,status='waiting')
+        nodes=[{'id':'split','type':'split_traffic','label':'New split','path_count':2,'path_a_node_id':'a_end','path_b_node_id':'b_end'},
+               {'id':'a_end','type':'exit','label':'A ending'},{'id':'b_end','type':'exit','label':'B ending'}]
+        self.user_patch(self.path(a),json={'draft':{'nodes':nodes}})
+        impact=self.user_get(self.path(a)+'/publish-impact')
+        request={'request_id':shortuuid.uuid(),'review':impact['review'],'resolutions':{}}
+        self.assert_refused(a,request)
+        self.db.execute("update automation_enrolments set data=data||%s where id=%s",{'status':'exited'},eid)
+        impact=self.user_get(self.path(a)+'/publish-impact');self.assertEqual(impact['blockers'],[])
+        request.update(request_id=shortuuid.uuid(),review=impact['review'])
+        result=self.committed(a,request);self.assertEqual(result['published']['nodes'],nodes)
+
     def test_empty_stale_moves_do_not_block_or_rewrite_exited_history(self):
         a = self.create()
         eid = self.add_enrolment(a, status="exited")

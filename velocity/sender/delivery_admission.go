@@ -85,7 +85,7 @@ func acquireNativeAdmission(ud UserData) (string, bool, error) {
 	}
 	if !result.Allowed {
 		switch result.Reason {
-		case "unsubscribed", "complained", "bounced", "excluded", "already_sent":
+		case "unsubscribed", "complained", "bounced", "excluded", "already_sent", "funnel_cancelled":
 			return "", false, nil
 		default:
 			return "", false, errors.New("prior delivery outcome requires reconciliation")

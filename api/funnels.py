@@ -762,6 +762,8 @@ def send_message(
                 )
 
                 emails = set()
+                queue_ids = {}
+                selected_ids = []
                 lastid: None | int = None
                 if reverse_order:
                     for rowid, email in db.execute(
@@ -778,6 +780,8 @@ def send_message(
                         min(limit, 50000),
                     ):
                         emails.add(email)
+                        queue_ids.setdefault(email,rowid)
+                        selected_ids.append(rowid)
                         if lastid is None or rowid < lastid:
                             lastid = rowid
                 else:
@@ -795,6 +799,8 @@ def send_message(
                         min(limit, 50000),
                     ):
                         emails.add(email)
+                        queue_ids.setdefault(email,rowid)
+                        selected_ids.append(rowid)
                         if lastid is None or rowid > lastid:
                             lastid = rowid
 
@@ -907,6 +913,10 @@ def send_message(
                         if not ok:
                             continue
 
+                        # Recheck live membership, not only the prepared audience.
+                        from .funnel_participation import eligible
+                        if eligible(db,cid,funnel,email) is None:
+                            continue
                         # remove any users with exit tags or suppress tags
                         tags = vals.get("!!tags", ())
                         ok = True
@@ -1092,21 +1102,6 @@ def send_message(
 
                         subject = remove_newlines(msg["subject"])
 
-                        for taglist in (
-                            msg.get("openaddtags", ()),
-                            msg.get("clickaddtags", ()),
-                            msg.get("sendaddtags", ()),
-                        ):
-                            for tag in taglist:
-                                t = fix_tag(tag)
-                                if t:
-                                    db.execute(
-                                        """insert into alltags (cid, tag, added, count) values (%s, %s, now(), 0)
-                                                on conflict (cid, tag) do nothing""",
-                                        msg["cid"],
-                                        t,
-                                    )
-
                         failed = False
                         for so in sinkobjs:
                             if so.get("failed_update", False):
@@ -1151,165 +1146,163 @@ def send_message(
                             for obj, data, domaincount in zip(
                                 sinkobjs, listdata, domaincounts
                             ):
-                                if obj["send_settingsid"] == "mailgun":
-                                    data[0].seek(0)
-                                    mailgun_send(
-                                        obj,
-                                        client_domain(
-                                            db, fromdomain, funnel["cid"], obj["id"]
-                                        ),
-                                        frm,
-                                        replyto,
-                                        subject,
-                                        html,
-                                        messageid,
-                                        funnel["cid"],
-                                        False,
-                                        recips=MPDictReader(data[0]),
-                                        sync=True,
-                                    )
-                                elif obj["send_settingsid"] == "ses":
-                                    data[0].seek(0)
-                                    ses_send(
-                                        obj,
-                                        frm,
-                                        replyto,
-                                        subject,
-                                        html,
-                                        messageid,
-                                        cid,
-                                        False,
-                                        recips=MPDictReader(data[0]),
-                                        sync=True,
-                                    )
-                                elif obj["send_settingsid"] == "sparkpost":
-                                    data[0].seek(0)
-                                    sparkpost_send(
-                                        obj,
-                                        frm,
-                                        replyto,
-                                        subject,
-                                        html,
-                                        messageid,
-                                        cid,
-                                        False,
-                                        recips=MPDictReader(data[0]),
-                                        sync=True,
-                                    )
-                                elif obj["send_settingsid"] == "easylink":
-                                    data[0].seek(0)
-                                    easylink_send(
-                                        obj,
-                                        frm,
-                                        replyto,
-                                        subject,
-                                        html,
-                                        messageid,
-                                        cid,
-                                        False,
-                                        recips=MPDictReader(data[0]),
-                                        sync=True,
-                                    )
-                                elif obj["send_settingsid"] == "smtprelay":
-                                    data[0].seek(0)
-                                    smtprelay_send(
-                                        obj,
-                                        frm,
-                                        replyto,
-                                        subject,
-                                        html,
-                                        messageid,
-                                        cid,
-                                        False,
-                                        recips=MPDictReader(data[0]),
-                                        sync=True,
-                                    )
-                                else:
-                                    url = fix_sink_url(obj["url"])
+                                from .funnel_participation import register_batch,delivered,handoff
+                                data[0].seek(0)
+                                prepared=list(MPDictReader(data[0]))
+                                dispatch_id,accepted=register_batch(cid,messageid,[row['Email'] for row in prepared],queue_ids)
+                                prepared=[row for row in prepared if row['Email'] in set(accepted)]
+                                if not prepared:continue
+                                native=obj['send_settingsid'] not in ('mailgun','ses','sparkpost','easylink','smtprelay')
+                                with handoff(cid,messageid,dispatch_id,prepared,native=native) as (handoff_db,prepared):
+                                    if not prepared:continue
+                                    encoded=BytesIO();writer=MPDictWriter(encoded,list(prepared[0]))
+                                    writer.writeheader();domaincount={}
+                                    for row in prepared:
+                                        writer.writerow(row);key=row['Email'].rsplit('@',1)[1]
+                                        domaincount[key]=domaincount.get(key,0)+1
+                                    data=(encoded,writer)
+                                    if obj["send_settingsid"] == "mailgun":
+                                        data[0].seek(0)
+                                        mailgun_send(
+                                            obj,
+                                            client_domain(
+                                                db, fromdomain, funnel["cid"], obj["id"]
+                                            ),
+                                            frm,
+                                            replyto,
+                                            subject,
+                                            html,
+                                            messageid,
+                                            funnel["cid"],
+                                            False,
+                                            recips=MPDictReader(data[0]),
+                                            sync=True,
+                                            raise_err=True,
+                                        )
+                                    elif obj["send_settingsid"] == "ses":
+                                        data[0].seek(0)
+                                        ses_send(
+                                            obj,
+                                            frm,
+                                            replyto,
+                                            subject,
+                                            html,
+                                            messageid,
+                                            cid,
+                                            False,
+                                            recips=MPDictReader(data[0]),
+                                            sync=True,
+                                            raise_err=True,
+                                        )
+                                    elif obj["send_settingsid"] == "sparkpost":
+                                        data[0].seek(0)
+                                        sparkpost_send(
+                                            obj,
+                                            frm,
+                                            replyto,
+                                            subject,
+                                            html,
+                                            messageid,
+                                            cid,
+                                            False,
+                                            recips=MPDictReader(data[0]),
+                                            sync=True,
+                                            raise_err=True,
+                                        )
+                                    elif obj["send_settingsid"] == "easylink":
+                                        data[0].seek(0)
+                                        easylink_send(
+                                            obj,
+                                            frm,
+                                            replyto,
+                                            subject,
+                                            html,
+                                            messageid,
+                                            cid,
+                                            False,
+                                            recips=MPDictReader(data[0]),
+                                            sync=True,
+                                            raise_err=True,
+                                        )
+                                    elif obj["send_settingsid"] == "smtprelay":
+                                        data[0].seek(0)
+                                        smtprelay_send(
+                                            obj,
+                                            frm,
+                                            replyto,
+                                            subject,
+                                            html,
+                                            messageid,
+                                            cid,
+                                            False,
+                                            recips=MPDictReader(data[0]),
+                                            sync=True,
+                                            raise_err=True,
+                                        )
+                                    else:
+                                        url = fix_sink_url(obj["url"])
 
-                                    if failed:
-                                        s = {}
-                                        for sid, policy in mtasettings.items():
-                                            s[sid] = sink_get_settings(
-                                                policy, obj["id"]
+                                        if failed:
+                                            s = {}
+                                            for sid, policy in mtasettings.items():
+                                                s[sid] = sink_get_settings(
+                                                    policy, obj["id"]
+                                                )
+
+                                            r = requests.post(
+                                                url + "/settings",
+                                                json={
+                                                    "accesskey": obj["accesskey"],
+                                                    "sinkid": obj["id"],
+                                                    "mtasettings": s,
+                            "unsubscribe_key": native_signing_key(db,obj["id"]),
+                                                    "ippauses": pauses.get(obj["id"], []),
+                                                    "warmups": warmups.get(obj["id"], {}),
+                                                    "allips": list(allips),
+                                                    "allsinks": list(allsinks),
+                                                    "ipdomains": sink_get_ips(obj),
+                                                    "dkim": dkim,
+                                                },
+                                                timeout=MTA_TIMEOUT,
+                                            )
+                                            r.raise_for_status()
+
+                                            db.sinks.patch(
+                                                obj["id"], {"failed_update": False}
                                             )
 
                                         r = requests.post(
-                                            url + "/settings",
+                                            url + "/send-lists",
                                             json={
+                                                "id": messageid,
+                                                "sendid": dispatch_id,
+                                                "domaincounts": domaincount,
+                                                "from": frm,
+                                                "returnpath": fromemail,
+                                                "replyto": replyto,
+                                                "subject": subject,
                                                 "accesskey": obj["accesskey"],
-                                                "sinkid": obj["id"],
-                                                "mtasettings": s,
-                        "unsubscribe_key": native_signing_key(db,obj["id"]),
-                                                "ippauses": pauses.get(obj["id"], []),
-                                                "warmups": warmups.get(obj["id"], {}),
-                                                "allips": list(allips),
-                                                "allsinks": list(allsinks),
-                                                "ipdomains": sink_get_ips(obj),
-                                                "dkim": dkim,
+                                                "template": html,
+                                                "listdata": base64.b64encode(
+                                                    data[0].getvalue()
+                                                ).decode("ascii"),
+                                                "settingsid": obj["send_settingsid"],
+                                                "bodydomain": bodydomain,
+                                                "headers": headers,
+                                                "fromencoding": fromencoding,
+                                                "subjectencoding": subjectencoding,
+                                                "usedkim": usedkim,
                                             },
                                             timeout=MTA_TIMEOUT,
                                         )
                                         r.raise_for_status()
 
-                                        db.sinks.patch(
-                                            obj["id"], {"failed_update": False}
-                                        )
+                                    if obj['send_settingsid'] in ('mailgun','ses','sparkpost','easylink','smtprelay'):
+                                        for row in prepared:delivered(handoff_db,cid,messageid,row['Email'],dispatch_id)
+                # Retire only the exact snapshot selected by this worker. A
+                # freshly re-enrolled queue row must never be consumed here.
+                db.execute('update funnelqueue set sent=true where cid=%s and messageid=%s and id=any(%s)',cid,messageid,selected_ids)
 
-                                    r = requests.post(
-                                        url + "/send-lists",
-                                        json={
-                                            "id": messageid,
-                                            "sendid": shortuuid.uuid(),
-                                            "domaincounts": domaincount,
-                                            "from": frm,
-                                            "returnpath": fromemail,
-                                            "replyto": replyto,
-                                            "subject": subject,
-                                            "accesskey": obj["accesskey"],
-                                            "template": html,
-                                            "listdata": base64.b64encode(
-                                                data[0].getvalue()
-                                            ).decode("ascii"),
-                                            "settingsid": obj["send_settingsid"],
-                                            "bodydomain": bodydomain,
-                                            "headers": headers,
-                                            "fromencoding": fromencoding,
-                                            "subjectencoding": subjectencoding,
-                                            "usedkim": usedkim,
-                                        },
-                                        timeout=MTA_TIMEOUT,
-                                    )
-                                    r.raise_for_status()
-
-                if reverse_order:
-                    db.execute(
-                        """update funnelqueue set sent = true
-                                where ts <= %s and cid = %s and (%s = 1 or mod(rawhash, %s) = %s) and (not sent) and
-                                messageid = %s and domain = %s and id >= %s""",
-                        ts,
-                        cid,
-                        hashlimit,
-                        hashlimit,
-                        hashval,
-                        messageid,
-                        domain,
-                        lastid,
-                    )
-                else:
-                    db.execute(
-                        """update funnelqueue set sent = true
-                                where ts <= %s and cid = %s and (%s = 1 or mod(rawhash, %s) = %s) and (not sent) and
-                                messageid = %s and domain = %s and id <= %s""",
-                        ts,
-                        cid,
-                        hashlimit,
-                        hashlimit,
-                        hashval,
-                        messageid,
-                        domain,
-                        lastid,
-                    )
         except:
             log.exception("error")
 

@@ -278,3 +278,26 @@ it('terminates traversal through cycles and preserves the moved loop', () => {
   expect(result.nodes.find(n => n.id === 'back').target_node_id).toBe('a');
   expect(structureError(result.nodes)).toBe('');
 });
+
+
+['yes_node_id','no_node_id'].forEach(field=>it('attaches the existing suffix to only the chosen branch '+field,()=>{
+  const nodes=[wait('a'),wait('b'),exit('end')],before=JSON.stringify(nodes);
+  const result=insertOnPath(nodes,{id:'a',field:'before'},'if_conditions',create,field);
+  const added=result.nodes.find(n=>n.id===result.id);expect(added[field]).toBe('a');
+  expect(result.nodes.find(n=>n.id===added[field==='yes_node_id'?'no_node_id':'yes_node_id']).type).toBe('exit');
+  expect(path(result.nodes,'a')).toEqual(['a','b','end']);expect(JSON.stringify(nodes)).toBe(before);
+}));
+
+it('deletes an exclusive continuation but preserves a shared suffix',()=>{
+  const nodes=[branch('root','a','b'),wait('a'),wait('b'),exit('end')];
+  const result=insertOnPath(nodes,{id:'root',field:'yes_node_id'},'split_traffic',create,'delete');
+  expect(result.removed.map(n=>n.id)).toEqual(['a']);expect(result.preserved.map(n=>n.id)).toEqual(['b','end']);
+  expect(result.nodes.find(n=>n.id==='root').no_node_id).toBe('b');
+  expect(structureError(result.nodes)).toBe('');
+});
+
+it('bounds deleting a looping continuation and leaves independent paths intact',()=>{
+  const nodes=[branch('root','a','dest'),wait('a'),{id:'loop',type:'go_to',label:'Loop',target_node_id:'a'},wait('dest'),exit('end')];
+  const result=insertOnPath(nodes,{id:'root',field:'yes_node_id'},'if_conditions',create,'delete');
+  expect(result.removed.map(n=>n.id)).toEqual(['a','loop']);expect(result.nodes.some(n=>n.id==='dest')).toBe(true);
+});
