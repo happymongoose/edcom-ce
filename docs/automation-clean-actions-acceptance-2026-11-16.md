@@ -1,6 +1,6 @@
 # Automation Save and Publish state
 
-16 November 2026. Implemented and accepted locally; deployment explicitly deferred by the owner.
+16 November 2026. Implemented and accepted locally, then deployed in `7fc732d` after the owner explicitly included this work in the coordinated release.
 
 Save and Save and Close are disabled when the editable payload matches the last successful load/save. Reverting an edit returns to clean state. Failed saves remain retryable; edits made during an earlier save are retained. Change comparison is an opt-in LoadSave option used by the automation editor, preserving the other editors' existing dirty-state behaviour.
 
@@ -18,4 +18,4 @@ Final validation:
 
 Workstation logs: `/private/tmp/edcom-clean-actions-backend-final.log`, `/private/tmp/edcom-clean-actions-frontend-final.log`, `/private/tmp/edcom-clean-actions-focused-frontend2.log`.
 
-No deployment, real email, production contact mutation or production automation edit/publication was performed for this task. The prior pending funnel migration remains a separate undeployed change.
+The initial local acceptance above performed no deployment, real email, production contact mutation or production automation edit/publication. The later coordinated release deployed this feature and the funnel migration after fresh owner authorisation. See `docs/funnel-cancellation-deployment-2026-11-16.md`: exact server tests/assets passed, and read-only production Chrome confirmed both controls disabled on a clean published workflow.

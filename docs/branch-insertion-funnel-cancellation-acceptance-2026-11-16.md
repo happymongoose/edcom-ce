@@ -1,6 +1,6 @@
 # Branch insertion, Go to tracing and funnel cancellation acceptance
 
-Date: 16 November 2026. Status: editor changes deployed; funnel-cancellation backend implemented and tested locally, pending coordinated rollout.
+Date: 16 November 2026. Status: all editor and funnel-cancellation changes deployed in application commit `7fc732d`; coordinated Velocity update and migration accepted.
 
 ## Editor behaviour
 
@@ -40,7 +40,7 @@ Test logs on the workstation: `/private/tmp/edcom-funnel-completion-final.log`, 
 
 Cancellation cannot recall mail already accepted by an external provider. Native admission commits just before SMTP; cancellation after that permission can still allow the already admitted handoff. The tests deliberately model this race and verify its late receipt does not run progression or completion. Direct-provider cancellation serializes with handoff, so a cancellation that waits for an already active call cannot recall that accepted message either. API acceptance is not claimed as inbox delivery.
 
-The funnel-cancellation backend rollout remains outstanding. It requires the additive database migration, API/worker restart and coordinated Velocity update. Preserve existing participation and queued identities; do not backfill or replay queues. No live-send acceptance was attempted because this task explicitly requires fake delivery and no production contact changes. The owner confirmed `family_first_nurture` is the correct Family First entry tag. No tag renaming is needed.
+The coordinated funnel-cancellation rollout is complete; its additive migration, API/workers and Velocity update are accepted. See `docs/funnel-cancellation-deployment-2026-11-16.md` for current evidence. Preserve existing participation and queued identities; do not backfill or replay queues. No live-send acceptance was attempted because this task explicitly requires fake delivery and no production contact changes. The owner confirmed `family_first_nurture` is the correct Family First entry tag. No tag renaming is needed.
 
 
 ## Editor-only production release — 16 November 2026
@@ -52,3 +52,8 @@ Exact server gates passed: 796 main backend tests, additional transactional/depl
 Chrome acceptance used a separate production review tab. A hard refresh loaded the new “Go to step …” terminology. The If insertion dialog showed required Yes/No/Delete options; the split dialog showed Path A/B/C/Delete after choosing three paths. Save remained disabled with no continuation choice. Dialogs were cancelled without saving or publishing, and the review tab alone was closed. The original user tab, including its unsaved draft changes, was preserved. Destructive confirmed-deletion and save/readback checks remain the owned localhost fixture acceptance described above, not a customer production mutation. No new production contacts or email sends were used. The original browser tab must save its desired draft changes and refresh to load the deployed UI; existing previously inserted branch layouts are not rewritten automatically.
 
 Guarded cleanup retired one obsolete checkout, seven old runtime containers and four eligible images; active and immediate fallback plus protected recovery assets remain. Free space after cleanup was 125.2 GB, below the preferred 150 GB target. Exact private receipts: `/root/edcom-git/routine-runs/4b624a2d6e6cf14663be8a21714a2589b0a55cf8` and `/root/edcom-git/retention-receipts/1794840976538039702.json`. No pending backend code was activated.
+
+
+## Coordinated rollout completed
+
+The later owner-authorised release `7fc732d` deployed the funnel backend/migration and clean editor controls with the coordinated native update. The prior editor-only deployment below is historical. Complete current recovery, fake-delivery, live read-only Chrome and runtime evidence: `docs/funnel-cancellation-deployment-2026-11-16.md`. No Laravel/member code was modified or enabled.
