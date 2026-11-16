@@ -610,3 +610,16 @@ it('allows occupied move decisions to be reviewed without repeating the move', a
   expect(owner.state.data.draft.nodes.map(n=>n.id)).toEqual(order);
   expect(owner.state.data.draft.moves.a.action).toBe('exit');
 });
+
+
+it('offers a group move even when moving just its first node would break a loop', async () => {
+  const nodes = [{id:'if',label:'Role',type:'if_has_tag',draft_tag:'vip',yes_node_id:'a',no_node_id:'dest'},wait('a'),{id:'loop',label:'Loop',type:'go_to',target_node_id:'a'},wait('dest'),exit('end')];
+  await mount({draft:{nodes}}, [], {a:0,loop:0,dest:0,end:0});
+  click(container.querySelector('[aria-label="Move step 2"]'));
+  click(container.querySelector('[aria-label="Move here: Add after step 4"]'));
+  expect(dialog()).not.toBe(null);change('move-scope','below');
+  expect(button(dialog(),'Save step').disabled).toBe(false);
+  click(button(dialog(),'Save step'));
+  expect(owner.state.data.draft.nodes.find(n=>n.id==='loop').target_node_id).toBe('a');
+  expect(container.querySelector('[aria-label="Show destination of step 5"]')).not.toBe(null);
+});

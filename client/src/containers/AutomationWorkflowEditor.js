@@ -2008,8 +2008,9 @@ class AutomationWorkflowEditor extends Component {
     if (!moving) return;
     try {
       if (!_.isEqual(this.props.nodes, moving.original)) throw new Error('The workflow changed while moving. Try again.');
-      const result = moveOnPath(moving.original, moving.id, {id, field},
-        type => createAutomationNode(type, {emails: this.props.emails, lists: this.props.lists}));
+      // Scope is chosen in the dialog. A single-node move can be invalid
+      // while moving its complete loop/path is valid.
+      const result = {nodes: moving.original, routing: false};
       this.structureSaving = false;
       this.setState({moving: null, structureEditError: '', structureEdit: {mode: 'move', id: moving.id,
         original: moving.original, originalMoves: JSON.parse(JSON.stringify(this.props.moveDecisions || {})),
