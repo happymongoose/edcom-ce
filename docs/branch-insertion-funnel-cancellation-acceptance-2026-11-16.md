@@ -1,6 +1,6 @@
 # Branch insertion, Go to tracing and funnel cancellation acceptance
 
-Date: 16 November 2026. Status: implemented and tested locally; not deployed.
+Date: 16 November 2026. Status: editor changes deployed; funnel-cancellation backend implemented and tested locally, pending coordinated rollout.
 
 ## Editor behaviour
 
@@ -40,4 +40,15 @@ Test logs on the workstation: `/private/tmp/edcom-funnel-completion-final.log`, 
 
 Cancellation cannot recall mail already accepted by an external provider. Native admission commits just before SMTP; cancellation after that permission can still allow the already admitted handoff. The tests deliberately model this race and verify its late receipt does not run progression or completion. Direct-provider cancellation serializes with handoff, so a cancellation that waits for an already active call cannot recall that accepted message either. API acceptance is not claimed as inbox delivery.
 
-Rollout remains outstanding. This change requires the additive database migration, API/worker restart and coordinated Velocity update. Preserve existing participation and queued identities; do not backfill or replay queues. No live-send acceptance was attempted because this task explicitly requires fake delivery and no production contact changes. The owner confirmed `family_first_nurture` is the correct Family First entry tag. No tag renaming is needed.
+The funnel-cancellation backend rollout remains outstanding. It requires the additive database migration, API/worker restart and coordinated Velocity update. Preserve existing participation and queued identities; do not backfill or replay queues. No live-send acceptance was attempted because this task explicitly requires fake delivery and no production contact changes. The owner confirmed `family_first_nurture` is the correct Family First entry tag. No tag renaming is needed.
+
+
+## Editor-only production release — 16 November 2026
+
+The owner explicitly requested deployment without backup. The editor changes were isolated onto live-baseline commit `bbf5211`, excluding all pending funnel lifecycle backend, migration and Velocity changes. Live commit **4b624a2d6e6cf14663be8a21714a2589b0a55cf8**, version **1.20261116.144822.82e51d9abbbc**, activated at 14:55:12 UTC and completed handover at 14:56:09 UTC. The no-backup receipt records `explicit_backup_skip` and `backup_created: false`; migration_run, database_replaced and queue_purged are false. Existing recovery material and the immediate previous release were preserved.
+
+Exact server gates passed: 796 main backend tests, additional transactional/deployment/runtime suites, and 924 frontend tests across 85 suites. All 14 expected live roles were running after handover. Independent public verification passed for 25 current runtime assets, exact HTML/manifest and missing-static 404 behaviour. The server public HTTPS monitor recorded 70 samples with zero failures. Workstation monitoring recorded 362 probes, including 12 HTTP-000 timeouts (individual probe duration up to three seconds); this does not establish uninterrupted workstation connectivity.
+
+Chrome acceptance used a separate production review tab. A hard refresh loaded the new “Go to step …” terminology. The If insertion dialog showed required Yes/No/Delete options; the split dialog showed Path A/B/C/Delete after choosing three paths. Save remained disabled with no continuation choice. Dialogs were cancelled without saving or publishing, and the review tab alone was closed. The original user tab, including its unsaved draft changes, was preserved. Destructive confirmed-deletion and save/readback checks remain the owned localhost fixture acceptance described above, not a customer production mutation. No new production contacts or email sends were used. The original browser tab must save its desired draft changes and refresh to load the deployed UI; existing previously inserted branch layouts are not rewritten automatically.
+
+Guarded cleanup retired one obsolete checkout, seven old runtime containers and four eligible images; active and immediate fallback plus protected recovery assets remain. Free space after cleanup was 125.2 GB, below the preferred 150 GB target. Exact private receipts: `/root/edcom-git/routine-runs/4b624a2d6e6cf14663be8a21714a2589b0a55cf8` and `/root/edcom-git/retention-receipts/1794840976538039702.json`. No pending backend code was activated.
