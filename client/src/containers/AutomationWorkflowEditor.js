@@ -21,7 +21,7 @@ import AutomationWaitFields, { automationWaitError, withAutomationWait, automati
 import automationPendingRemovals from "./automationPendingRemovals";
 import AutomationGoToConnections from './AutomationGoToConnections';
 import AutomationViewport from './AutomationViewport';
-import {fallsThrough, targetFields, incomingTargets, uniqueNode, insertOnPath, removeStep, structureError, branchFallsIntoSibling, movableNode, moveOnPath, moveGroupOnPath, downstreamMoveNodes, movePlacement, deleteCondition, retargetGoTo} from './automationStructure';
+import {fallsThrough, targetFields, incomingTargets, uniqueNode, insertOnPath, removeStep, structureError, branchFallsIntoSibling, movableNode, moveOnPath, moveGroupOnPath, movePlacement, deleteCondition, retargetGoTo} from './automationStructure';
 
 const AlertUnsubscribeNotice = () => <p className="help-block">This unsubscribes the current contact from marketing across this customer account and ends their active automation journeys. Messages already submitted cannot be recalled. Saving a draft does not unsubscribe anyone.</p>;
 
