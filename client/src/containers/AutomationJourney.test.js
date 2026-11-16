@@ -58,3 +58,9 @@ it('distinguishes sender acceptance from a provider delivery report',async()=>{
   ReactDOM.render(<MemoryRouter><AutomationJourney match={{params:{id:'a',enrolmentId:'e'}}}/></MemoryRouter>,root);await tick();
   expect(root.textContent).toContain('Accepted by sender; delivery confirmation is separate');expect(root.textContent).toContain('Owned welcome');expect(root.textContent).not.toContain('Provider reported delivery');
 });
+
+it('shows the fixed notification recipient separately from the enrolled contact',async()=>{
+  axios.get.mockImplementation(()=>Promise.resolve({data:{...data(),history:[{...data().history[0],node_type:'notify_email',email_delivery_status:'accepted',recipient_email:'team@example.net',subject:'Scorecard completed'}]}}));
+  ReactDOM.render(<MemoryRouter><AutomationJourney match={{params:{id:'a',enrolmentId:'e'}}}/></MemoryRouter>,root);await tick();
+  expect(root.textContent).toContain('Notification to team@example.net');expect(root.textContent).toContain('Scorecard completed');expect(root.textContent).toContain('owned@example.invalid');expect(root.textContent).toContain('Accepted by sender');
+});

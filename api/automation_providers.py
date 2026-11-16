@@ -137,13 +137,13 @@ def postmark_message(cid,run_id,enrolment,config,compiled,subject,fromaddr,reply
 
 def execute(db,cid,automation_id,enrolment,claim_token,node,run_id,email=None):
     from . import automations as a,automation_exit_rules as exits
-    provider='postmark' if node['type'] in ('send_email','send_postmark') else 'ntfy'
+    provider=node['delivery_service'] if node['type']=='notify_email' else ('postmark' if node['type'] in ('send_email','send_postmark') else 'ntfy')
     sequence=max(0,a._safe_int(enrolment.get('provider_action_sequence'),0))
     with a._locked_automation(db,cid,automation_id):
         previous=db.row("select id,data from automation_step_runs where cid=%s and automation_id=%s and enrolment_id=%s and node_id=%s and id<>%s and data->>'provider_attempt_sequence'=%s and data->>'provider_attempt_state' in ('reserved','accepted','uncertain') order by data->>'created' desc limit 1",cid,automation_id,enrolment['id'],node['id'],run_id,str(sequence))
         if previous:
             if previous[1].get('provider_attempt_state')=='accepted':
-                return {'delivery_provider':provider,'provider_attempt_state':'accepted','provider_duplicate_avoided':True,'provider_action_sequence':sequence+1,'accepted':True,'sent':provider=='postmark'}
+                return {'delivery_provider':provider,'provider_attempt_state':'accepted','provider_duplicate_avoided':True,'provider_action_sequence':sequence+1,'accepted':True,'sent':provider in ('postmark','edcom')}
             raise falcon.HTTPBadRequest(title='Automation provider delivery uncertain',description='An earlier attempt may have been accepted. This step is held to avoid a duplicate; reconcile it before retrying.')
         a._patch_step_run(db,cid,run_id,{'provider_attempt_state':'reserved','delivery_provider':provider,'provider_connection_id':node.get('provider_connection_id'),'provider_attempt_sequence':sequence,**({'provider_tracking_id':'pm-'+shortuuid.uuid()} if provider=='postmark' else {})})
     outcome=None;failure=None
@@ -165,11 +165,16 @@ def execute(db,cid,automation_id,enrolment,claim_token,node,run_id,email=None):
                     reason=a._automation_send_suppression_reason(db,cid,enrolment['contact_id'],enrolment['contact_email'])
                     if reason:outcome={'accepted':False,'sent':False,'suppressed':True,'suppression_reason':reason}
                 if outcome is None:
-                    db.execute('select pg_advisory_xact_lock(hashtextextended(%s,0))','customer-connection:'+cid+':'+provider)
-                    row,secret=connection(db,cid,provider,node.get('provider_connection_id'),node.get('provider_connection_context'))
+                    row=secret=None;metadata={}
+                    if provider!='edcom':
+                        db.execute('select pg_advisory_xact_lock(hashtextextended(%s,0))','customer-connection:'+cid+':'+provider)
+                        row,secret=connection(db,cid,provider,node.get('provider_connection_id'),node.get('provider_connection_context'))
+                        metadata={'provider_connection_revision':row[1],'provider_connection_id':row[0]}
                     variables=values(db,cid,enrolment)
-                    metadata={'provider_connection_revision':row[1],'provider_connection_id':row[0]}
-                    if provider=='postmark':
+                    if node['type']=='notify_email':
+                        from .automation_notifications import submit
+                        outcome=submit(db,cid,node,run_id,variables,row[2] if row else None,secret,run_data.get('provider_tracking_id'))
+                    elif provider=='postmark':
                         tracking_id=run_data['provider_tracking_id']
                         wire,sender,subject=postmark_message(cid,run_id,enrolment,row[2],email['html'],email['subject'],email['fromaddr'],email['replyto'],variables,tracking_id)
                         outcome=transport.postmark_submit(row[2],secret,wire,sender,enrolment['contact_email'])
@@ -184,13 +189,13 @@ def execute(db,cid,automation_id,enrolment,claim_token,node,run_id,email=None):
             except transport.TransportError as exc:
                 failure=exc
                 outcome={'delivery_provider':provider,'provider_attempt_state':'uncertain' if exc.uncertain else 'not_sent','provider_error_code':exc.code}
-                if provider=='postmark':outcome['email_delivery_status']='uncertain' if exc.uncertain else 'not_sent'
+                if provider=='postmark' or node['type']=='notify_email':outcome['email_delivery_status']='uncertain' if exc.uncertain else 'not_sent'
             except falcon.HTTPError as exc:
                 failure=exc;outcome={'delivery_provider':provider,'provider_attempt_state':'not_sent'}
-                if provider=='postmark':outcome['email_delivery_status']='not_sent'
+                if provider=='postmark' or node['type']=='notify_email':outcome['email_delivery_status']='not_sent'
             if outcome.get('suppressed'):
                 outcome.update(delivery_provider=provider,provider_attempt_state='skipped',provider_action_sequence=sequence+1)
-                if provider=='postmark':outcome['email_delivery_status']='not_sent'
+                if provider=='postmark' or node['type']=='notify_email':outcome['email_delivery_status']='not_sent'
             a._patch_step_run(db,cid,run_id,outcome)
     if failure:
         if isinstance(failure,falcon.HTTPError):raise failure

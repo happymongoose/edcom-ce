@@ -30,3 +30,20 @@ it('does not carry secrets or unrelated fields into an automation node',()=>{
 it('ignores a stale connection load after switching back to EDCOM',async()=>{
  let resolve;axios.get.mockImplementation(()=>new Promise(done=>{resolve=done;}));node={...node,delivery_service:'postmark'};render();node={...node,delivery_service:'edcom'};render();resolve({data:{connections:[{provider:'postmark',id:'stale',configured:true,config:{stream_id:'outbound'}}]}});await tick();expect(node.provider_connection_id).toBe(undefined);expect(root.textContent).not.toContain('stale');
 });
+
+const notification=()=>({...createAutomationNode('notify_email',{generateId:()=> 'notify-email'}),recipient_email:'team@example.net',fromemail:'alerts@example.com',subject:'Scorecard: {{Email}}',message:'Hello {{First Name}}'});
+it('offers a fixed-address notification without requiring an automation email asset',()=>{
+ node=notification();render();expect(fallsThrough(node)).toBe(true);expect(movableNode(node)).toBe(true);expect(providerFieldError(node)).toBe('');expect(axios.get).not.toHaveBeenCalled();
+ expect(root.querySelector('input[type=email]').value).toBe('team@example.net');expect(root.textContent).toContain('not the enrolled contact');expect(root.textContent).toContain('Velocity (EDCOM route)');expect(automationNodeSummary(node,{})).toContain('team@example.net');
+});
+it('retains notification type and fixed recipient when selecting Postmark',async()=>{
+ node=notification();render();TestUtils.Simulate.change(root.querySelector('select'),{target:{value:'postmark'}});await tick();await tick();
+ expect(node.provider_connection_id).toBe('owned-postmark');expect(providerValues(node).type).toBe('notify_email');expect(providerValues(node).recipient_email).toBe('team@example.net');expect(providerFieldError(node)).toBe('');expect(root.textContent).not.toContain('Consent and suppression still apply');
+});
+it('validates fixed recipient sender headers and notification body before save',()=>{
+ for(const patch of [{recipient_email:'{{Email}}'},{recipient_email:'a@example.com,b@example.com'},{fromemail:'Name <a@example.com>'},{replyto:'broken'},{subject:'Hello\nBcc: b@example.com'},{message:' '},{fromname:'{{Email}}'},{delivery_service:'other'}])expect(providerFieldError({...notification(),...patch})).not.toBe('');
+});
+it('updates the message and recipient through labelled inputs and omits hidden provider state',()=>{
+ node=notification();render();TestUtils.Simulate.change(root.querySelector('textarea'),{target:{value:'Completed by {{Email}}'}});expect(node.message).toBe('Completed by {{Email}}');
+ const value=providerValues({...node,token:'secret',provider_connection_context:'hidden',unrelated:'value'});expect(value.provider_connection_context).toBe(undefined);expect(value.token).toBe(undefined);expect(value.type).toBe('notify_email');
+});

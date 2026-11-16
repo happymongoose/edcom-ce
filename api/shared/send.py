@@ -1011,6 +1011,7 @@ def send_backend_mail(
     source_ids: JsonObj | None = None,
     metadata: JsonObj | None = None,
     delivery_class: str = "bulk",
+    untracked_recipient: bool = False,
 ) -> bool:
     if delivery_class not in ("bulk", "transactional"):
         raise ValueError("Invalid internal delivery class")
@@ -1018,7 +1019,23 @@ def send_backend_mail(
         get_frontend_params(db, usercid)
     )
 
+    if untracked_recipient:
+        # Operational mail has one explicit envelope recipient. Never inherit
+        # marketing unsubscribe headers or additional recipient headers.
+        headers = """From: {{!!from}}
+Reply-To: {{!!replyto}}
+To: {{!!to}}
+Subject: {{!!subject}}
+Date: {{!!date}}
+MIME-Version: 1.0
+Content-Type: text/html; charset="utf-8"
+Content-Transfer-Encoding: quoted-printable
+Message-ID: <{{!!msgid}}>
+
+"""
     if demo:
+        if untracked_recipient:
+            raise MailNotSentError("Team notifications are not sent in demo mode")
         log.info(
             "Skipping backend send for customer %s because parent company is in demo mode",
             usercid,
@@ -1075,6 +1092,9 @@ def send_backend_mail(
         raise MailNotSentError(
             "You must delete Drop All Mail from your postal route to send this message"
         )
+
+    if untracked_recipient and settingsid in ("mailgun", "ses", "sparkpost", "easylink", "smtprelay"):
+        raise MailNotSentError("Team notifications require a Velocity postal route or the Postmark delivery service")
 
     if settingsid == "debug_log":
         record_debug_email(
@@ -1219,7 +1239,7 @@ def send_backend_mail(
 
             db.sinks.patch(obj["id"], {"failed_update": False})
 
-        if campid == "test":
+        if campid == "test" or untracked_recipient:
             r = requests.post(
                 url + "/send-addr",
                 json={

@@ -731,6 +731,19 @@ NTFY_NODE_SCHEMA={
 }
 
 
+NOTIFY_EMAIL_NODE_SCHEMA={
+    'type':'object','required':['id','type','label','recipient_email','fromemail','subject','message','delivery_service'],
+    'properties':{
+        'id':NODE_ID_SCHEMA,'type':{'enum':['notify_email']},'label':{'type':'string','minLength':1,'maxLength':1024},
+        **{k:{'type':'string','maxLength':254} for k in ('recipient_email','fromemail','replyto')},
+        'fromname':{'type':'string','maxLength':256},'subject':{'type':'string','minLength':1,'maxLength':256},
+        'message':{'type':'string','minLength':1,'maxLength':16384},'delivery_service':{'enum':['edcom','postmark']},
+        'provider_connection_id':{'type':'string','maxLength':64},
+        'provider_connection_context':{'type':'string','pattern':'^[a-f0-9]{64}$'},
+    },'additionalProperties':False,
+}
+
+
 REENTRY_SCHEMA = {
     "type": "string",
     "enum": ["once", "once_ever", "multiple"],
@@ -877,6 +890,7 @@ DRAFT_SCHEMA = {
                     EXIT_NODE_SCHEMA,
                     UNSUBSCRIBE_NODE_SCHEMA,
                     NTFY_NODE_SCHEMA,
+                    NOTIFY_EMAIL_NODE_SCHEMA,
                 ],
             },
         },
@@ -2019,7 +2033,10 @@ def _published_snapshot(db: DB, automation: JsonObj) -> JsonObj:
                     "Send email node at step %s must reference an email from this automation."
                     % (index + 1)
                 )
-        if node.get('type')=='send_ntfy' or node.get('type')=='send_postmark':
+        if node.get('type')=='notify_email':
+            from .automation_notifications import validate
+            validate(db,automation['cid'],node)
+        if node.get('type') in ('send_ntfy','send_postmark','notify_email'):
             from .automation_providers import prepare_node
             prepare_node(db,automation['cid'],node)
         if node.get("type") == "wait_calendar":
@@ -3261,9 +3278,9 @@ def _automation_send_email_preflight(db: DB, cid: str, automation: JsonObj, mode
     send_nodes = [
         (index, node)
         for index, node in enumerate(nodes)
-        if node.get('type') in ('send_email','send_postmark','send_ntfy')
+        if node.get('type') in ('send_email','send_postmark','send_ntfy','notify_email')
     ]
-    route = _automation_preflight_route(db, cid) if any(n.get('type')=='send_email' and n.get('delivery_service','edcom')=='edcom' for _,n in send_nodes) else {}
+    route = _automation_preflight_route(db, cid) if any(n.get('type') in ('send_email','notify_email') and n.get('delivery_service','edcom')=='edcom' for _,n in send_nodes) else {}
     result: JsonObj = {
         "automation_id": automation.get("id"),
         "mode": mode,
@@ -3292,8 +3309,14 @@ def _automation_send_email_preflight(db: DB, cid: str, automation: JsonObj, mode
         )
     for index, node in send_nodes:
         node_result = (_automation_email_preflight(db,cid,automation['id'],node,index+1,draft=mode=='draft') if node['type'] in ('send_email','send_postmark') else
-            {'node_id':node['id'],'step':index+1,'label':node.get('label'),'type':'send_ntfy','errors':[],'warnings':[]})
+            {'node_id':node['id'],'step':index+1,'label':node.get('label'),'type':node['type'],'errors':[],'warnings':[]})
         provider='ntfy' if node['type']=='send_ntfy' else ('postmark' if node['type']=='send_postmark' else node.get('delivery_service','edcom'))
+        if node['type']=='notify_email':
+            try:
+                from .automation_notifications import validate
+                validate(db,cid,node)
+            except falcon.HTTPError as exc:
+                node_result['errors'].append(_automation_preflight_message('error','notification_configuration',exc.description or exc.title))
         if provider in ('ntfy','postmark'):
             from .automation_providers import connection,validate_notification
             try:
@@ -4655,7 +4678,7 @@ def _publish_review(automation: JsonObj) -> JsonObj:
     }
 
 
-MOVABLE_NODE_TYPES = {"add_tag", "remove_tag", "add_to_list", "remove_from_list", "send_email", "send_postmark", "send_ntfy", "wait_duration", "wait_calendar"}
+MOVABLE_NODE_TYPES = {"add_tag", "remove_tag", "add_to_list", "remove_from_list", "send_email", "send_postmark", "send_ntfy", "notify_email", "wait_duration", "wait_calendar"}
 
 
 def _move_placement(nodes: List[JsonObj], node_id: str) -> JsonObj:
@@ -6558,7 +6581,7 @@ def _run_next_automation_enrolment(
         node_type = node.get("type")
         if node_type=='send_postmark':
             node=copy.deepcopy(node);node['delivery_service']='postmark';node_type='send_email'
-        if node_type not in ("add_tag", "remove_tag", "add_to_list", "remove_from_list", "enrol_automation", "remove_automation", "wait_duration", "wait_calendar", "if_has_tag", "if_missing_tag", "if_conditions", "if_opened_email", "if_clicked_email", "go_to", "send_email", "exit", "split_traffic", "unsubscribe_contact", "send_ntfy"):
+        if node_type not in ("add_tag", "remove_tag", "add_to_list", "remove_from_list", "enrol_automation", "remove_automation", "wait_duration", "wait_calendar", "if_has_tag", "if_missing_tag", "if_conditions", "if_opened_email", "if_clicked_email", "go_to", "send_email", "exit", "split_traffic", "unsubscribe_contact", "send_ntfy", "notify_email"):
             raise falcon.HTTPBadRequest(
                 title="Unsupported automation node",
                 description=(
@@ -7024,10 +7047,10 @@ def _run_next_automation_enrolment(
                 "current_node_id": target_node_id,
                 "modified": now,
             }
-        elif node_type == 'send_ntfy':
+        elif node_type in ('send_ntfy','notify_email'):
             from .automation_providers import execute as provider_execute
             success_data.update(provider_execute(db,cid,id,enrolment,claim_token,node,run_id))
-            success_data['action']='send_ntfy'
+            success_data['action']=node_type
             enrolment_update={'status':'ready','current_node_id':nodes[node_index+1]['id'],'modified':now} if node_index+1<len(nodes) else {'status':'completed','modified':now}
         elif node_type == "send_email":
             automation_email_id = node.get("automation_email_id")

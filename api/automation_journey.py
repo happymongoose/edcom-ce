@@ -12,7 +12,7 @@ HISTORY = ('created','finished_at','status','action','node_label','published_rev
            'result','condition_result','has_tag','opened','clicked','selected_path','target_node_id','branch',
            'reason','skipped','operator_uid','debug_request_id','automation_email_name','subject',
            'email_delivery_status','provider_attempt_state','provider_delivery_status','delivery_confirmed',
-           'sent','throttled','suppressed','suppression_reason','throttle_reason','wake_at','wait_until')
+           'recipient_email','delivery_provider','sent','throttled','suppressed','suppression_reason','throttle_reason','wake_at','wait_until')
 
 
 def fingerprint(automation, enrolment):

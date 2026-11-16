@@ -31,6 +31,7 @@ function automationNodeTone(type) {
 }
 
 export function automationNodeTypeLabel(type) {
+  if (type === 'notify_email') return 'Notify by email';
   if (type === 'send_ntfy') return 'Send ntfy notification';
   if (type === 'unsubscribe_contact') return 'Unsubscribe contact';
   if (type === 'split_traffic') return 'Split traffic';
@@ -145,6 +146,7 @@ export function automationAddNodeMenuItems(hasEmails, hasLists) {
     {type: 'remove_tag', label: 'Remove tag'},
     {type: 'send_email', label: 'Send email', disabled: !hasEmails},
     {type: 'send_ntfy', label: 'Send ntfy notification'},
+    {type: 'notify_email', label: 'Notify by email'},
     {type: 'split_traffic', label: 'Split traffic'},
     {type: 'wait_duration', label: 'Wait'},
   ], item => item.label.toLowerCase());
@@ -268,6 +270,7 @@ function conditionItemSummary(item, options) {
 }
 
 export function automationNodeSummary(node, options) {
+  if (node.type === 'notify_email') return 'Notify ' + (node.recipient_email || 'a specific email address') + (node.subject?' · '+node.subject:'');
   if (node.type === 'send_ntfy') return node.title || 'Send notification to topic subscribers';
   if (node.type === 'unsubscribe_contact') return 'Unsubscribe from marketing and end active journeys';
   if (node.type === 'split_traffic') return 'Random split across ' + node.path_count + ' paths | ' + automationBranchLanes(node).map(lane => lane.label + ' -> ' + targetSummary((options || {}).nodes || [],node,node[lane.field])).join(' | ');
@@ -792,7 +795,7 @@ export function createAutomationNode(type, options) {
   const node = {
     id: generateId(),
     type: type,
-    label: type === 'send_ntfy' ? 'Send ntfy notification' : type === 'unsubscribe_contact' ? 'Unsubscribe contact' : type === 'remove_automation' ? 'Remove from another automation' : type === 'enrol_automation' ? 'Enrol in another automation' : type === 'add_tag' ? 'Add tag' : type === 'remove_tag' ? 'Remove tag' : type === 'add_to_list' ? 'Add to list' : type === 'remove_from_list' ? 'Remove from list' : type === 'wait_duration' ? 'Wait' : type === 'if_has_tag' ? 'If contact has tag' : type === 'if_missing_tag' ? 'If contact does not have tag' : type === 'if_opened_email' ? 'If opened email' : type === 'if_clicked_email' ? 'If clicked email' : type === 'if_conditions' ? 'If conditions' : type === 'go_to' ? 'Go to' : ['send_email','send_postmark'].includes(type) ? 'Send email' : 'Exit automation',
+    label: type === 'notify_email' ? 'Notify by email' : type === 'send_ntfy' ? 'Send ntfy notification' : type === 'unsubscribe_contact' ? 'Unsubscribe contact' : type === 'remove_automation' ? 'Remove from another automation' : type === 'enrol_automation' ? 'Enrol in another automation' : type === 'add_tag' ? 'Add tag' : type === 'remove_tag' ? 'Remove tag' : type === 'add_to_list' ? 'Add to list' : type === 'remove_from_list' ? 'Remove from list' : type === 'wait_duration' ? 'Wait' : type === 'if_has_tag' ? 'If contact has tag' : type === 'if_missing_tag' ? 'If contact does not have tag' : type === 'if_opened_email' ? 'If opened email' : type === 'if_clicked_email' ? 'If clicked email' : type === 'if_conditions' ? 'If conditions' : type === 'go_to' ? 'Go to' : ['send_email','send_postmark'].includes(type) ? 'Send email' : 'Exit automation',
   };
 
   if (type === 'split_traffic') Object.assign(node,{label:'Split traffic',path_count:2,path_a_node_id:'',path_b_node_id:''});
@@ -833,6 +836,7 @@ export function createAutomationNode(type, options) {
     node.target_node_id = '';
   }
   if (['enrol_automation', 'remove_automation'].includes(type)) node.automation_id = '';
+  if (type === 'notify_email') return {...node,recipient_email:'',fromname:'',fromemail:'',replyto:'',subject:'',message:'',delivery_service:'edcom',provider_connection_id:''};
   if (type === 'send_ntfy') return {...node,provider_connection_id:'',topic:'',title:'',message:'',priority:3,click_url:''};
   if (['send_email','send_postmark'].includes(type)) {
     node.automation_email_id = emails.length ? emails[0].id : '';
@@ -1299,14 +1303,14 @@ class AutomationWorkflowEditor extends Component {
   }
 
   openNodeEditor = (id, type) => {
-    if (!_.contains(['wait_duration', 'wait_calendar', 'add_tag', 'remove_tag', 'send_email', 'send_postmark', 'send_ntfy', 'add_to_list', 'remove_from_list', 'enrol_automation', 'remove_automation'], type)) return;
+    if (!_.contains(['wait_duration', 'wait_calendar', 'add_tag', 'remove_tag', 'send_email', 'send_postmark', 'send_ntfy', 'notify_email', 'add_to_list', 'remove_from_list', 'enrol_automation', 'remove_automation'], type)) return;
     const matches = (this.props.nodes || []).filter(node => node.id === id);
     const original = matches.length === 1 && matches[0].type === type ?
       JSON.parse(JSON.stringify(matches[0])) : null;
     this.setState({
       nodeEdit: {
         id: id, type: type, original: original,
-        ...(['send_email','send_postmark','send_ntfy'].includes(type)?providerValues(original || {type}):{}),
+        ...(['send_email','send_postmark','send_ntfy','notify_email'].includes(type)?providerValues(original || {type}):{}),
         duration: (type === 'wait_duration' || type === 'wait_calendar') ? {...((original || {}).duration || {days: 0, hours: 0, minutes: 5})} : undefined,
         wait_until: (original || {}).wait_until,
         wait_calendar: (original || {}).wait_calendar ? {...original.wait_calendar} : undefined,
@@ -1350,7 +1354,7 @@ class AutomationWorkflowEditor extends Component {
 
   nodeFieldError(edit) {
     const providerError=providerFieldError(edit);if(providerError)return providerError;
-    if(edit.type==='send_ntfy')return '';
+    if(['send_ntfy','notify_email'].includes(edit.type))return '';
     if (['enrol_automation', 'remove_automation'].includes(edit.type)) return automationTargetError(edit.automation_id, this.targetAutomationOptions(edit.type));
     if (_.contains(['add_to_list', 'remove_from_list'], edit.type)) {
       return automationListsError(edit.list_ids, automationListOptions(this.props.lists || []));
@@ -1383,7 +1387,7 @@ class AutomationWorkflowEditor extends Component {
       this.setState({nodeEditError: this.nodeTargetError(edit, this.props.nodes)});
       return;
     }
-    const patch = ['enrol_automation', 'remove_automation'].includes(edit.type) ? {automation_id: edit.automation_id} : ['wait_duration', 'wait_calendar'].includes(edit.type) ? withAutomationWait({}, edit) : _.contains(['add_to_list', 'remove_from_list'], edit.type) ? withAutomationLists({}, edit.list_ids) : ['send_email','send_postmark'].includes(edit.type) ? {automation_email_id: edit.automation_email_id,...providerValues(edit)} : edit.type==='send_ntfy'?providerValues(edit):withAutomationTags({}, edit.tags);
+    const patch = ['enrol_automation', 'remove_automation'].includes(edit.type) ? {automation_id: edit.automation_id} : ['wait_duration', 'wait_calendar'].includes(edit.type) ? withAutomationWait({}, edit) : _.contains(['add_to_list', 'remove_from_list'], edit.type) ? withAutomationLists({}, edit.list_ids) : ['send_email','send_postmark'].includes(edit.type) ? {automation_email_id: edit.automation_email_id,...providerValues(edit)} : ['send_ntfy','notify_email'].includes(edit.type)?providerValues(edit):withAutomationTags({}, edit.tags);
     this.nodeCommitPending = true;
     this.setState({nodeSaving: true});
     let committed = false;
@@ -1412,7 +1416,7 @@ class AutomationWorkflowEditor extends Component {
     const targetError = edit && (this.nodeTargetError(edit, this.props.nodes) || this.state.nodeEditError);
     const isAutomationTarget = edit && ['enrol_automation', 'remove_automation'].includes(edit.type);
     const isEmail = edit && ['send_email','send_postmark'].includes(edit.type);
-    const isNotification=edit && edit.type==='send_ntfy';
+    const isNotification=edit && ['send_ntfy','notify_email'].includes(edit.type);
     const isList = edit && _.contains(['add_to_list', 'remove_from_list'], edit.type);
     const fieldId = isAutomationTarget ? 'automation-target-modal' : isList ? 'automation-list-modal' : isWait ? 'automation-wait-modal' : isEmail ? 'automation-email-modal' : 'automation-tag-modal';
     return (
@@ -1478,6 +1482,7 @@ class AutomationWorkflowEditor extends Component {
   }
 
   renderNodeConfig(node, index) {
+    if(node.type==='notify_email')return <AutomationProviderFields scopeKey={this.props.automationId} node={node} onChange={patch=>this.props.update({draft:{nodes:{[index]:{$merge:patch}}}})}/>;
     if(node.type==='send_ntfy')return <AutomationProviderFields scopeKey={this.props.automationId} node={node} onChange={patch=>this.props.update({draft:{nodes:{[index]:{$merge:{...patch,...(patch.delivery_service?{type:patch.delivery_service==='postmark'?'send_postmark':'send_email'}:{})}}}}})}/>;
     if (node.type === 'unsubscribe_contact') return <AlertUnsubscribeNotice />;
     if (node.type === 'split_traffic') return <div>
@@ -2521,7 +2526,7 @@ class AutomationWorkflowEditor extends Component {
       if (!item.terminal_label) {
         return null;
       }
-      const Terminal = _.contains(['wait_duration', 'wait_calendar', 'add_tag', 'remove_tag', 'send_email', 'send_postmark', 'send_ntfy', 'add_to_list', 'remove_from_list', 'enrol_automation', 'remove_automation'], item.type) ? 'span' : 'div';
+      const Terminal = _.contains(['wait_duration', 'wait_calendar', 'add_tag', 'remove_tag', 'send_email', 'send_postmark', 'send_ntfy', 'notify_email', 'add_to_list', 'remove_from_list', 'enrol_automation', 'remove_automation'], item.type) ? 'span' : 'div';
       return (
         <Terminal
           style={{
@@ -2617,7 +2622,7 @@ class AutomationWorkflowEditor extends Component {
     const compound = item.type === 'if_conditions';
     const structural = compound || item.type === 'go_to' || item.type === 'unsubscribe_contact';
     const tone = automationNodeTone(item.type);
-    const editable = !this.props.readOnly && (structural || _.contains(['wait_duration', 'wait_calendar', 'add_tag', 'remove_tag', 'send_email', 'send_postmark', 'send_ntfy', 'add_to_list', 'remove_from_list', 'enrol_automation', 'remove_automation'], item.type));
+    const editable = !this.props.readOnly && (structural || _.contains(['wait_duration', 'wait_calendar', 'add_tag', 'remove_tag', 'send_email', 'send_postmark', 'send_ntfy', 'notify_email', 'add_to_list', 'remove_from_list', 'enrol_automation', 'remove_automation'], item.type));
     const editLabel = automationNodeTypeLabel(item.type);
     const Card = editable ? 'button' : 'div';
     const Content = editable ? 'span' : 'div';
