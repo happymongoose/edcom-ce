@@ -4,7 +4,7 @@ import parse from "../utils/parse";
 import update from 'immutability-helper';
 import _ from "underscore";
 
-export default ({extend: ExtendedComponent, initial, get, extra, extramerge, post, patch, merge, autosave=false}) => {
+export default ({extend: ExtendedComponent, initial, get, extra, extramerge, post, patch, merge, autosave=false, changeIdentity}) => {
   return class extends Component {
     constructor(props) {
       super(props);
@@ -139,6 +139,11 @@ export default ({extend: ExtendedComponent, initial, get, extra, extramerge, pos
           }
         }
 
+        if (changeIdentity) {
+          this._savedIdentity = this.changeIdentity(s.data);
+          s.savedData = JSON.parse(JSON.stringify(s.data));
+          s.isDirty = false;
+        }
         this._hasLoaded = true;
         this.setState({...s, isLoading: false}, this._loadedCB);
       } catch (error) {
@@ -160,6 +165,8 @@ export default ({extend: ExtendedComponent, initial, get, extra, extramerge, pos
       this._loadedCB = cb;
     }
 
+    changeIdentity = data => JSON.parse(JSON.stringify(changeIdentity(data)));
+
     markDirty = () => {
       this._editSequence=(this._editSequence || 0)+1;
       this.setState({isDirty:true},this.scheduleAutoSave);
@@ -167,7 +174,10 @@ export default ({extend: ExtendedComponent, initial, get, extra, extramerge, pos
 
     updateData = (u, cb) => {
       this._editSequence = (this._editSequence || 0) + 1;
-      this.setState({ data: update(this.state.data, u), isDirty:true }, ()=>{if(cb)cb();this.scheduleAutoSave();});
+      this.setState(previous => {
+        const data = update(previous.data, u);
+        return {data, isDirty: changeIdentity ? !_.isEqual(this.changeIdentity(data), this._savedIdentity) : true};
+      }, ()=>{if(cb)cb();this.scheduleAutoSave();});
     }
 
     saveData = async m => {
@@ -186,7 +196,12 @@ export default ({extend: ExtendedComponent, initial, get, extra, extramerge, pos
       try {
           const saved = this.state.p.id==='new' ? await post({data:d,...this.state.p}) : await patch({data: d, ...this.state.p, ...(this._editRevision ? {revision:this._editRevision} : {}),...(this.props.workspacePreview?{workspacePreview:true}:{})});
           if (saved && saved.headers && saved.headers.etag) this._editRevision = saved.headers.etag;
-          if (!this.disposed && sequence === (this._editSequence || 0)) this.setState({isDirty:false,saveMessage:'All changes saved'});
+          if (!this.disposed && changeIdentity) {
+            this._savedIdentity = this.changeIdentity(d);
+            const savedData = JSON.parse(JSON.stringify((saved && saved.data) || d));
+            this.setState(previous => ({savedData,
+              isDirty: !_.isEqual(this.changeIdentity(previous.data), this._savedIdentity), saveMessage:'All changes saved'}));
+          } else if (!this.disposed && sequence === (this._editSequence || 0)) this.setState({isDirty:false,saveMessage:'All changes saved'});
           return saved;
       } catch (error) {
         if(!this.disposed)this.setState({saveError: error && error.response && error.response.status===412 ?
@@ -230,7 +245,7 @@ export default ({extend: ExtendedComponent, initial, get, extra, extramerge, pos
           </Alert>
         </div>;
       }
-      return <div>{this.state.saveError && <Alert bsStyle="danger" role="alert">{this.state.saveError}</Alert>}<ExtendedComponent id={this.state.p.id} data={this.state.data} update={this.updateData} markDirty={this.markDirty} save={this.saveData} reload={this.reloadData} reloadExtra={this.reloadExtra} isLoading={this.state.isLoading} isSaving={this.state.isSaving} isDirty={this.state.isDirty} setSavePreparation={this.setSavePreparation} saveStatus={this.state.isSaving?'Saving…':this.state.saveError?'Save failed':this.state.isDirty?'Unsaved changes':this.state.saveMessage} setLoadedCB={this.setLoadedCB} formRef={this.formRef} formSubmit={this.formSubmit} formClose={this.formClose} {...this.state.extra} {...this.props} /></div>
+      return <div>{this.state.saveError && <Alert bsStyle="danger" role="alert">{this.state.saveError}</Alert>}<ExtendedComponent id={this.state.p.id} data={this.state.data} update={this.updateData} markDirty={this.markDirty} save={this.saveData} reload={this.reloadData} reloadExtra={this.reloadExtra} isLoading={this.state.isLoading} isSaving={this.state.isSaving} isDirty={this.state.isDirty} savedData={this.state.savedData} setSavePreparation={this.setSavePreparation} saveStatus={this.state.isSaving?'Saving…':this.state.saveError?'Save failed':this.state.isDirty?'Unsaved changes':this.state.saveMessage} setLoadedCB={this.setLoadedCB} formRef={this.formRef} formSubmit={this.formSubmit} formClose={this.formClose} {...this.state.extra} {...this.props} /></div>
     }
   }
 }

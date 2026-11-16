@@ -558,6 +558,12 @@ class Automation extends Component {
     this.props.history.push('/automations');
   }
 
+  componentDidUpdate(previous) {
+    if (previous.data.published_revision !== this.props.data.published_revision && this.state.emailPublicationPending !== undefined) {
+      this.setState({emailPublicationPending: undefined});
+    }
+  }
+
   componentWillUnmount() {this.disposed=true;}
 
   restoreArchived = async () => {
@@ -816,7 +822,10 @@ class Automation extends Component {
     }
   }
 
-  publish = () => { if (!this.state.exitRuleEditing) this.publishReview.begin(); };
+  hasPublicationChanges = () => this.props.isDirty ||
+    (this.props.savedData || this.props.data).publication_pending !== false || this.state.emailPublicationPending === true;
+
+  publish = () => { if (!this.state.exitRuleEditing && this.hasPublicationChanges()) this.publishReview.begin(); };
 
   pause = async () => {
     this.setState({isPausing: true});
@@ -1250,11 +1259,11 @@ class Automation extends Component {
 
   handleSubmit = async event => {
     const isclose = this.props.formClose(event);
-    if (this.state.isPublishing || this.state.exitRuleEditing || this.state.saveReminder || this.savingDraft) return;
+    if (!this.props.isDirty || this.state.isPublishing || this.state.exitRuleEditing || this.state.saveReminder || this.savingDraft) return;
     this.savingDraft = true;
     try {
       const saved = await this.save();
-      if (saved && shouldRemindAfterSave(this.props.id)) {
+      if (saved && this.hasPublicationChanges() && shouldRemindAfterSave(this.props.id)) {
         this.setState({saveReminder: {closeAfter: isclose}});
       } else if (saved && isclose) {
         this.goBack();
@@ -1272,12 +1281,22 @@ class Automation extends Component {
     });
   }
 
+  refreshEmailDrafts = async () => {
+    await this.props.reloadExtra();
+    const latest = (await axios.get('/api/automations/' + this.props.id)).data;
+    if (!this.disposed) this.setState({emailPublicationPending: latest.publication_pending});
+  };
+
   navbarButtons = () => {
+    const canSave = !!this.props.isDirty;
+    // Unknown state remains reviewable when using an older API; the server is
+    // authoritative about saved drafts and independently saved email content.
+    const canPublish = this.hasPublicationChanges();
     return (
       <div>
         <Button
           bsStyle="primary"
-          disabled={this.props.isLoading || this.props.isSaving || this.state.isPublishing || this.state.exitRuleEditing || this.state.isPausing}
+          disabled={!canPublish || this.props.isLoading || this.props.isSaving || this.state.isPublishing || this.state.exitRuleEditing || this.state.isPausing}
           onClick={this.publish}
         >
           {this.state.isPublishing ? 'Publish review…' : 'Publish'}
@@ -1307,10 +1326,10 @@ class Automation extends Component {
           text="Save"
           loadingText="Saving..."
           className="green"
-          disabled={this.props.isSaving || this.state.isPublishing || this.state.exitRuleEditing}
+          disabled={!canSave || this.props.isLoading || this.props.isSaving || this.state.isPublishing || this.state.exitRuleEditing}
           onClick={this.props.formSubmit}
           splitItems={[
-            { text: 'Save and Close', disabled: this.state.isPublishing, onClick: this.props.formSubmit.bind(null, true) },
+            { text: 'Save and Close', disabled: !canSave || this.props.isSaving || this.state.isPublishing || this.state.exitRuleEditing, onClick: this.props.formSubmit.bind(null, true) },
             { text: 'Cancel', disabled: this.state.isPublishing, onClick: this.goBack }
           ]}
         />
@@ -1535,7 +1554,7 @@ class Automation extends Component {
           </DropdownButton>
         </div>
         <AutomationEmailExport automationId={this.props.id} disabled={busy || this.props.isLoading || this.state.isPublishing} />
-        {this.props.workspacePreview && <AutomationEmailTextTransfer key={this.props.id} automationId={this.props.id} disabled={busy || this.props.isLoading || this.state.isPublishing} onImported={this.props.reloadExtra} />}
+        {this.props.workspacePreview && <AutomationEmailTextTransfer key={this.props.id} automationId={this.props.id} disabled={busy || this.props.isLoading || this.state.isPublishing} onImported={this.refreshEmailDrafts} />}
         {this.renderEmailCopyModal()}
         <Modal show={!!this.state.emailToDelete} onHide={this.cancelDeleteEmail} onExited={this.restoreEmailActionFocus} aria-labelledby="automation-email-delete-title">
           <Modal.Header closeButton><Modal.Title id="automation-email-delete-title">Delete automation email?</Modal.Title></Modal.Header>
@@ -2229,6 +2248,7 @@ class Automation extends Component {
 
 export default withLoadSave({
   extend: Automation,
+  changeIdentity: patchPayload,
   initial: {
     name: '',
     status: 'draft',

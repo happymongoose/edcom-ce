@@ -3801,12 +3801,32 @@ class AutomationDuplicate(object):
         req.context['result'] = db.automations.get(new_id)
 
 
+def _automation_editor_result(db: DB, automation: JsonObj) -> JsonObj:
+    # Response-only state: use the actual publication normalizer, including email
+    # revisions and resolved provider defaults, rather than comparing raw nodes.
+    result = copy.deepcopy(automation)
+    if not automation.get("published"):
+        pending = bool((automation.get("draft") or {}).get("nodes"))
+    else:
+        try:
+            pending = _published_snapshot(db, copy.deepcopy(automation)) != automation["published"]
+        except falcon.HTTPError:
+            # Invalid drafts must remain loadable and reviewable.
+            pending = True
+    result["publication_pending"] = pending
+    return result
+
+
 class Automation(CRUDSingle):
 
     def __init__(self) -> None:
         self.domain = "automations"
         self.useronly = True
         self.userlog = "automation"
+
+    def on_get(self, req: falcon.Request, resp: falcon.Response, id: str) -> None:
+        CRUDSingle.on_get(self, req, resp, id)
+        req.context["result"] = _automation_editor_result(req.context["db"], req.context["result"])
 
     @_automation_state_transition
     def on_patch(self, req: falcon.Request, resp: falcon.Response, id: str) -> None:
@@ -3831,7 +3851,7 @@ class Automation(CRUDSingle):
         _prepare_patch_doc(doc)
 
         CRUDSingle.on_patch(self, req, resp, id)
-        req.context["result"] = req.context["db"].automations.get(id)
+        req.context["result"] = _automation_editor_result(req.context["db"], req.context["db"].automations.get(id))
 
     def del_check(self, db: DB, id: str) -> None:
         automation = db.automations.get(id)

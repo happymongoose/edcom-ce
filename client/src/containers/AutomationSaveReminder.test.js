@@ -40,7 +40,10 @@ async function mount(extra = {}) {
   ReactDOM.render(<Automation history={{location: {search: ''}, push: jest.fn()}} match={{params: {id: 'test'}}} {...extra} />, container);
   await tick();
 }
-async function save() {click(button(container, 'Save')); await tick();}
+async function save() {
+  TestUtils.Simulate.change(container.querySelector('input#name'), {target:{id:'name',value:stored.name+' edited',type:'text'}});
+  click(button(container, 'Save')); await tick();
+}
 
 it('shows the reminder only after the draft save succeeds, without automatic publication', async () => {
   await mount(); let resolve;
