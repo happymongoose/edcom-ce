@@ -95,9 +95,13 @@ class TestAutomationNotifications(unittest.TestCase):
         response=MagicMock();response.status_code=200
         with patch('api.shared.send.get_frontend_params',return_value=(False,'images','',{},'utf-8','utf-8',True)),patch('api.shared.send.requests.post',return_value=response) as post:
             result=self.f.run_next(source['id'],enrol['id']);self.assertEqual(result.status_code,200,result.text)
-        self.assertEqual(post.call_count,1);self.assertTrue(post.call_args.args[0].endswith('/send-addr'));payload=post.call_args.kwargs['json']
-        self.assertEqual(payload['email'],'team@example.net');self.assertEqual(payload['to'],'team@example.net');self.assertNotEqual(payload['email'],email)
-        self.assertNotIn('cc',payload);self.assertNotIn('bcc',payload);self.assertNotIn('List-Unsubscribe',payload['headers']);self.assertNotIn('Cc:',payload['headers']);self.assertNotIn('Bcc:',payload['headers']);self.assertNotIn('listdata',payload);self.assertIn(email,payload['template'])
+        self.assertEqual(post.call_count,1);self.assertTrue(post.call_args.args[0].endswith('/send-lists'));payload=post.call_args.kwargs['json']
+        from api.shared.utils import MPDictReader
+        from io import BytesIO
+        import base64
+        self.assertEqual(list(MPDictReader(BytesIO(base64.b64decode(payload['listdata'])))),[{'Email':'team@example.net'}])
+        self.assertEqual(payload['deliveryclass'],'transactional');self.assertEqual(payload['domaincounts'],{'example.net':1})
+        self.assertNotIn('cc',payload);self.assertNotIn('bcc',payload);self.assertNotIn('List-Unsubscribe',payload['headers']);self.assertNotIn('Cc:',payload['headers']);self.assertNotIn('Bcc:',payload['headers']);self.assertIn(email,payload['template'])
     def test_normal_processor_executes_notification_then_continues(self):
         source=self.workflow(nodes=[self.node(),{'id':'end','type':'exit','label':'Finish'}]);email,enrol=self.p.enrol(source);self.f.set_customer_automation_processing(True)
         with patch('api.automation_notifications.send_backend_mail',return_value=False) as send:
@@ -113,3 +117,32 @@ class TestAutomationNotifications(unittest.TestCase):
             send_backend_mail(*args,untracked_recipient=True)
         with patch('api.shared.send.get_frontend_params',return_value=(False,'images','',{},'utf-8','utf-8',True)),patch('api.shared.send.choose_backend',return_value=({'id':'unused'},'ses')),self.assertRaises(MailNotSentError):
             send_backend_mail(*args[:2],{'cid':self.cid},*args[3:],untracked_recipient=True)
+
+    def test_native_transport_feedback_is_owned_replay_safe_and_not_contact_engagement(self):
+        self.db.set_cid(None);route=self.f.create_policy_sink_route();self.f.assign_company_routes([route]);self.db.set_cid(self.cid)
+        sink_id=self.f.created_sink_ids[-1];sink=self.db.row('select cid,data from sinks where id=%s',sink_id)
+        source=self.workflow();email,enrol=self.p.enrol(source)
+        with patch('api.automation_notifications.send_backend_mail',return_value=False):
+            result=self.f.run_next(source['id'],enrol['id']);self.assertEqual(result.status_code,200,result.text)
+        rid=result.json['step_run']['id'];batch=shortuuid.uuid().lower().encode().hex()[:32]
+        doc={'format':1,'batch_id':batch,'accesskey':sink[1]['accesskey'],'events':[{'t':'send','c':rid,'e':'team@example.net','n':1,'s':self.f.created_policy_ids[-1],'i':'192.0.2.1','d':'example.net'}],'statevents':[]}
+        first=self.f.simulate_post('/api/events/'+sink_id,json=doc);self.assertEqual(first.status_code,200,first.text)
+        again=self.f.simulate_post('/api/events/'+sink_id,json=doc);self.assertEqual(again.status_code,200,again.text)
+        self.assertEqual(self.db.single("select sum(send) from hourstats where campid=%s and campcid=%s",rid,self.cid),1)
+        data=self.db.single('select data from automation_step_runs where id=%s',rid);self.assertTrue(data['delivery_confirmed']);self.assertEqual(data['provider_delivery_status'],'delivered')
+        self.assertFalse(self.db.single('select count(*) from automation_email_events where cid=%s',self.cid))
+        bad=copy.deepcopy(doc);bad['batch_id']='b'*32;bad['events'][0].update(t='hard',e=email)
+        rejected=self.f.simulate_post('/api/events/'+sink_id,json=bad);self.assertEqual(rejected.status_code,202,rejected.text);self.assertEqual(rejected.json['status'],'held')
+        self.assertFalse(self.db.single('select count(*) from unsublogs where cid=%s',self.cid))
+        self.db.execute('delete from native_feedback_events where sink_id=%s',sink_id);self.db.execute('delete from native_feedback_batches where sink_id=%s',sink_id)
+        self.db.execute('delete from hourstats where campid=%s',rid)
+    def test_notification_feedback_rejects_foreign_provider_and_preserves_delivered_state(self):
+        source=self.workflow('postmark');email,enrol=self.p.enrol(source)
+        with patch('api.provider_transport.postmark_submit',return_value={'accepted':True}):
+            result=self.f.run_next(source['id'],enrol['id']);self.assertEqual(result.status_code,200,result.text)
+        rid=result.json['step_run']['id']
+        with self.assertRaises(ValueError):n.native_feedback(self.db,{'cid':self.cid},rid,'send','team@example.net','')
+        self.db.execute('update automation_step_runs set data=data||%s where id=%s',{'delivery_provider':'edcom','delivery_confirmed':True,'provider_delivery_status':'delivered'},rid)
+        self.assertTrue(n.native_feedback(self.db,{'cid':self.cid},rid,'defer','team@example.net',''))
+        self.assertEqual(self.db.single("select data->>'provider_delivery_status' from automation_step_runs where id=%s",rid),'delivered')
+        with self.assertRaises(ValueError):n.native_feedback(self.db,{'cid':'foreign'},rid,'send','team@example.net','')

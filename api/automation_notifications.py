@@ -64,6 +64,27 @@ def submit(db,cid,node,run_id,variables,config=None,secret=None,tracking_id=None
                 source_id=run_id,delivery_class='transactional',untracked_recipient=True)
         except MailNotSentError:raise transport.TransportError('notification_not_sent') from None
         except Exception:raise transport.TransportError('submission_uncertain',uncertain=True) from None
-        outcome={'accepted':True,'delivery_confirmed':False}
+        outcome={'accepted':True}
     outcome.update(sent=True,recipient_email=recipient,subject=subject,email_delivery_status='accepted',email_sent_at=a._utc_now(),notification=True)
     return outcome
+
+
+def native_feedback(db,sink,run_id,event_type,email,uid):
+    """Scope transport outcomes to the fixed recipient, never the enrolled contact."""
+    row=db.row("select cid,data from automation_step_runs where id=%s and node_type='notify_email' for update",run_id)
+    if row is None:return False
+    owner,data=row;parent=db.single('select cid from companies where id=%s',owner)
+    if sink['cid'] not in (owner,parent) or data.get('delivery_provider')!='edcom':
+        raise ValueError('Notification feedback owner mismatch')
+    expected=data.get('recipient_email','').lower()
+    from .shared.send import unencrypt
+    decoded=unencrypt(uid) if uid else None
+    if not expected or (email and email.lower()!=expected) or (uid and (not decoded or decoded.lower()!=expected)):
+        raise ValueError('Notification feedback recipient mismatch')
+    status={'send':'delivered','hard':'bounced','soft':'deferred','err':'deferred','defer':'deferred'}.get(event_type)
+    if status and (email or decoded):
+        # A late transient event must not downgrade an already delivered message.
+        if data.get('delivery_confirmed') and status!='delivered':return True
+        db.execute('update automation_step_runs set data=data||%s where id=%s and cid=%s',
+            {'provider_delivery_status':status,'delivery_confirmed':status=='delivered'},run_id,owner)
+    return True

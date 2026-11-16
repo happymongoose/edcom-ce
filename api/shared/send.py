@@ -1239,7 +1239,7 @@ Message-ID: <{{!!msgid}}>
 
             db.sinks.patch(obj["id"], {"failed_update": False})
 
-        if campid == "test" or untracked_recipient:
+        if campid == "test":
             r = requests.post(
                 url + "/send-addr",
                 json={

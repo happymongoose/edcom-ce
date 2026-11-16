@@ -976,6 +976,15 @@ class Events(object):
                         u=verified_uid(db,c,u)
                         if not u:raise ValueError("Invalid signed feedback token")
 
+                    if c!='test' and not c.startswith('tx-') and len(c)<=30:
+                        if c not in automation_owners:
+                            automation_owners[c]=db.row('select cid,node_type from automation_step_runs where id=%s',c)
+                        identity=automation_owners[c]
+                        if identity and identity[1]=='notify_email':
+                            from .automation_notifications import native_feedback as notification_feedback
+                            notification_feedback(db,sendingsink,c,t,email,u)
+                            if t not in ('send','soft','hard','err','defer'):continue
+
                     if t in ("unsub","complaint","hard") and c and (t != "hard" or u or email):
                         applied = apply_automation_unsubscribe(
                             db, c, u, sender_cid=sendingsink["cid"],
@@ -1032,7 +1041,7 @@ class Events(object):
                             )
                         automation_owner = automation_owners[c]
                         if automation_owner is not None:
-                            if automation_owner[1] != "send_email":
+                            if automation_owner[1] not in ("send_email","notify_email"):
                                 raise ValueError("Invalid automation feedback send identity")
                             # Match admission/receipt ownership precedence. Step IDs
                             # cannot fall through into an unrelated campaign even

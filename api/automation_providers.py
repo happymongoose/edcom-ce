@@ -145,7 +145,7 @@ def execute(db,cid,automation_id,enrolment,claim_token,node,run_id,email=None):
             if previous[1].get('provider_attempt_state')=='accepted':
                 return {'delivery_provider':provider,'provider_attempt_state':'accepted','provider_duplicate_avoided':True,'provider_action_sequence':sequence+1,'accepted':True,'sent':provider in ('postmark','edcom')}
             raise falcon.HTTPBadRequest(title='Automation provider delivery uncertain',description='An earlier attempt may have been accepted. This step is held to avoid a duplicate; reconcile it before retrying.')
-        a._patch_step_run(db,cid,run_id,{'provider_attempt_state':'reserved','delivery_provider':provider,'provider_connection_id':node.get('provider_connection_id'),'provider_attempt_sequence':sequence,**({'provider_tracking_id':'pm-'+shortuuid.uuid()} if provider=='postmark' else {})})
+        a._patch_step_run(db,cid,run_id,{'provider_attempt_state':'reserved','delivery_provider':provider,'provider_connection_id':node.get('provider_connection_id'),'provider_attempt_sequence':sequence,**({'recipient_email':node['recipient_email']} if node['type']=='notify_email' else {}),**({'provider_tracking_id':'pm-'+shortuuid.uuid()} if provider=='postmark' else {})})
     outcome=None;failure=None
     # The committed reservation survives a crash or a later transaction failure.
     # Consent/exit/automation/connection locks serialize the bounded handoff with
