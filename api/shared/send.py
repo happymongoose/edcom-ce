@@ -219,22 +219,27 @@ def check_send_limit(
     requested: int,
     *,
     transactional: bool = False,
+    domain_only: bool = False,
 ) -> int:
+    # Preserve modern automation's existing account accounting; it uses only
+    # the shared marketing domain budget here.
+    if transactional and domain_only:
+        raise ValueError('Domain-only admission is for marketing emails')
     # Static headroom inside the existing limits, never additional allowance.
     # Reject bad configuration rather than silently disabling protection.
     reserve_pct = int(os.environ.get("transactional_reserve_percent", "0"))
     if not 0 <= reserve_pct <= 100:
         raise ValueError("transactional_reserve_percent must be between 0 and 100")
     cid = company["id"]
-    minlimit = fix_empty_limit(company.get("minlimit"))
-    hourlimit = fix_empty_limit(company.get("hourlimit"))
-    daylimit = fix_empty_limit(company.get("daylimit"))
-    monthlimit = fix_empty_limit(company.get("monthlimit"))
+    minlimit = None if domain_only else fix_empty_limit(company.get("minlimit"))
+    hourlimit = None if domain_only else fix_empty_limit(company.get("hourlimit"))
+    daylimit = None if domain_only else fix_empty_limit(company.get("daylimit"))
+    monthlimit = None if domain_only else fix_empty_limit(company.get("monthlimit"))
     offset = company.get("tzoffset", 0)
-    paid = company.get("paid", False)
+    paid = company.get("paid", False) and not domain_only
     trialend = company.get("trialend")
     inreview = company.get("inreview")
-    persendlimit = fix_empty_limit(company.get("persendlimit"))
+    persendlimit = None if domain_only else fix_empty_limit(company.get("persendlimit"))
 
     log.debug("%s", company)
 
@@ -328,7 +333,7 @@ def check_send_limit(
     if inreview:
         log.debug("company in review, returning 0")
         return 0
-    if not paid and trialend:
+    if not company.get("paid", False) and trialend:
         trialenddate = (
             dateutil.parser.parse(trialend).astimezone(tzutc()).replace(tzinfo=None)
         )
@@ -352,10 +357,11 @@ def check_send_limit(
     with rdb.pipeline() as pipe:
         while True:
             try:
-                pipe.watch(minkey)
-                pipe.watch(hourkey)
-                pipe.watch(daykey)
-                pipe.watch(monthkey)
+                if not domain_only:
+                    pipe.watch(minkey)
+                    pipe.watch(hourkey)
+                    pipe.watch(daykey)
+                    pipe.watch(monthkey)
                 if not transactional:
                     pipe.watch(domainminkey)
                     pipe.watch(domainhourkey)
@@ -364,10 +370,10 @@ def check_send_limit(
                     pipe.watch(creditskey)
                     pipe.watch(creditsexpirekey)
 
-                pipemin: bytes | None = cast(bytes | None, pipe.get(minkey))
-                pipehour: bytes | None = cast(bytes | None, pipe.get(hourkey))
-                pipeday: bytes | None = cast(bytes | None, pipe.get(daykey))
-                pipemonth: bytes | None = cast(bytes | None, pipe.get(monthkey))
+                pipemin = None if domain_only else cast(bytes | None, pipe.get(minkey))
+                pipehour = None if domain_only else cast(bytes | None, pipe.get(hourkey))
+                pipeday = None if domain_only else cast(bytes | None, pipe.get(daykey))
+                pipemonth = None if domain_only else cast(bytes | None, pipe.get(monthkey))
 
                 mincnt = int(pipemin or 0)
                 hourcnt = int(pipehour or 0)
@@ -495,10 +501,11 @@ def check_send_limit(
                 log.debug("saving new counts")
                 pipe.multi()
 
-                pipe.set(minkey, mincnt + result, 60)
-                pipe.set(hourkey, hourcnt + result, 60 * 60)
-                pipe.set(daykey, daycnt + result, 60 * 60 * 24)
-                pipe.set(monthkey, monthcnt + result, 60 * 60 * 24 * 31)
+                if not domain_only:
+                    pipe.set(minkey, mincnt + result, 60)
+                    pipe.set(hourkey, hourcnt + result, 60 * 60)
+                    pipe.set(daykey, daycnt + result, 60 * 60 * 24)
+                    pipe.set(monthkey, monthcnt + result, 60 * 60 * 24 * 31)
                 if domainmincnt is not None:
                     pipe.set(domainminkey, domainmincnt + result, 60)
                 if domainhourcnt is not None:

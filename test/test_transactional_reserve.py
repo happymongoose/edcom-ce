@@ -131,6 +131,23 @@ class TestTransactionalReserve(unittest.TestCase):
                 self.assertEqual(self.send(throttles=limits), 0)
                 self.assertEqual(self.send(1, transactional=True, throttles=limits), 1)
 
+    def test_domain_only_admission_preserves_existing_account_billing_and_counters(self):
+        self.company.update(paid=True, minlimit=0)
+        limits = [{'route': 'route', 'domainsparsed': ['*'], 'daylimit': 2}]
+        self.rdb.set('credits-' + self.cid, 10)
+        for expected in (1, 1, 0):
+            self.assertEqual(check_send_limit(self.company, 'route', 'example.invalid',
+                limits, 1, domain_only=True), expected)
+        self.assertEqual(int(self.rdb.get('credits-' + self.cid)), 10)
+        self.assertEqual(list(self.rdb.scan_iter('sendratemin-' + self.cid + ':*')), [])
+        self.assertEqual(list(self.rdb.scan_iter('sendratehour-' + self.cid + ':*')), [])
+        self.assertEqual(list(self.rdb.scan_iter('sendrateday-' + self.cid + ':*')), [])
+        self.assertEqual(list(self.rdb.scan_iter('sendratemonth-' + self.cid + ':*')), [])
+        self.assertEqual(self.send(1, transactional=True, throttles=limits), 0)
+        with self.assertRaises(ValueError):
+            check_send_limit(self.company, 'route', 'example.invalid', limits, 1,
+                transactional=True, domain_only=True)
+
     def test_invalid_configuration_fails_closed(self):
         for value in ('-1', '101', 'garbage', '1.5'):
             with self.subTest(value=value), patch.dict(os.environ, {'transactional_reserve_percent': value}):

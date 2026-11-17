@@ -7135,7 +7135,8 @@ def _run_next_automation_enrolment(
                         finally:
                             db.set_cid(oldcid)
                         if not check_send_limit(company, route_id,
-                                recipient_email.rsplit('@', 1)[-1].lower(), limits, 1):
+                                recipient_email.rsplit('@', 1)[-1].lower(), limits, 1,
+                                domain_only=True):
                             subject_tests.outcome(db, cid, run_id, 'not_sent')
                             _patch_step_run(db, cid, run_id, {'email_delivery_status': 'not_sent'})
                             raise _MarketingSendLimit()
