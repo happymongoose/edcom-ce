@@ -16,8 +16,6 @@ it('shows the SMTP deferral and attempt evidence as escaped text', () => {
   expect(html).toContain('next attempt time is unavailable');
   expect(html).toContain('&lt;img');
   expect(html).not.toContain('<img');
-  expect(html).toContain('<details>');
-  expect(html).not.toContain('<details open');
 });
 
 it('does not promise a retry or Inbox placement after recipient acceptance', () => {

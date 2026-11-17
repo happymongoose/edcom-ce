@@ -35,8 +35,7 @@ from .shared.db import json_iter, open_db, JsonObj
 from .shared.tasks import tasks, LOW_PRIORITY, HIGH_PRIORITY
 from .shared.s3 import s3_write, s3_read, s3_write_stream, s3_delete
 from .shared.log import get_logger
-from .transactional_search import log_matches_search
-from .transactional_delivery import delivery_evidence
+from .transactional_log import query_messages, export_messages
 
 log = get_logger()
 
@@ -83,72 +82,7 @@ class Log(object):
                 description="The start date/time must be before the end date/time.",
             )
 
-        query = """
-            select id, ts, data, msgid from txnsends
-            where cid = %s
-        """
-        params = [db.get_cid()]
-
-        if search:
-            search_term = "%" + search.lower() + "%"
-            query += """
-                and (
-                    lower(coalesce(data->>'to', '')) like %s or
-                    lower(coalesce(data->>'fromemail', '')) like %s or
-                    lower(coalesce(data->>'subject', '')) like %s
-                )
-            """
-            params.extend([search_term, search_term, search_term])
-        if start_dt is not None:
-            query += " and ts >= %s"
-            params.append(start_dt)
-        if end_dt is not None:
-            query += " and ts <= %s"
-            params.append(end_dt)
-
-        query += """
-            order by ts desc
-            limit %s
-            offset %s
-        """
-        params.extend([PAGE_SIZE, PAGE_SIZE * (page - 1)])
-
-        ret = []
-        for id, ts, data, msgid in list(db.execute(query, *params)):
-            if search and not log_matches_search(data, search):
-                continue
-            data["ts"] = ts.isoformat() + "Z"
-            data["id"] = id
-            evidence = delivery_evidence(db, db.get_cid(), msgid, data, ts)
-            if evidence:
-                data['delivery'] = evidence
-            ret.append(data)
-
-        count_query = "select count(id) from txnsends where cid = %s"
-        count_params = [db.get_cid()]
-        if search:
-            count_query += """
-                and (
-                    lower(coalesce(data->>'to', '')) like %s or
-                    lower(coalesce(data->>'fromemail', '')) like %s or
-                    lower(coalesce(data->>'subject', '')) like %s
-                )
-            """
-            count_params.extend([search_term, search_term, search_term])
-        if start_dt is not None:
-            count_query += " and ts >= %s"
-            count_params.append(start_dt)
-        if end_dt is not None:
-            count_query += " and ts <= %s"
-            count_params.append(end_dt)
-
-        total = db.single(count_query, *count_params)
-
-        req.context["result"] = {
-            "records": ret,
-            "page_size": PAGE_SIZE,
-            "total": total,
-        }
+        req.context['result'] = query_messages(db, db.get_cid(), search, start_dt, end_dt, page, PAGE_SIZE)
 
 
 class LogExport(object):
@@ -184,6 +118,7 @@ def export_transactional_log(cid: str, exportid: str, path: str) -> None:
     with open_db() as db:
         try:
             cnt = 0
+            export_cutoff = datetime.utcnow()
 
             file = "/tmp/transactional-log-%s.csv" % exportid
             fp = open(file, "w")
@@ -207,18 +142,9 @@ def export_transactional_log(cid: str, exportid: str, path: str) -> None:
                 ],
             )
             writer.writeheader()
-            for ts, data in db.execute(
-                """
-                    select ts, data from txnsends
-                    where cid = %s
-                    order by ts desc
-            """,
-                cid,
-            ):
-                formatted_ts = ts.isoformat() + "Z"
-                status = data.get("status", "")
-                if data.get("event") == "Injection" and status == "Accepted":
-                    status = "Queued"
+            for data in export_messages(db, cid, export_cutoff):
+                formatted_ts = data['ts']
+                status = data['summary_status']
                 writer.writerow(
                     {
                         "Event": data.get("event") or "Delivery",
@@ -230,8 +156,8 @@ def export_transactional_log(cid: str, exportid: str, path: str) -> None:
                         "Tag": data.get("tag") or "untagged",
                         "Date": formatted_ts,
                         "Status": status,
-                        "Error": data.get("error", ""),
-                        "Opened": "true" if data.get("open") else "",
+                        "Error": data.get("error") or (data.get('delivery') or {}).get('reason', ''),
+                        "Opened": "true" if data.get("display_open") else "",
                         "Clicked": "true" if data.get("click") else "",
                         "Unsubscribed": "true" if data.get("unsub") else "",
                         "Complained": "true" if data.get("complaint") else "",

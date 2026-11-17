@@ -55,3 +55,61 @@ section#table-sec.white-table-section {
 .log-clear-button {
   flex: 0 0 auto;
 }
+
+.log-message-row {
+  cursor: pointer;
+}
+
+.log-message-row:focus {
+  outline: 2px solid #2863d6;
+  outline-offset: -2px;
+}
+
+.log-table-help {
+  color: #526274;
+  font-size: 13px;
+}
+
+.log-table td:nth-child(2),
+.log-table td:nth-child(3),
+.log-table td:nth-child(4) {
+  overflow-wrap: anywhere;
+  min-width: 130px;
+}
+
+.log-table td:nth-child(5) {
+  white-space: nowrap;
+}
+
+.log-message-details {
+  display: grid;
+  grid-template-columns: 150px minmax(0, 1fr);
+  gap: 10px 18px;
+  margin: 0;
+}
+
+.log-message-details dd {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.log-message-modal .modal-body {
+  max-height: calc(100vh - 220px);
+  overflow-y: auto;
+}
+
+.log-message-history {
+  margin-top: 20px;
+  overflow-wrap: anywhere;
+}
+
+@media (max-width: 600px) {
+  .log-message-details {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 4px;
+  }
+
+  .log-message-details dd {
+    margin-bottom: 12px;
+  }
+}

@@ -87,8 +87,8 @@ def test_log_filters_by_datetime_range():
     assert len(db.executed) == 2
     query, args = db.executed[0]
     assert "where cid = %s" in query
-    assert "and ts >= %s" in query
-    assert "and ts <= %s" in query
+    assert "and g.submitted_at >= %s" in query
+    assert "and g.submitted_at <= %s" in query
     assert args[0] == db.cid
     assert args[1].year == 2026
     assert args[2].year == 2026

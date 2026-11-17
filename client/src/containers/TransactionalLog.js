@@ -1,15 +1,13 @@
 import React, { Component } from "react";
-import { Nav, NavItem, Table, Button, FormControl } from "react-bootstrap";
+import { Nav, NavItem, Button, FormControl } from "react-bootstrap";
 import axios from "axios";
-import _ from "underscore";
 import LoaderPanel from "../components/LoaderPanel";
 import TitlePage from "../components/TitlePage";
 import MenuNavbar from "../components/MenuNavbar";
 import { EDTableSection, EDTabs } from "../components/EDDOM";
-import moment from "moment";
 import notify from "../utils/notify";
 import { serializeDatetimeFilterValue } from "../utils/transactionalLog";
-import TransactionalDeliveryStatus from "../components/TransactionalDeliveryStatus";
+import TransactionalLogMessages from "../components/TransactionalLogMessages";
 
 import "./TransactionalLog.css";
 
@@ -95,25 +93,6 @@ export default class TransactionalLog extends Component {
     this.props.history.push(url);
   }
 
-  rowClass = event => {
-    if (!event || event === 'Delivery') {
-      return "table-success";
-    } else if (event === 'Injection') {
-      return "table-info";
-    } else {
-      return "table-danger";
-    }
-  }
-
-  displayStatus = l => {
-    if (l.delivery) {
-      return <TransactionalDeliveryStatus delivery={l.delivery} />;
-    }
-    if (l.error) return l.error;
-    if (l.event === 'Injection' && l.status === 'Accepted') return 'Queued';
-    return l.status || 'OK';
-  }
-
   exportClicked = async () => {
     await axios.post('/api/transactional/log/export');
 
@@ -178,64 +157,7 @@ export default class TransactionalLog extends Component {
           {
             (this.state.data && this.state.data.records && this.state.data.records.length) ?
               <div>
-                <Table className="space15 log-table" responsive>
-                  <thead>
-                    <tr>
-                      <th>Event</th>
-                      <th>From</th>
-                      <th>To</th>
-                      <th>Subject</th>
-                      <th>Tag</th>
-                      <th>Date</th>
-                      <th>Status</th>
-                      <th className="text-center">Opened</th>
-                      <th className="text-center">Clicked</th>
-                      <th className="text-center">Unsubscribed</th>
-                      <th className="text-center">Complained</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {
-                    _.map(this.state.data.records, l =>
-                        <tr key={l.id} className={this.rowClass(l.event)}>
-                          <td>
-                            {l.event || 'Delivery'}
-                          </td>
-                          <td>
-                            {l.fromname ? l.fromname + ' <' + l.fromemail + '>' : l.fromemail}
-                          </td>
-                          <td>
-                            {l.toname ? l.toname + ' <' + l.to + '>' : l.to}
-                          </td>
-                          <td>
-                            {l.subject}
-                          </td>
-                          <td>
-                            {l.tag || 'untagged'}
-                          </td>
-                          <td>
-                            {moment(l.ts).format('l LTS')}
-                          </td>
-                          <td>
-                            {this.displayStatus(l)}
-                          </td>
-                          <td className="text-center">
-                            {l.open ? <i className="fa fa-check-square-o" /> : ''}
-                          </td>
-                          <td className="text-center">
-                            {l.click ? <i className="fa fa-check-square-o" /> : ''}
-                          </td>
-                          <td className="text-center">
-                            {l.unsub ? <i className="fa fa-check-square-o" /> : ''}
-                          </td>
-                          <td className="text-center">
-                            {l.complaint ? <i className="fa fa-check-square-o" /> : ''}
-                          </td>
-                        </tr>
-                    )
-                  }
-                  </tbody>
-                </Table>
+                <TransactionalLogMessages records={this.state.data.records} />
                 {
                   this.maxPage() > 1 &&
                   <div className="form-inline space-bottom" style={{display: 'flex', gap: '16px', alignItems: 'center'}}>
