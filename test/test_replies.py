@@ -322,6 +322,9 @@ class TestReplies(test_base.TestBase):
 
     def test_broadcast_default_routes_are_idempotent_and_opt_out_never_forwards(self):
         source=self.create();enrol=self.enrol(source)
+        # Other suites share this account; a broadcast reply must add no
+        # automation email events, irrespective of previously retained events.
+        event_count=self.db.single('select count(*) from automation_email_events where cid=%s',self.cid)
         def route():return r.broadcast_reply(self.db,self.cid,'owned-broadcast','owned-send',{'Email':enrol['contact_email']},
             'owner@example.invalid','Owner <owner@example.invalid>')
         address=route();self.assertEqual(route(),address)
@@ -333,7 +336,7 @@ class TestReplies(test_base.TestBase):
             self.inbound(address,enrol['contact_email'],{'TextBody':'unsubscribe','MessageID':'<broadcast-optout@example.invalid>'})
             self.assertEqual(forward.call_count,1)
         self.assertEqual(self.state(enrol)['status'],'exited')
-        self.assertEqual(self.db.single('select count(*) from automation_email_events where cid=%s',self.cid),0)
+        self.assertEqual(self.db.single('select count(*) from automation_email_events where cid=%s',self.cid),event_count)
 
     def test_real_native_campaign_audience_encoder_assigns_distinct_default_reply_routes(self):
         import io,os
