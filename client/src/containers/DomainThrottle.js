@@ -54,6 +54,10 @@ class DomainThrottle extends Component {
   }
 
   render() {
+    const caps = {...this.props.data};
+    ['minlimit', 'hourlimit', 'daylimit'].forEach(key => {
+      if (caps[key] == null) caps[key] = '';
+    });
     return (
       <LoaderPanel isLoading={this.props.isLoading}>
         <SaveNavbar isAdmin={true} title={this.props.id === 'new'?'Create Domain Throttle':'Edit Domain Throttle'}
@@ -92,7 +96,7 @@ class DomainThrottle extends Component {
               <FormControlLabel
                 id="minlimit"
                 label="Limit per Minute"
-                obj={this.props.data}
+                obj={caps}
                 type="number"
                 min="0"
                 onChange={this.handleChange}
@@ -103,7 +107,7 @@ class DomainThrottle extends Component {
               <FormControlLabel
                 id="hourlimit"
                 label="Limit per Hour"
-                obj={this.props.data}
+                obj={caps}
                 type="number"
                 min="0"
                 onChange={this.handleChange}
@@ -114,7 +118,7 @@ class DomainThrottle extends Component {
               <FormControlLabel
                 id="daylimit"
                 label="Limit per Day"
-                obj={this.props.data}
+                obj={caps}
                 type="number"
                 min="0"
                 onChange={this.handleChange}
