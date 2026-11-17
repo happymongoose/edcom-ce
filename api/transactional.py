@@ -36,6 +36,7 @@ from .shared.tasks import tasks, LOW_PRIORITY, HIGH_PRIORITY
 from .shared.s3 import s3_write, s3_read, s3_write_stream, s3_delete
 from .shared.log import get_logger
 from .transactional_search import log_matches_search
+from .transactional_delivery import delivery_evidence
 
 log = get_logger()
 
@@ -83,7 +84,7 @@ class Log(object):
             )
 
         query = """
-            select id, ts, data from txnsends
+            select id, ts, data, msgid from txnsends
             where cid = %s
         """
         params = [db.get_cid()]
@@ -113,11 +114,14 @@ class Log(object):
         params.extend([PAGE_SIZE, PAGE_SIZE * (page - 1)])
 
         ret = []
-        for id, ts, data in db.execute(query, *params):
+        for id, ts, data, msgid in list(db.execute(query, *params)):
             if search and not log_matches_search(data, search):
                 continue
             data["ts"] = ts.isoformat() + "Z"
             data["id"] = id
+            evidence = delivery_evidence(db, db.get_cid(), msgid, data, ts)
+            if evidence:
+                data['delivery'] = evidence
             ret.append(data)
 
         count_query = "select count(id) from txnsends where cid = %s"

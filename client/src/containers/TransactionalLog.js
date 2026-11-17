@@ -9,6 +9,7 @@ import { EDTableSection, EDTabs } from "../components/EDDOM";
 import moment from "moment";
 import notify from "../utils/notify";
 import { serializeDatetimeFilterValue } from "../utils/transactionalLog";
+import TransactionalDeliveryStatus from "../components/TransactionalDeliveryStatus";
 
 import "./TransactionalLog.css";
 
@@ -105,6 +106,9 @@ export default class TransactionalLog extends Component {
   }
 
   displayStatus = l => {
+    if (l.delivery) {
+      return <TransactionalDeliveryStatus delivery={l.delivery} />;
+    }
     if (l.error) return l.error;
     if (l.event === 'Injection' && l.status === 'Accepted') return 'Queued';
     return l.status || 'OK';
