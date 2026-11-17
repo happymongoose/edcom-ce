@@ -2186,6 +2186,41 @@ class TestAutomationExecution(test_base.TestBase):
 
         self.cleanup(automation["id"])
 
+    def test_marketing_domain_throttle_defers_without_skipping_or_reserving_email(self):
+        email, _ = self.create_contact()
+        route_id = self.assign_single_debug_route()
+        automation = self.create_send_email_automation()
+        enrolment = self.enrol(automation['id'], email)
+        cid = self.user_cookie['cid']
+        throttle_id = shortuuid.uuid()
+        self.db.execute('insert into domainthrottles (id,cid,data) values (%s,%s,%s)',
+            throttle_id, cid, {'route': route_id, 'domains': '*', 'active': True,
+                              'minlimit': 0, 'hourlimit': None, 'daylimit': None})
+        try:
+            for _ in range(4):
+                result = self.run_next(automation['id'], enrolment['id'])
+                self.assertEqual(result.status_code, 200, result.text)
+                current = result.json['enrolment']
+                self.assertEqual(current['status'], 'ready')
+                self.assertEqual(current['current_node_id'], 'node_send_email_1')
+                self.assert_claim_cleared(current)
+                self.assertEqual(current.get('transitions_without_wait', 0), 0)
+                step = result.json['step_run']
+                self.assertEqual(step['status'], 'deferred')
+                self.assertEqual(step['throttle_reason'], 'marketing_send_limit')
+                self.assertEqual(step['email_delivery_status'], 'not_sent')
+            self.assertEqual(self.debug_email_logs(automation['id']), [])
+            self.db.execute('update domainthrottles set data=data || %s where id=%s',
+                            {'minlimit': None}, throttle_id)
+            delivered = self.run_next(automation['id'], enrolment['id'])
+            self.assertEqual(delivered.status_code, 200, delivered.text)
+            self.assertTrue(delivered.json['step_run']['sent'])
+            self.assertEqual(delivered.json['enrolment']['current_node_id'], 'node_exit_1')
+            self.assertEqual(len(self.debug_email_logs(automation['id'])), 1)
+        finally:
+            self.db.execute('delete from domainthrottles where id=%s', throttle_id)
+            self.cleanup(automation['id'])
+
     def test_running_send_email_records_debug_log_and_advances(self):
         email, _ = self.create_contact()
         route_id = self.assign_single_debug_route()

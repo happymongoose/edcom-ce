@@ -254,7 +254,9 @@ def check_send_limit(
     domaindaylimitexact: int | None = None
 
     log.debug("domain throttles: %s", domainthrottles)
-    for dt in domainthrottles:
+    # These UI-configured caps govern marketing volume only. Transactional
+    # mail still uses account safety limits below and transport-level backoff.
+    for dt in (() if transactional else domainthrottles):
         if dt["route"] != route:
             continue
 
@@ -354,9 +356,10 @@ def check_send_limit(
                 pipe.watch(hourkey)
                 pipe.watch(daykey)
                 pipe.watch(monthkey)
-                pipe.watch(domainminkey)
-                pipe.watch(domainhourkey)
-                pipe.watch(domaindaykey)
+                if not transactional:
+                    pipe.watch(domainminkey)
+                    pipe.watch(domainhourkey)
+                    pipe.watch(domaindaykey)
                 if paid:
                     pipe.watch(creditskey)
                     pipe.watch(creditsexpirekey)
@@ -473,9 +476,6 @@ def check_send_limit(
                     for limit, count in (
                         (minlimit, mincnt), (hourlimit, hourcnt),
                         (daylimit, daycnt), (monthlimit, monthcnt),
-                        (domainminlimit, domainmincnt),
-                        (domainhourlimit, domainhourcnt),
-                        (domaindaylimit, domaindaycnt),
                     ):
                         if limit is not None and count is not None:
                             reserved = (limit * reserve_pct + 99) // 100

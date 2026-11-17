@@ -61,10 +61,11 @@ class TestLegacyFunnelDispatch(unittest.TestCase):
         from datetime import datetime
         from unittest.mock import MagicMock, patch
         from io import BytesIO
-        from api import funnels
+        from api import funnels, funnel_participation
         from api.shared.utils import MPDictReader
         db = MagicMock()
         db.__enter__.return_value = db
+        db.conn.autocommit = False
         cid = "owned-customer"
         recipient = "owned@example.test"
         message = {
@@ -79,7 +80,7 @@ class TestLegacyFunnelDispatch(unittest.TestCase):
         db.messages.get.return_value = message
         db.funnels.get.return_value = {
             "id": "funnel", "cid": cid, "active": True, "messages": [entry],
-            "route": "route", "type": "tags", "exittags": [],
+            "route": "route", "type": "tags", "tags": ["owned-entry"], "exittags": [],
         }
         db.companies.get.return_value = {
             "id": cid, "cid": "owner", "routes": ["route"], "frontend": "front",
@@ -99,12 +100,22 @@ class TestLegacyFunnelDispatch(unittest.TestCase):
             "id": "native", "cid": "owner", "url": "http://native.invalid",
             "accesskey": "fixture-only", "failed_update": False,
         }]
-        db.row.return_value = None
+        # Mirror the current membership and durable batch binding queries; keep
+        # the real eligibility and dispatch helpers in this caller-contract test.
+        def row_result(sql, *params):
+            if 'select contact_id,props from contacts.' in sql:
+                return (42, {'Unsubscribed': ['true']} if suppressed else {})
+            if 'select f.id,f.data,m.data from messages' in sql:
+                return ('funnel', db.funnels.get.return_value, message)
+            if 'select q.id,q.run_id from funnelqueue' in sql:
+                return (123, None)
+            return None
+        db.row.side_effect = row_result
         state = {"sent": False}
         def execute(sql, *params):
             if sql.lstrip().startswith("select id, email from funnelqueue"):
                 return [] if state["sent"] else [(123, recipient)]
-            if "update funnelqueue set sent = true" in sql:
+            if "update funnelqueue set sent=true" in sql:
                 state["sent"] = True
             return []
         db.execute.side_effect = execute
@@ -115,6 +126,7 @@ class TestLegacyFunnelDispatch(unittest.TestCase):
         if transport_failure:
             response.raise_for_status.side_effect = RuntimeError("fixture transport failed")
         with patch.object(funnels, "open_db", return_value=db), \
+             patch.object(funnel_participation, "open_db", return_value=db), \
              patch.object(funnels, "take_lock", return_value=True), \
              patch.object(funnels, "get_segment_rows", return_value=[row]), \
              patch.object(funnels, "supp_rows", return_value=[]), \

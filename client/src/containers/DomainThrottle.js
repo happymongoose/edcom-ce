@@ -64,6 +64,7 @@ class DomainThrottle extends Component {
             </div>
             <br/>
             <EDFormBox>
+              <p>These limits apply to marketing emails, including campaigns and automation emails. Transactional emails bypass these limits and still respect receiving-server backoff.</p>
               { !this.props.routes
               ?
                 null
@@ -97,8 +98,7 @@ class DomainThrottle extends Component {
                 onChange={this.handleChange}
                 space
                 style={{width:'100px'}}
-                required={true}
-                help={this.props.data.minlimit === 0 ? 'Warning: a value of 0 in this field will stop all mail sending to the above domain(s)' : undefined}
+                help={this.props.data.minlimit === 0 ? 'Warning: a value of 0 stops marketing emails to these domains.' : 'Leave blank for unlimited.'}
               />
               <FormControlLabel
                 id="hourlimit"
@@ -109,8 +109,7 @@ class DomainThrottle extends Component {
                 onChange={this.handleChange}
                 space
                 style={{width:'100px'}}
-                required={true}
-                help={this.props.data.hourlimit === 0 ? 'Warning: a value of 0 in this field will stop all mail sending to the above domain(s)' : undefined}
+                help={this.props.data.hourlimit === 0 ? 'Warning: a value of 0 stops marketing emails to these domains.' : 'Leave blank for unlimited.'}
               />
               <FormControlLabel
                 id="daylimit"
@@ -121,8 +120,7 @@ class DomainThrottle extends Component {
                 onChange={this.handleChange}
                 space
                 style={{width:'100px'}}
-                required={true}
-                help={this.props.data.daylimit === 0 ? 'Warning: a value of 0 in this field will stop all mail sending to the above domain(s)' : undefined}
+                help={this.props.data.daylimit === 0 ? 'Warning: a value of 0 stops marketing emails to these domains.' : 'Leave blank for unlimited.'}
               />
             </EDFormBox>
           </EDFormSection>

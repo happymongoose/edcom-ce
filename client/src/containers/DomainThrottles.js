@@ -88,6 +88,7 @@ class DomainThrottles extends Component {
             <Button bsStyle="primary" onClick={this.createClicked}>Add Throttle</Button>
        } />
         <LoaderPanel isLoading={this.props.isLoading}>
+          <p>Domain throttles limit marketing emails, including campaigns and automation emails. Transactional emails bypass these limits and still respect receiving-server backoff.</p>
           <EDTableSection>
           {
             data.length ?
@@ -119,10 +120,10 @@ class DomainThrottles extends Component {
                             {this.getDomains(e)}
                           </td>
                           <td>
-                            {e.hourlimit}
+                            {typeof e.hourlimit === 'number' ? e.hourlimit : 'Unlimited'}
                           </td>
                           <td>
-                            {e.daylimit}
+                            {typeof e.daylimit === 'number' ? e.daylimit : 'Unlimited'}
                           </td>
                           <td>
                             {

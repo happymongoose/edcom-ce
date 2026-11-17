@@ -43,7 +43,7 @@ from .shared.utils import is_true
 from .shared.utils import generate_html, remove_newlines
 from .shared.utils import check_automation_diagnostics
 from .shared.utils import gather_init, gather_complete, gather_check, run_task
-from .shared.send import check_test_limit, send_backend_mail, validate_sender_domains, MailNotSentError
+from .shared.send import check_test_limit, check_send_limit, load_domain_throttles, send_backend_mail, validate_sender_domains, MailNotSentError
 from .transactional import add_test_txn_log
 from .shared.segments import (
     Cache,
@@ -6529,6 +6529,10 @@ def _reserve_automation_email(db: DB, cid: str, automation_id: str, contact_id: 
     return True
 
 
+class _MarketingSendLimit(Exception):
+    pass
+
+
 def _run_next_automation_enrolment(
     db: DB,
     cid: str,
@@ -7124,6 +7128,17 @@ def _run_next_automation_enrolment(
                 allowed = _reserve_automation_email(db, cid, id, enrolment["contact_id"], automation_email_id, run_id)
                 throttled = not allowed
                 if allowed:
+                    if node.get('delivery_service') != 'postmark':
+                        oldcid = db.get_cid()
+                        try:
+                            limits = load_domain_throttles(db, company)
+                        finally:
+                            db.set_cid(oldcid)
+                        if not check_send_limit(company, route_id,
+                                recipient_email.rsplit('@', 1)[-1].lower(), limits, 1):
+                            subject_tests.outcome(db, cid, run_id, 'not_sent')
+                            _patch_step_run(db, cid, run_id, {'email_delivery_status': 'not_sent'})
+                            raise _MarketingSendLimit()
                     assignment = db.single("select data->'subject_assignment' from automation_step_runs where cid=%s and id=%s", cid, run_id)
                     if assignment:
                         subject = assignment["subject"]
@@ -7245,6 +7260,15 @@ def _run_next_automation_enrolment(
         else:
             _patch_step_run(db, cid, run_id, success_data)
             _advance_claimed_enrolment(db, cid, id, enrolment_id, claim_token, enrolment_update)
+    except _MarketingSendLimit:
+        # A volume limit is a normal scheduling delay, not a failed delivery.
+        # Keep the current node and its visit budget untouched until admission.
+        retry_at = _iso_datetime(datetime.utcnow() + timedelta(minutes=1))
+        _patch_step_run(db, cid, run_id, {'status': 'deferred', 'action': 'send_email',
+            'sent': False, 'throttled': True, 'throttle_reason': 'marketing_send_limit',
+            'retry_after': retry_at})
+        _release_run_claim(db, cid, id, enrolment_id, claim_token, 'ready', _utc_now(),
+            {'retry_after': retry_at})
     except subject_tests.Gate as gate:
         with _locked_automation(db, cid, id):
             current = db.single("select data from automation_subject_tests where cid=%s and id=%s", cid, gate.experiment_id)

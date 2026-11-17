@@ -52,9 +52,9 @@ class TestTransactionalReserve(unittest.TestCase):
             with self.subTest(field=field):
                 limits = [{'route': 'route', 'domainsparsed': ['*'], field: 10},
                           {'route': 'route', 'domainsparsed': ['example.invalid'], field: 100}]
-                self.assertEqual(self.send(throttles=limits), 80)
-                self.assertEqual(self.send(transactional=True, throttles=limits), 20)
-                self.assertEqual(self.send(transactional=True, throttles=limits), 0)
+                self.assertEqual(self.send(throttles=limits), 100)
+                self.assertEqual(self.send(throttles=limits), 0)
+                self.assertEqual(self.send(transactional=True, throttles=limits), 1000)
                 self.rdb.delete(*list(self.rdb.scan_iter('*' + self.cid + '*')))
 
     def test_disabled_unlimited_rounding_and_full_reserve(self):
@@ -108,10 +108,28 @@ class TestTransactionalReserve(unittest.TestCase):
 
     def test_reserve_does_not_leak_between_accounts_or_domains(self):
         limits = [{'route': 'route', 'domainsparsed': ['*'], 'minlimit': 100}]
-        self.assertEqual(self.send(throttles=limits), 80)
-        self.assertEqual(self.send(throttles=limits, domain='other.invalid'), 80)
-        self.assertEqual(self.send(transactional=True, throttles=limits), 20)
+        self.assertEqual(self.send(throttles=limits), 100)
+        self.assertEqual(self.send(throttles=limits, domain='other.invalid'), 100)
+        self.assertEqual(self.send(transactional=True, throttles=limits), 1000)
         self.assertEqual(self.send(throttles=limits, route='other'), 1000)
+
+    def test_transactional_does_not_spend_marketing_domain_budget(self):
+        limits = [{'route': 'route', 'domainsparsed': ['*'],
+                   'minlimit': 10, 'hourlimit': 15, 'daylimit': 20}]
+        self.assertEqual(self.send(100, transactional=True, throttles=limits), 100)
+        self.assertEqual(list(self.rdb.scan_iter('*' + self.cid + '-route-*')), [])
+        # Original positional calling convention remains marketing by default.
+        self.assertEqual(check_send_limit(self.company, 'route', 'example.invalid', limits, 100), 10)
+        self.assertEqual(self.send(throttles=limits), 0)
+        self.assertEqual(self.send(100, transactional=True, throttles=limits), 100)
+        self.assertEqual(self.send(throttles=limits), 0)
+
+    def test_zero_domain_caps_block_only_marketing(self):
+        for field in ('minlimit', 'hourlimit', 'daylimit'):
+            with self.subTest(field=field):
+                limits = [{'route': 'route', 'domainsparsed': ['example.invalid'], field: 0}]
+                self.assertEqual(self.send(throttles=limits), 0)
+                self.assertEqual(self.send(1, transactional=True, throttles=limits), 1)
 
     def test_invalid_configuration_fails_closed(self):
         for value in ('-1', '101', 'garbage', '1.5'):
@@ -129,7 +147,9 @@ class TestTransactionalReserve(unittest.TestCase):
             for n in range(3):
                 db.execute('insert into txnqueue (cid,route,domain,data) values (%s,%s,%s,%s)',
                            self.cid, 'route', 'example.invalid', {'fixture': n})
-            with patch.object(transactional, 'run_task') as dispatch:
+            limits = [{'route': 'route', 'domainsparsed': ['*'], 'daylimit': 0}]
+            with patch.object(transactional, 'load_domain_throttles', return_value=limits), \
+                    patch.object(transactional, 'run_task') as dispatch:
                 transactional.check_txns()
             calls = [call for call in dispatch.call_args_list if call.args[1]['id'] == self.cid]
             self.assertEqual(len(calls), 3)
