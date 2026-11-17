@@ -1,0 +1,11 @@
+[Unit]
+Description=Check complaint pipeline and Microsoft backoff every five minutes
+
+[Timer]
+OnBootSec=90s
+OnUnitActiveSec=5min
+RandomizedDelaySec=20s
+Persistent=yes
+
+[Install]
+WantedBy=timers.target

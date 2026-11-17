@@ -1,0 +1,23 @@
+[Unit]
+Description=Independent EDCOM complaint pipeline watchdog
+After=network-online.target docker.service
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+ExecStart=/usr/bin/python3 /usr/local/lib/edcom/complaint_watchdog.py
+TimeoutStartSec=150
+User=root
+UMask=0077
+StateDirectory=edcom-complaint-watchdog
+StateDirectoryMode=0700
+ProtectSystem=strict
+ProtectHome=read-only
+PrivateTmp=yes
+NoNewPrivileges=yes
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectControlGroups=yes
+RestrictSUIDSGID=yes
+RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6
+CapabilityBoundingSet=
