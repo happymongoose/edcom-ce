@@ -91,6 +91,11 @@ def validate_segment_rules(parts, depth=0):
     for part in parts:
         if not isinstance(part, dict):
             raise ValueError('Choose a valid segment rule.')
+        if part.get('type') == 'JourneyEngagement':
+            if (part.get('action') not in ('opened', 'not_opened', 'clicked', 'not_clicked')
+                    or part.get('scope') not in ('automation', 'funnel')
+                    or not isinstance(part.get('journey_id'), str) or not part['journey_id'].strip()):
+                raise ValueError('Choose an engagement condition and an automation or legacy funnel.')
         if part.get('type') == 'MarketingClicks':
             if part.get('action') not in ('clicked', 'not_clicked'):
                 raise ValueError('Choose has or has not clicked for the email link activity rule.')

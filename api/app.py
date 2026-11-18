@@ -4200,6 +4200,10 @@ app.add_route("/api/automation-list-enrolments/{id}", automations.AutomationList
 app.add_route("/api/automations/{id}/enrolments/segment", automations.AutomationSegmentEnrolments())
 app.add_route("/api/automation-segment-enrolments/{id}", automations.AutomationSegmentEnrolmentStatus())
 app.add_route("/api/automations/{id}/history", automations.AutomationHistory())
+from .automation_reporting import Automations as ReportingAutomations, AutomationReplies as ReportingReplies
+app.add_route("/api/reporting/automations", ReportingAutomations())
+app.add_route("/api/reporting/automation-replies", ReportingReplies())
+
 from .automation_journey import Journey, Control as JourneyControl
 app.add_route('/api/automations/{id}/enrolments/{enrolment_id}/journey', Journey())
 app.add_route('/api/automations/{id}/enrolments/{enrolment_id}/journey/control', JourneyControl())

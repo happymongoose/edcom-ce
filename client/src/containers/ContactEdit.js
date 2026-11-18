@@ -530,19 +530,22 @@ export class ContactEdit extends Component {
                     <td>{enrolment.updated_at ? moment(enrolment.updated_at).format('l LTS') : ''}</td>
                     <td>{enrolment.source}</td>
                     <td>
-                      <Link className="btn btn-default btn-sm" to={automationImpersonatedHref('/automations/'+enrolment.automation_id+'/journey/'+enrolment.id,this.props.loggedInImpersonate)}>View journey</Link>{' '}
-                      {
-                        enrolment.cancellable ?
-                          <Button
-                            type="button"
-                            bsStyle="danger"
-                            onClick={this.confirmCancelAutomation.bind(null, enrolment)}
-                          >
-                            End automation
-                          </Button>
-                        :
-                          null
-                      }
+                      <div style={{display: 'flex', flexDirection: 'column', alignItems: 'flex-start', gap: '20px', minWidth: '150px'}}>
+                        <Link className="btn btn-default btn-sm" to={automationImpersonatedHref('/automations/'+enrolment.automation_id+'/journey/'+enrolment.id,this.props.loggedInImpersonate)}>View journey</Link>
+                        {
+                          enrolment.cancellable ?
+                            <Button
+                              type="button"
+                              bsStyle="danger"
+                              style={{whiteSpace: 'nowrap'}}
+                              onClick={this.confirmCancelAutomation.bind(null, enrolment)}
+                            >
+                              End automation
+                            </Button>
+                          :
+                            null
+                        }
+                      </div>
                     </td>
                   </tr>
                 );

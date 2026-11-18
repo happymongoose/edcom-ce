@@ -222,10 +222,11 @@ def get_segment_rows(
         for row, in db.execute(
             f"""
         with automation_clicks as (
-            select e.contact_id, max(extract(epoch from e.ts))::double precision as last_click
+            select e.contact_id, max(extract(epoch from e.ts)) filter (where e.event_type='click')::double precision as last_click,
+                jsonb_agg(distinct jsonb_build_array(e.automation_id, e.event_type)) as engagement
             from automation_email_events e
             join contacts."contact_lists_{cid}" l on l.contact_id=e.contact_id
-            where e.cid=%s and e.event_type='click' and e.ts <= %s
+            where e.cid=%s and e.event_type in ('open','click') and e.ts <= %s
               and l.list_id=any(%s) and ({hashlimit}=1 or mod(e.contact_id,{hashlimit})=%s)
             group by e.contact_id
         ), values as (
@@ -246,8 +247,11 @@ def get_segment_rows(
             group by c.contact_id
         ),
         open_logs as (
-            select c.contact_id, array_agg(jsonb_build_array(ts, campid) order by ts) filter (where campid is not null) as open_logs
+            select c.contact_id, array_agg(jsonb_build_array(ts, campid) order by ts) filter (where campid is not null) as open_logs,
+                jsonb_agg(distinct m.data->>'funnel') filter (where m.id is not null) as funnel_opens
             from contacts."contact_open_logs_{cid}" c
+            left join messages m on m.id=c.campid and m.cid=%s
+                and exists (select 1 from funnels f where f.id=m.data->>'funnel' and f.cid=m.cid)
             join contacts."contact_lists_{cid}" l on l.contact_id = c.contact_id
             where l.list_id = any(%s)
             and ({hashlimit} = 1 or mod(c.contact_id, {hashlimit}) = %s)
@@ -255,8 +259,11 @@ def get_segment_rows(
             group by c.contact_id
         ),
         click_logs as (
-            select c.contact_id, array_agg(jsonb_build_array(ts, jsonb_build_array(campid, linkindex, case when updatedts = 0 then null else updatedts end)) order by ts) filter (where campid is not null) as click_logs
+            select c.contact_id, array_agg(jsonb_build_array(ts, jsonb_build_array(campid, linkindex, case when updatedts = 0 then null else updatedts end)) order by ts) filter (where campid is not null) as click_logs,
+                jsonb_agg(distinct m.data->>'funnel') filter (where m.id is not null) as funnel_clicks
             from contacts."contact_click_logs_{cid}" c
+            left join messages m on m.id=c.campid and m.cid=%s
+                and exists (select 1 from funnels f where f.id=m.data->>'funnel' and f.cid=m.cid)
             join contacts."contact_lists_{cid}" l on l.contact_id = c.contact_id
             where l.list_id = any(%s)
             and ({hashlimit} = 1 or mod(c.contact_id, {hashlimit}) = %s)
@@ -272,6 +279,9 @@ def get_segment_rows(
                 '!!open-logs', coalesce(op.open_logs, '{{}}'),
                 '!!click-logs', coalesce(cl.click_logs, '{{}}'),
                 '!!automation-click-ts', jsonb_build_array(ac.last_click),
+                '!!automation-engagement', coalesce(ac.engagement, '[]'::jsonb),
+                '!!funnel-opens', coalesce(op.funnel_opens, '[]'::jsonb),
+                '!!funnel-clicks', coalesce(cl.funnel_clicks, '[]'::jsonb),
                 '!!tags', coalesce(v.tags, '{{}}'),
                 '!!device', coalesce(v.device, '{{}}'),
                 '!!os', coalesce(v.os, '{{}}'),
@@ -290,7 +300,7 @@ def get_segment_rows(
         and ({hashlimit} = 1 or mod(c.contact_id, {hashlimit}) = %s)
         {f'and %s >= 0' if alternate_plan else f'and ({hashlimit} = 1 or mod(l.contact_id, {hashlimit}) = %s)'}
         {rowsetexpr}
-        group by c.email, c.added, c.props, op.open_logs, cl.click_logs, ac.last_click, v.tags, v.device, v.os, v.browser, v.country, v.region, v.zip
+        group by c.email, c.added, c.props, op.open_logs, cl.click_logs, op.funnel_opens, cl.funnel_clicks, ac.last_click, ac.engagement, v.tags, v.device, v.os, v.browser, v.country, v.region, v.zip
     """,
             cid,
             datetime.utcnow(),
@@ -299,9 +309,11 @@ def get_segment_rows(
             listfactors,
             hashval,
             hashval,
+            cid,
             listfactors,
             hashval,
             hashval,
+            cid,
             listfactors,
             hashval,
             hashval,
@@ -359,6 +371,17 @@ def segment_eval_part(
     left: Tuple[Any, ...] | List[Any]
     t = part["type"]
     trace(cache, "type = %s", t)
+    if t == 'JourneyEngagement':
+        marketing_engagement.validate_segment_rules([part])
+        event_type = 'open' if part['action'] in ('opened', 'not_opened') else 'click'
+        target = part['journey_id']
+        if part['scope'] == 'automation':
+            matched = [target, event_type] in row.get('!!automation-engagement', [])
+        elif event_type == 'open':
+            matched = target in row.get('!!funnel-opens', [])
+        else:
+            matched = target in row.get('!!funnel-clicks', [])
+        return not matched if part['action'].startswith('not_') else matched
     if t == 'MarketingClicks':
         marketing_engagement.validate_segment_rules([part])
         latest = marketing_engagement.latest_row_click(row, cache.engagement_now)

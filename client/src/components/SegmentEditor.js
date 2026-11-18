@@ -1,5 +1,6 @@
 import AlphabeticalSelect from './AlphabeticalSelect';
 import DropdownButton from './AlphabeticalDropdownButton';
+import JourneyEngagementFields from './JourneyEngagementFields';
 import EmailClickHistoryFields from './EmailClickHistoryFields';
 import React, { Component } from "react";
 import { Button, Panel, FormControl, Glyphicon, MenuItem } from "react-bootstrap";
@@ -26,10 +27,12 @@ var menuparts = [
   'Lists',
   'Responses',
   'MarketingClicks',
+  'JourneyEngagement',
   'Group',
 ];
 
 var partprops = {
+  JourneyEngagement: {icon: <Glyphicon glyph="share"/>, color: 'warning', desc: 'Automation / Legacy Funnel Engagement Rule', menu: 'Automation / Legacy Funnel Engagement'},
   MarketingClicks: {icon: <Glyphicon glyph="link"/>, color: 'warning', desc: 'Email Link Activity Rule', menu: 'Email Link Activity'},
   Group: {
     icon: <i className="fa fa-object-group" />,
@@ -58,6 +61,7 @@ var partprops = {
 };
 
 function newRow(type, lists, segments, campaigns) {
+  if (type === 'JourneyEngagement') return {type, action: 'opened', scope: 'automation', journey_id: ''};
   if (type === 'MarketingClicks') return {type, action: 'clicked'};
   if (type === 'Info') {
     return {
@@ -1276,6 +1280,7 @@ class PartDisplay extends Component {
       Group: <GroupPartDisplay {...props}/>,
       Info: <InfoPartDisplay {...props}/>,
       Lists: <ListsPartDisplay {...props}/>,
+      JourneyEngagement: <JourneyEngagementFields {...props}/>,
       Responses: <ResponsesPartDisplay {...props}/>,
       MarketingClicks: <MarketingClicksPartDisplay {...props}/>,
     }[props.part.type];

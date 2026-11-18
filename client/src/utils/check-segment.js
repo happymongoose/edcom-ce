@@ -1,5 +1,7 @@
 import {clickHistoryWindowError} from '../components/EmailClickHistoryFields';
 function checkPart(p) {
+  if ((p.addl || []).some(row => !checkPart(row))) return false;
+  if (p.type === 'JourneyEngagement') return ['opened', 'not_opened', 'clicked', 'not_clicked'].includes(p.action) && ['automation', 'funnel'].includes(p.scope) && typeof p.journey_id === 'string' && !!p.journey_id.trim();
   if (p.type === 'MarketingClicks') return ['clicked', 'not_clicked'].includes(p.action) && !clickHistoryWindowError(p.lookback);
   if (p.type === 'Responses') {
     if (p.action !== 'sent' && p.action !== 'notsent' && p.timetype === 'inpast' && p.timenum === '')
