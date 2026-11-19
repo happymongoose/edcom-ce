@@ -1,18 +1,20 @@
+import adminOnly from '../components/AdminOnly';
 import React, { Component } from "react";
 import { sendGA4Event } from "../utils/tracking";
 import axios from "axios";
 import LoaderPanel from "../components/LoaderPanel";
 import LoaderButton from "../components/LoaderButton";
 import withLoadSave from "../components/LoadSave";
-import { SelectLabel, FormControlLabel } from "../components/FormControls";
+import { FormControlLabel } from "../components/FormControls";
 import SaveNavbar from "../components/SaveNavbar";
 import { EDFormSection, EDFormBox } from "../components/EDDOM";
 import getvalue from "../utils/getvalue";
-import _ from "underscore";
 
 class DomainThrottle extends Component {
   handleChange = event => {
-    this.props.update({[event.target.id]: {$set: getvalue(event)}})
+    const id = event.target.id;
+    const value = getvalue(event);
+    this.props.update({[id]: {$set: ['minlimit', 'hourlimit', 'daylimit'].includes(id) && value === '' ? null : value}})
   }
 
   handleSubmit = async event => {
@@ -64,24 +66,11 @@ class DomainThrottle extends Component {
           isSaving={this.props.isSaving} onBack={this.goBack} buttons={this.navbarButtons()} id={this.props.id}>
           <EDFormSection onSubmit={this.handleSubmit} formRef={this.props.formRef}>
             <div style={{ textAlign: 'center', padding: '10px', fontWeight: '500'}}>
-                <span role="img" aria-label="warning">⚠️</span> Throttles reset at 7am the following day in your Linux server's configured timezone. Check to make sure it's not UTC.
+                Daily domain counters reset at 07:00 UTC. Minute and hour counters reset at UTC minute and hour boundaries.
             </div>
             <br/>
             <EDFormBox>
-              <p>These limits apply to marketing emails, including campaigns and automation emails. Transactional emails bypass these limits and still respect receiving-server backoff.</p>
-              { !this.props.routes
-              ?
-                null
-              :
-              <SelectLabel
-                id="route"
-                label="Route:"
-                obj={this.props.data}
-                onChange={this.handleChange}
-                options={this.props.routes}
-                space
-              />
-              }
+              <p>These shared limits combine marketing emails from every customer and every sending route, including broadcasts, legacy funnels and automations. Transactional emails bypass these limits and still respect receiving-server backoff.</p>
               <FormControlLabel
                 id="domains"
                 label="Receiving Domains"
@@ -134,16 +123,10 @@ class DomainThrottle extends Component {
   }
 }
 
-export default withLoadSave({
+export default adminOnly(withLoadSave({
   extend: DomainThrottle,
-  initial: { route: '', domains: '*', minlimit: null, hourlimit: null, daylimit: null, active: true },
+  initial: { domains: '*', minlimit: null, hourlimit: null, daylimit: null, active: true },
   get: async ({id}) => (await axios.get('/api/domainthrottles/' + id)).data,
   post: ({data}) => axios.post('/api/domainthrottles', data),
   patch: ({id, data}) => axios.patch('/api/domainthrottles/' + id, data),
-  extra: {
-    routes: async () => _.sortBy((await axios.get('/api/userroutes')).data, l => l.name.toLowerCase()),
-  },
-  extramerge: {
-    route: 'routes',
-  }
-});
+}));

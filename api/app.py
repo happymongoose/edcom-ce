@@ -41,7 +41,7 @@ from .shared.utils import (
     handle_mg_error,
     handle_sp_error,
 )
-from .shared.crud import CRUDCollection, CRUDSingle, check_noadmin, compare_patch
+from .shared.crud import CRUDCollection, CRUDSingle, check_noadmin, compare_patch, patch_schema
 from .shared.send import send_rate, sparkpost_domain, mg_domain
 from .shared.tasks import tasks, HIGH_PRIORITY
 from .shared.s3 import s3_write, s3_size, s3_read, s3_copy, s3_delete, s3_write_stream, InvalidObjectKey
@@ -3665,18 +3665,71 @@ class SupportContact(object):
         req.context["result"] = {"email": os.environ["support_email"]}
 
 
-class DomainThrottles(CRUDCollection):
+DOMAIN_THROTTLE_SCHEMA = {
+    'type': 'object', 'required': ['domains', 'active'],
+    'properties': {
+        'domains': {'type': 'string', 'minLength': 1, 'maxLength': 16384},
+        'active': {'type': 'boolean'},
+        **{field: {'type': ['integer', 'null'], 'minimum': 0, 'maximum': 9007199254740991}
+           for field in ('minlimit', 'hourlimit', 'daylimit')},
+    }, 'additionalProperties': False,
+}
 
+
+def normalise_domain_throttle(req):
+    if not req.context['admin']:
+        raise falcon.HTTPUnauthorized()
+    doc = req.context.get('doc') or {}
+    if not isinstance(doc, dict):
+        raise falcon.HTTPBadRequest(title='Not JSON', description='A JSON object is required.')
+    for field in ('minlimit', 'hourlimit', 'daylimit'):
+        if doc.get(field) == '':
+            doc[field] = None
+    if isinstance(doc.get('domains'), str):
+        domains = doc['domains'].lower().split()
+        if not domains or any(any(character in domain for character in '@/:') for domain in domains):
+            raise falcon.HTTPBadRequest(title='Invalid receiving domains', description='Enter receiving domain names or wildcard patterns, without @ or URLs.')
+        doc['domains'] = '\n'.join(dict.fromkeys(domains))
+
+
+class DomainThrottles(CRUDCollection):
     def __init__(self) -> None:
-        self.domain = "domainthrottles"
-        self.useronly = True
+        self.domain = 'domainthrottles'
+        self.adminonly = True
+        self.schema = DOMAIN_THROTTLE_SCHEMA
+        self.userlog = 'domain throttle'
+
+    def on_get(self, req, resp):
+        normalise_domain_throttle(req)
+        super().on_get(req, resp)
+
+    def on_post(self, req, resp):
+        normalise_domain_throttle(req)
+        super().on_post(req, resp)
 
 
 class DomainThrottle(CRUDSingle):
-
     def __init__(self) -> None:
-        self.domain = "domainthrottles"
-        self.useronly = True
+        self.domain = 'domainthrottles'
+        self.adminonly = True
+        self.schema = patch_schema(DOMAIN_THROTTLE_SCHEMA)
+        self.userlog = 'domain throttle'
+
+    def on_get(self, req, resp, id):
+        normalise_domain_throttle(req)
+        super().on_get(req, resp, id)
+
+    def on_delete(self, req, resp, id):
+        normalise_domain_throttle(req)
+        if req.context['db'].domainthrottles.get(id) is None:
+            raise falcon.HTTPForbidden()
+        super().on_delete(req, resp, id)
+
+    def on_patch(self, req, resp, id):
+        normalise_domain_throttle(req)
+        if req.context['db'].domainthrottles.get(id) is None:
+            raise falcon.HTTPForbidden()
+        super().on_patch(req, resp, id)
 
 
 class UploadFile(object):

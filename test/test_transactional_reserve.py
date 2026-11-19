@@ -26,8 +26,11 @@ class TestTransactionalReserve(unittest.TestCase):
         self.clock = patch('api.shared.send.datetime', FixedTime)
         self.clock.start()
         self.rdb = redis_connect()
+        self.domain_namespace = patch('api.shared.send.DOMAIN_THROTTLE_NAMESPACE', 'domain-throttle-test:' + self.cid)
+        self.domain_namespace.start()
 
     def tearDown(self):
+        self.domain_namespace.stop()
         self.clock.stop()
         self.env.stop()
         keys = list(self.rdb.scan_iter('*' + self.cid + '*'))
@@ -106,18 +109,18 @@ class TestTransactionalReserve(unittest.TestCase):
         self.assertEqual(sum(results[::2]), 0)
         self.assertEqual(self.send(transactional=True), 0)
 
-    def test_reserve_does_not_leak_between_accounts_or_domains(self):
+    def test_marketing_domain_budget_is_shared_across_routes_but_not_receiving_domains(self):
         limits = [{'route': 'route', 'domainsparsed': ['*'], 'minlimit': 100}]
         self.assertEqual(self.send(throttles=limits), 100)
         self.assertEqual(self.send(throttles=limits, domain='other.invalid'), 100)
         self.assertEqual(self.send(transactional=True, throttles=limits), 1000)
-        self.assertEqual(self.send(throttles=limits, route='other'), 1000)
+        self.assertEqual(self.send(throttles=limits, route='other'), 0)
 
     def test_transactional_does_not_spend_marketing_domain_budget(self):
         limits = [{'route': 'route', 'domainsparsed': ['*'],
                    'minlimit': 10, 'hourlimit': 15, 'daylimit': 20}]
         self.assertEqual(self.send(100, transactional=True, throttles=limits), 100)
-        self.assertEqual(list(self.rdb.scan_iter('*' + self.cid + '-route-*')), [])
+        self.assertEqual(list(self.rdb.scan_iter('domain-throttle-test:' + self.cid + ':*')), [])
         # Original positional calling convention remains marketing by default.
         self.assertEqual(check_send_limit(self.company, 'route', 'example.invalid', limits, 100), 10)
         self.assertEqual(self.send(throttles=limits), 0)

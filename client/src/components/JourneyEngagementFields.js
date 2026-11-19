@@ -2,6 +2,27 @@ import React, {Component} from 'react';
 import axios from 'axios';
 import AlphabeticalSelect from './AlphabeticalSelect';
 
+export async function loadJourneyEngagementTargets() {
+  const [automations, funnels] = await Promise.all([
+    axios.get('/api/automations?archived=all'), axios.get('/api/funnels'),
+  ]);
+  return {automations: automations.data, funnels: funnels.data};
+}
+
+export function journeyEngagementError(rule) {
+  return !['opened', 'not_opened', 'clicked', 'not_clicked'].includes(rule.action) ||
+    !['automation', 'funnel'].includes(rule.scope) || typeof rule.journey_id !== 'string' ||
+    !rule.journey_id.trim() || rule.journey_id.length > 64 ? 'Choose an engagement condition and an automation or legacy funnel.' : '';
+}
+
+export function journeyEngagementSummary(rule, targets) {
+  const choices = (targets && (rule.scope === 'funnel' ? targets.funnels : targets.automations)) || [];
+  const target = choices.find(item => item.id === rule.journey_id);
+  const action = {opened: 'Has opened', not_opened: 'Has not opened', clicked: 'Has clicked', not_clicked: 'Has not clicked'}[rule.action] || 'Check';
+  return action + ' any email in ' + (rule.scope === 'funnel' ? 'legacy funnel' : 'automation') + ': ' +
+    (target ? target.name || target.id : rule.journey_id ? 'Selected journey unavailable' : 'No journey selected') + ' (all history)';
+}
+
 export default class JourneyEngagementFields extends Component {
   state = {automations: [], funnels: [], loading: true, error: false};
   componentDidMount() {this.load();}
@@ -9,10 +30,8 @@ export default class JourneyEngagementFields extends Component {
   load = async () => {
     this.setState({loading: true, error: false});
     try {
-      const [automations, funnels] = await Promise.all([
-        axios.get('/api/automations?archived=all'), axios.get('/api/funnels'),
-      ]);
-      if (!this.disposed) this.setState({automations: automations.data, funnels: funnels.data, loading: false});
+      const targets = await loadJourneyEngagementTargets();
+      if (!this.disposed) this.setState({...targets, loading: false});
     } catch (error) {
       if (!this.disposed) this.setState({error: true, loading: false});
     }
@@ -32,7 +51,8 @@ export default class JourneyEngagementFields extends Component {
       </select>{' in '}
       <select className="form-control" aria-label="Journey type" value={part.scope}
         onChange={event => {
-          this.props.onChange({target: {id: 'scope', value: event.target.value}}, () => this.change('journey_id', ''));
+          if (this.props.onScopeChange) this.props.onScopeChange(event.target.value);
+          else this.props.onChange({target: {id: 'scope', value: event.target.value}}, () => this.change('journey_id', ''));
         }}>
         <option value="automation">automation</option>
         <option value="funnel">legacy funnel</option>

@@ -1,3 +1,4 @@
+import JourneyEngagementFields, {loadJourneyEngagementTargets, journeyEngagementError, journeyEngagementSummary} from '../components/JourneyEngagementFields';
 import AlphabeticalSelect from '../components/AlphabeticalSelect';
 import DropdownButton from '../components/AlphabeticalDropdownButton';
 import EmailClickHistoryFields, {clickHistoryTypes, clickHistoryWindowError, clickHistoryWindowSummary} from '../components/EmailClickHistoryFields';
@@ -153,6 +154,7 @@ export function automationAddNodeMenuItems(hasEmails, hasLists) {
 }
 
 export function automationConditionItemTypeLabel(type) {
+  if (type === 'journey_engagement') return 'Automation / legacy funnel engagement';
   if (type === 'replied_email') return 'Has replied to email';
   if (type === 'not_replied_email') return 'Has not replied to email';
   if (type === 'clicked_any_marketing_email') return 'Has clicked a link in any email';
@@ -181,6 +183,7 @@ export function automationConditionItemTypeLabel(type) {
 }
 
 export function createAutomationConditionItem(type, options) {
+  if (type === 'journey_engagement') return {type, scope: 'automation', action: 'opened', journey_id: ''};
   if (['replied_email', 'not_replied_email'].includes(type)) return {type, automation_email_id: ''};
   if (clickHistoryTypes.includes(type)) return {type};
   if (['clicked_any_automation_email','not_clicked_any_automation_email'].includes(type)) return {type};
@@ -235,6 +238,7 @@ function durationSummary(duration, releaseDays) {
 }
 
 function conditionItemSummary(item, options) {
+  if (item.type === 'journey_engagement') return journeyEngagementSummary(item, (options || {}).journeyTargets);
   if (['replied_email', 'not_replied_email'].includes(item.type)) return automationConditionItemTypeLabel(item.type) + ': ' + (item.automation_email_id ? (optionName(automationEmailOptions((options || {}).emails || []), item.automation_email_id) || 'Selected email not found') : 'Any email in this automation') + ' (current enrolment)';
   if (clickHistoryTypes.includes(item.type)) return automationConditionItemTypeLabel(item.type) + ' ' + clickHistoryWindowSummary(item.lookback);
   if (['clicked_any_automation_email','not_clicked_any_automation_email'].includes(item.type)) return automationConditionItemTypeLabel(item.type) + ' (current enrolment)';
@@ -880,6 +884,7 @@ export function automationPreviewBranchWidth(branch) {
 
 class AutomationWorkflowEditor extends Component {
   state = {
+    journeyTargets: null,
     expandedNodeIds: {},
     emailLinksById: {},
     emailLinksLoading: {},
@@ -901,6 +906,7 @@ class AutomationWorkflowEditor extends Component {
     this.layoutWidth=window.innerWidth;
     if(this.props.workspacePreview)window.addEventListener('resize',this.narrowLayout);
     this.loadVisibleClickedEmailLinks();
+    this.loadJourneyTargets();
     if(this.props.workspacePreview && this.props.returnNodeId){
       const node=(this.props.nodes || []).find(item=>item.id===this.props.returnNodeId);
       if(node && ['send_email','send_postmark'].includes(node.type)){
@@ -911,6 +917,7 @@ class AutomationWorkflowEditor extends Component {
   }
 
   componentWillUnmount() {
+    this.disposed = true;
     document.removeEventListener('keydown', this.cancelGoToOnEscape);
     window.removeEventListener('resize',this.narrowLayout);
   }
@@ -992,6 +999,16 @@ class AutomationWorkflowEditor extends Component {
   componentDidUpdate(previous) {
     if (this.props.readOnly && previous.currentNodeId !== this.props.currentNodeId && this.props.currentNodeId) this.jumpToPreviewStep(this.props.currentNodeId);
     this.loadVisibleClickedEmailLinks();
+    this.loadJourneyTargets();
+  }
+
+  loadJourneyTargets() {
+    const nodes = (this.props.nodes || []).concat(this.props.publishedNodes || []);
+    if (this.journeyTargetsRequested || !nodes.some(node => ((node.condition || {}).items || []).some(item => item.type === 'journey_engagement'))) return;
+    this.journeyTargetsRequested = true;
+    loadJourneyEngagementTargets().then(targets => {
+      if (!this.disposed) this.setState({journeyTargets: targets});
+    }).catch(() => {}); // Configuration fields offer an explicit loading error and Retry.
   }
 
   loadVisibleClickedEmailLinks() {
@@ -1298,7 +1315,7 @@ class AutomationWorkflowEditor extends Component {
       nodes: this.props.nodes || [],
       emails: this.props.emails || [],
       lists: this.props.lists || [],
-      automations: this.props.automations || [], automationId: this.props.automationId,
+      automations: this.props.automations || [], automationId: this.props.automationId, journeyTargets: this.state.journeyTargets,
     });
   }
 
@@ -1808,7 +1825,7 @@ class AutomationWorkflowEditor extends Component {
               value={item.type || 'has_tag'}
               onChange={this.conditionItemTypeChange.bind(this, index, itemIndex)}
             >
-              {['has_tag', 'missing_tag', 'in_list', 'not_in_list', 'opened_email', 'not_opened_email', 'clicked_email', 'not_clicked_email', 'replied_email', 'not_replied_email','clicked_any_automation_email','not_clicked_any_automation_email', ...clickHistoryTypes]
+              {['has_tag', 'missing_tag', 'in_list', 'not_in_list', 'opened_email', 'not_opened_email', 'clicked_email', 'not_clicked_email', 'replied_email', 'not_replied_email','clicked_any_automation_email','not_clicked_any_automation_email', 'journey_engagement', ...clickHistoryTypes]
                 .map(type => ({type, label: automationConditionItemTypeLabel(type)}))
                 .sort((a, b) => a.label.localeCompare(b.label))
                 .map(option => <option key={option.type} value={option.type}>{option.label}</option>)}
@@ -1832,6 +1849,10 @@ class AutomationWorkflowEditor extends Component {
   }
 
   renderConditionItemFields(index, itemIndex, item, emailOptions, listOptions, clickMatch, discoveredLinks, selectedDiscoveredLink) {
+    if (item.type === 'journey_engagement') return <JourneyEngagementFields part={item}
+      onChange={this.conditionItemChange.bind(this, index, itemIndex)}
+      onScopeChange={scope => this.props.update({draft: {nodes: {[index]: {condition: {items: {[itemIndex]: {$merge: {scope, journey_id: ''}}}}}}}})} />;
+
     if (['replied_email', 'not_replied_email'].includes(item.type)) return <div>
       <SelectLabel id="automation_email_id" label="Reply to" obj={{automation_email_id: item.automation_email_id || ''}}
         onChange={this.conditionItemChange.bind(this, index, itemIndex)}
@@ -2106,7 +2127,7 @@ class AutomationWorkflowEditor extends Component {
       if (invalidReply) return 'The selected reply email is not available in this automation.';
       if (!items.length) return 'Add at least one condition.';
       for (const item of items) {
-        let error = clickHistoryTypes.includes(item.type) ? clickHistoryWindowError(item.lookback) : '';
+        let error = item.type === 'journey_engagement' ? journeyEngagementError(item) : clickHistoryTypes.includes(item.type) ? clickHistoryWindowError(item.lookback) : '';
         if (item.type === 'has_tag' || item.type === 'missing_tag') error = automationTagsError(item.tags || [item.tag || '']);
         if (item.type === 'in_list' || item.type === 'not_in_list') {
           const ids = item.list_ids || (item.list_id ? [item.list_id] : []);
@@ -2358,7 +2379,7 @@ class AutomationWorkflowEditor extends Component {
             background: '#e8ebef', fontWeight: 600, fontSize: '13px', lineHeight: '20px'}}>
             {automationNodeSummary(node, {nodes: this.props.publishedNodes || [],
               emails: this.props.emails || [], lists: this.props.lists || [],
-              automations: this.props.automations || [], automationId: this.props.automationId})}
+              automations: this.props.automations || [], automationId: this.props.automationId, journeyTargets: this.state.journeyTargets})}
           </span>
           <span style={{fontSize: '12px', color: '#4b5563'}}>Still live until you publish.</span>
         </div>
@@ -3096,7 +3117,7 @@ class AutomationWorkflowEditor extends Component {
     const flow = automationWorkflowPreviewFlow(nodes, {
       emails: this.props.emails || [],
       lists: this.props.lists || [],
-      automations: this.props.automations || [], automationId: this.props.automationId,
+      automations: this.props.automations || [], automationId: this.props.automationId, journeyTargets: this.state.journeyTargets,
       nodeContactCount: this.props.nodeContactCount,
     });
 
@@ -3116,7 +3137,7 @@ class AutomationWorkflowEditor extends Component {
     const previewItem = node => {
       if (!previewItems.has(node.id)) previewItems.set(node.id, automationWorkflowPreviewItemForNode(nodes, node, {
         emails: this.props.emails || [], lists: this.props.lists || [],
-        automations: this.props.automations || [], automationId: this.props.automationId, nodeContactCount: this.props.nodeContactCount,
+        automations: this.props.automations || [], automationId: this.props.automationId, journeyTargets: this.state.journeyTargets, nodeContactCount: this.props.nodeContactCount,
       }));
       return previewItems.get(node.id);
     };

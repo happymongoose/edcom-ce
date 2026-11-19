@@ -314,6 +314,10 @@ export default class MenuNavbar extends Component {
                           <BackendDropdownMenuDeliveryPoliciesIcon className="dropdown-icon brain-guy"/>
                           MTA Delivery Policies
                         </RouteNavItem>
+                        <RouteNavItem href="/domainthrottles">
+                          <UserDropdownMenuThrottlesIcon className="dropdown-icon"/>
+                          Domain Throttles
+                        </RouteNavItem>
                         <RouteNavItem href="/warmups">
                           <BackendDropdownMenuWarmupsIcon className="dropdown-icon thermometer"/>
                           IP Warmups
@@ -415,10 +419,6 @@ export default class MenuNavbar extends Component {
                         <RouteNavItem href="/transactional">
                           <FrontendDropdownMenuTransactionalIcon className="dropdown-icon"/>
                           Transactional
-                        </RouteNavItem>
-                        <RouteNavItem href="/domainthrottles">
-                          <UserDropdownMenuThrottlesIcon className="dropdown-icon"/>
-                          Throttles
                         </RouteNavItem>
                       </NavDropdown>
                       <NavDropdown id="contacts" noCaret title={<span>

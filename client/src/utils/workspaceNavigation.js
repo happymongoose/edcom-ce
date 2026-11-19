@@ -6,6 +6,7 @@ export const customerNavigation = [
 ];
 export const adminNavigation = [
   ['Customers', '/customers', 'people'], ['Sending health', '/deliverability', 'health'],
+  ['Domain throttles', '/domainthrottles', 'flow'],
   ['Domains', '/dmarc-reporting', 'globe'], ['Backups', '/backups', 'archive'],
   ['Activity', '/adminlog', 'activity'], ['Settings', '/workspace/settings', 'settings'],
 ];
@@ -22,7 +23,7 @@ export const destinations = [
   ['People', 'Suppression', '/suppression', 'customer'],
   ['People', 'Exclusions', '/exclusion', 'customer'],
   ['Settings', 'Sending domains', '/customdomains', 'customer'],
-  ['Settings', 'Domain throttles', '/domainthrottles', 'customer'],
+  ['Settings', 'Domain throttles', '/domainthrottles', 'admin'],
   ['Settings', 'API connection', '/connect', 'customer'],
   ['Settings', 'SMTP connection', '/connect/smtp', 'customer'],
   ['Settings', 'Postmark and ntfy connections', '/settings/connections', 'customer'],

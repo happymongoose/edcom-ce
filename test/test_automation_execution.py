@@ -2194,7 +2194,7 @@ class TestAutomationExecution(test_base.TestBase):
         cid = self.user_cookie['cid']
         throttle_id = shortuuid.uuid()
         self.db.execute('insert into domainthrottles (id,cid,data) values (%s,%s,%s)',
-            throttle_id, cid, {'route': route_id, 'domains': '*', 'active': True,
+            throttle_id, self.backend_cid(), {'route': route_id, 'domains': '*', 'active': True,
                               'minlimit': 0, 'hourlimit': None, 'daylimit': None})
         try:
             for _ in range(4):

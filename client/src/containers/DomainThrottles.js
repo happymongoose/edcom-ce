@@ -1,3 +1,4 @@
+import adminOnly from '../components/AdminOnly';
 import React, { Component } from "react";
 import axios from "axios";
 import _ from "underscore";
@@ -22,14 +23,6 @@ class DomainThrottles extends Component {
 
   createClicked = () => {
     this.props.history.push("/domainthrottles/edit?id=new");
-  }
-
-  getRoute(e) {
-    let r = _.find(this.props.routes, r => r.id === e.route);
-    if (!r) {
-      return "None";
-    }
-    return r.name;
   }
 
   getDomains(e) {
@@ -88,7 +81,7 @@ class DomainThrottles extends Component {
             <Button bsStyle="primary" onClick={this.createClicked}>Add Throttle</Button>
        } />
         <LoaderPanel isLoading={this.props.isLoading}>
-          <p>Domain throttles limit marketing emails, including campaigns and automation emails. Transactional emails bypass these limits and still respect receiving-server backoff.</p>
+          <p>Domain throttles combine marketing sends from all customers and all sending routes into one shared counter per receiving domain, including broadcasts, legacy funnels and automations. Transactional emails bypass these limits and still respect receiving-server backoff.</p>
           <EDTableSection>
           {
             data.length ?
@@ -96,11 +89,8 @@ class DomainThrottles extends Component {
                 <EDTable className="growing-margin-left" minWidth={minWidth} maxWidth={maxWidth}>
                   <thead>
                     <tr>
-                      {
-                        this.props.routes && this.props.routes.length >= 2 &&
-                        <th>Route</th>
-                      }
                       <th>Domains</th>
+                      <th>Minute Limit</th>
                       <th>Hourly Limit</th>
                       <th>Daily Limit</th>
                       <th>Active</th>
@@ -110,14 +100,11 @@ class DomainThrottles extends Component {
                   {
                     _.map(data, (e, index) =>
                         <EDTableRow key={e.id} index={index}>
-                          {
-                            this.props.routes && this.props.routes.length >= 2 &&
-                            <td>
-                              {this.getRoute(e)}
-                            </td>
-                          }
                           <td>
                             {this.getDomains(e)}
+                          </td>
+                          <td>
+                            {typeof e.minlimit === 'number' ? e.minlimit : 'Unlimited'}
                           </td>
                           <td>
                             {typeof e.hourlimit === 'number' ? e.hourlimit : 'Unlimited'}
@@ -168,11 +155,8 @@ class DomainThrottles extends Component {
   }
 }
 
-export default withLoadSave({
+export default adminOnly(withLoadSave({
   extend: DomainThrottles,
   initial: [],
   get: async () => (await axios.get('/api/domainthrottles')).data,
-  extra: {
-    routes: async () => _.sortBy((await axios.get('/api/userroutes')).data, l => l.name.toLowerCase()),
-  },
-});
+}));

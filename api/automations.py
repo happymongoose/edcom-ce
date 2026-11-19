@@ -681,6 +681,15 @@ CONDITION_ITEM_SCHEMA['oneOf'].append({
 })
 
 CONDITION_ITEM_SCHEMA['oneOf'].append({
+    'type': 'object', 'required': ['type', 'scope', 'action', 'journey_id'],
+    'properties': {'type': {'enum': ['journey_engagement']},
+        'scope': {'enum': ['automation', 'funnel']},
+        'action': {'enum': ['opened', 'not_opened', 'clicked', 'not_clicked']},
+        'journey_id': {'type': 'string', 'minLength': 1, 'maxLength': 64}},
+    'additionalProperties': False,
+})
+
+CONDITION_ITEM_SCHEMA['oneOf'].append({
     'type': 'object', 'required': ['type'],
     'properties': {'type': {'enum': ['replied_email', 'not_replied_email']},
         'automation_email_id': {'type': 'string', 'maxLength': 64}},
@@ -1485,6 +1494,11 @@ def _validate_conditions_node(db: DB, automation: JsonObj, node: JsonObj, node_i
                 _validation_error('Reply conditions must reference an email from this automation.')
         elif item_type in ('clicked_any_automation_email','not_clicked_any_automation_email'):
             pass
+        elif item_type == 'journey_engagement':
+            try:
+                marketing_engagement.journey_engagement_target(db, automation['cid'], item)
+            except ValueError as error:
+                _validation_error(str(error))
         elif item_type in marketing_engagement.CLICK_TYPES:
             if 'lookback' in item:
                 try: marketing_engagement.validate_lookback(item['lookback'])
@@ -6319,6 +6333,13 @@ def _evaluate_automation_condition_item(
         result = in_list if item_type == "in_list" else not in_list
         metadata.update({"in_list": in_list})
         metadata.update({"list_ids": list_ids} if "list_ids" in item else {"list_id": list_ids[0]})
+    elif item_type == 'journey_engagement':
+        try:
+            activity = marketing_engagement.contact_journey_engagement(db, cid, contact_id, item)
+        except ValueError as error:
+            raise falcon.HTTPBadRequest(title='Journey engagement condition is invalid', description=str(error))
+        result = activity['result']
+        metadata.update(activity)
     elif item_type in marketing_engagement.CLICK_TYPES:
         try:
             if 'lookback' in item: marketing_engagement.validate_lookback(item['lookback'])

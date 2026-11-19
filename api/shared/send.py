@@ -50,6 +50,8 @@ from .webhooks import send_webhooks
 
 log = get_logger()
 
+DOMAIN_THROTTLE_NAMESPACE = 'domain-throttle:v2'
+
 ssl_enabled_domains: Set[str] = set()
 try:
     SUFFIX = ".nginx.conf"
@@ -199,7 +201,9 @@ def check_test_limit(db: DB, company: JsonObj, email: str) -> None:
 
 
 def load_domain_throttles(db: DB, company: JsonObj) -> List[JsonObj]:
-    db.set_cid(company["id"])
+    # All customers of this administering account load the same rules.
+    # Preserve the original signature and the caller's unscoped return context.
+    db.set_cid(company.get('cid') or company['id'])
     try:
         r = [dt for dt in db.domainthrottles.find() if dt.get("active")]
         for dt in r:
@@ -231,6 +235,7 @@ def check_send_limit(
     if not 0 <= reserve_pct <= 100:
         raise ValueError("transactional_reserve_percent must be between 0 and 100")
     cid = company["id"]
+    domain = domain.strip().lower()
     minlimit = None if domain_only else fix_empty_limit(company.get("minlimit"))
     hourlimit = None if domain_only else fix_empty_limit(company.get("hourlimit"))
     daylimit = None if domain_only else fix_empty_limit(company.get("daylimit"))
@@ -262,9 +267,6 @@ def check_send_limit(
     # These UI-configured caps govern marketing volume only. Transactional
     # mail still uses account safety limits below and transport-level backoff.
     for dt in (() if transactional else domainthrottles):
-        if dt["route"] != route:
-            continue
-
         domainmatch = False
         domainexactmatch = False
         for dp in dt["domainsparsed"]:
@@ -347,9 +349,14 @@ def check_send_limit(
     hourkey = "sendratehour-%s:%s" % (cid, localtime.hour)
     daykey = "sendrateday-%s:%s" % (cid, localtime.day)
     monthkey = "sendratemonth-%s:%s" % (cid, localtime.month)
-    domainminkey = "sendratemin-%s-%s-%s:%s" % (cid, route, domain, localtime.minute)
-    domainhourkey = "sendratehour-%s-%s-%s:%s" % (cid, route, domain, localtime.hour)
-    domaindaykey = "sendrateday-%s-%s-%s:%s" % (cid, route, domain, localtime.day)
+    # Domain usage belongs to the infrastructure, independent of account,
+    # sending route and customer timezone. Account billing/counters stay above.
+    domain_time = datetime.now(tzutc())
+    domain_day = domain_time - timedelta(hours=7)
+    domain_owner = company.get('cid') or cid
+    domainminkey = f"{DOMAIN_THROTTLE_NAMESPACE}:{domain_owner}:{domain}:minute:{domain_time:%Y%m%d%H%M}"
+    domainhourkey = f"{DOMAIN_THROTTLE_NAMESPACE}:{domain_owner}:{domain}:hour:{domain_time:%Y%m%d%H}"
+    domaindaykey = f"{DOMAIN_THROTTLE_NAMESPACE}:{domain_owner}:{domain}:day:{domain_day:%Y%m%d}"
     limithitkey = "limithit-%s:%s" % (cid, localtime.day)
     creditskey = "credits-%s" % cid
     creditsexpirekey = "credits_expire-%s" % cid

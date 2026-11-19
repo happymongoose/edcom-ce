@@ -80,7 +80,7 @@ async function mount(item) {
 it('orders the condition choices alphabetically by their displayed labels', async () => {
   await mount({type: 'has_tag', tag: 'legacy'});
   const labels = Array.from(dialog().querySelector('[id^="condition-type-"]').options).map(option => option.textContent);
-  expect(labels.length).toBe(14);
+  expect(labels.length).toBe(15);
   expect(labels).toContain('Clicked any automation email');
   expect(labels).toContain('No automation email clicks');
   expect(labels).toEqual(labels.slice().sort((a, b) => a.localeCompare(b)));
@@ -166,3 +166,52 @@ it('requires removal or replacement of a stale list without coercing its ID', as
   change('condition-history-0-0-period', 'any'); click(button(dialog(), 'Save step')); await owner.saveData();
   expect(stored.draft.nodes[0].condition.items).toEqual([{type}]);
 }));
+
+const journeySelect = label => dialog().querySelector('[aria-label="' + label + '"]');
+const journeyChange = (label, value) => TestUtils.Simulate.change(journeySelect(label), {target: {value}});
+function mockJourneys() {
+  axios.get.mockImplementation(url => Promise.resolve({data: url.indexOf('/api/automations') === 0 ?
+    [{id: 'other-automation', name: 'Onboarding journey'}] : url === '/api/funnels' ?
+    [{id: 'legacy-funnel', name: 'Legacy welcome'}] : {links: []}}));
+}
+['automation', 'funnel'].forEach(scope => ['opened', 'not_opened', 'clicked', 'not_clicked'].forEach(action => {
+  it('buffers, validates, summarizes and persists ' + scope + ' ' + action + ' history', async () => {
+    mockJourneys();
+    await mount({type: 'has_tag', tag: 'existing'});
+    const before = owner.state.data;
+    change('type', 'journey_engagement');
+    await tick();
+    expect(button(dialog(), 'Save step').disabled).toBe(true);
+    journeyChange('Journey type', scope);
+    journeyChange('Journey engagement condition', action);
+    const target = scope === 'automation' ? 'other-automation' : 'legacy-funnel';
+    journeyChange('Automation or legacy funnel', target);
+    expect(owner.state.data).toBe(before);
+    expect(button(dialog(), 'Save step').disabled).toBe(false);
+    click(button(dialog(), 'Save step'));
+    await tick();
+    const item = {type: 'journey_engagement', scope, action, journey_id: target};
+    expect(owner.state.data.draft.nodes[0].condition.items).toEqual([item]);
+    expect(container.textContent).toContain(scope === 'automation' ? 'Onboarding journey' : 'Legacy welcome');
+    expect(container.textContent).toContain('(all history)');
+    expect(owner.state.data.draft.nodes.slice(1)).toEqual(before.draft.nodes.slice(1));
+    await owner.saveData(); await owner.reloadData();
+    click(container.querySelector('button.automation-condition-preview-node')); await tick();
+    expect(journeySelect('Journey type').value).toBe(scope);
+    expect(journeySelect('Journey engagement condition').value).toBe(action);
+    expect(journeySelect('Automation or legacy funnel').value).toBe(target);
+  });
+}));
+it('resets a journey target atomically on scope change and cancels without altering the saved condition', async () => {
+  mockJourneys();
+  await mount({type: 'journey_engagement', scope: 'automation', action: 'not_clicked', journey_id: 'other-automation'});
+  await tick();
+  const before = owner.state.data;
+  journeyChange('Journey type', 'funnel');
+  expect(journeySelect('Journey type').value).toBe('funnel');
+  expect(journeySelect('Automation or legacy funnel').value).toBe('');
+  expect(button(dialog(), 'Save step').disabled).toBe(true);
+  journeyChange('Automation or legacy funnel', 'legacy-funnel');
+  click(button(dialog(), 'Cancel'));
+  expect(owner.state.data).toBe(before);
+});
