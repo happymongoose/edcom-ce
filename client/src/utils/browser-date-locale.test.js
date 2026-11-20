@@ -13,3 +13,9 @@ it('uses regional numeric date order with an unambiguous year', () => {
 it('keeps ISO values and API date serialization unchanged', () => {
   expect(moment('2026-11-20T14:35:00Z').toISOString()).toBe('2026-11-20T14:35:00.000Z');
 });
+
+it('follows the browser region even when the page language differs', () => {
+  const expected = new Intl.DateTimeFormat(undefined, {year: 'numeric', month: '2-digit', day: '2-digit', calendar: 'gregory', numberingSystem: 'latn'}).format(new Date(2026, 10, 20));
+  expect(moment('2026-11-20').format('l')).toBe(expected);
+  expect(moment('2026-11-20').format('L')).toBe(expected);
+});

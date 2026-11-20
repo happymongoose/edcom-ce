@@ -14,6 +14,7 @@ export function browserDateFormat(locales) {
   }
 }
 
-const locales = typeof navigator !== 'undefined' ? (navigator.languages && navigator.languages.length ? navigator.languages : navigator.language) : undefined;
-const format = browserDateFormat(locales);
+// The browser region can differ from navigator.languages (for example, UK
+// regional dates with US English as the page language). Use its Intl default.
+const format = browserDateFormat();
 moment.updateLocale('en', {longDateFormat: {L: format, l: format}});
