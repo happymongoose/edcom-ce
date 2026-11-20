@@ -30,6 +30,7 @@ class TransactionalTemplate extends Component {
 
     this.state = {
       changed: false,
+      showTestEmailModal: false,
     };
 
     this._saveCB = null;
@@ -98,8 +99,29 @@ class TransactionalTemplate extends Component {
     notify.show('Test email submitted', "success", 5000);
   }
 
+  setTestEmailModal = show => {
+    this.setState({showTestEmailModal: show});
+  }
+
+  openTestEmail = () => {
+    const message = this.validateForm();
+    if (message) {
+      notify.show(message, "error");
+      return;
+    }
+    this.setTestEmailModal(true);
+  }
+
   navbarButtons = () => {
     return (
+      <div>
+      <LoaderButton
+        id="transactional-template-test-button"
+        text="Send Test Email"
+        disabled={this.props.isSaving}
+        onClick={this.openTestEmail}
+      />
+      {' '}
       <LoaderButton
         id="template-buttons-dropdown"
         text="Save and Close"
@@ -112,6 +134,7 @@ class TransactionalTemplate extends Component {
           { text: 'Cancel', onClick: this.goBack }
         ]}
       />
+      </div>
     )
   }
 
@@ -150,6 +173,19 @@ class TransactionalTemplate extends Component {
         <Prompt when={this.state.changed} message="Are you sure you want to exit without saving?" />
         <SaveNavbar title="Edit Template" user={this.props.user} buttons={this.navbarButtons()}
           isSaving={this.props.isSaving} onBack={this.goBack} id={this.props.id}>
+          <span style={{display: 'none'}}>
+                <TestButton
+                  emails={this.props.testemails}
+                  routes={this.props.routes}
+                  onConfirm={this.sendTest}
+                  disabled={this.props.isSaving}
+                  onUpdate={this.updateEmails}
+                  toggleModal={this.setTestEmailModal}
+                  showModal={this.state.showTestEmailModal}
+                  useJson={true}
+                  showIncludeInLogCheckbox={true}
+                />
+          </span>
           <EDFormSection onSubmit={this.handleSubmit} formRef={this.props.formRef} nobottomspace={true}>
             <PersistentEditorTabs ref={tabs=>{this.editorTabs=tabs;}} id="transactional-editor" identity={this.props.id+':'+this.props.loggedInUID+':'+this.props.loggedInImpersonate}
               studio={this.props.workspacePreview} preview={<StudioPreview data={this.props.data}/>} onPreview={()=>this._saveCB ? this._saveCB() : Promise.resolve()}
@@ -208,18 +244,7 @@ class TransactionalTemplate extends Component {
                     />
                 }
               </Col>
-              <Col md={6} sm={6}>
-                <TestButton
-                  preCheck={this.validateForm}
-                  emails={this.props.testemails}
-                  routes={this.props.routes}
-                  onConfirm={this.sendTest}
-                  disabled={this.props.isSaving}
-                  onUpdate={this.updateEmails}
-                  useJson={true}
-                  showIncludeInLogCheckbox={true}
-                />
-              </Col>
+
             </Row>
             </div>
             <div>
