@@ -2718,7 +2718,11 @@ class AutomationWorkflowEditor extends Component {
     const Card = editable ? 'button' : 'div';
     const Content = editable ? 'span' : 'div';
     return (
-      <div>
+      <div style={{position: 'relative'}}>
+      {!this.props.readOnly && this.props.renderNodeContactCount && item.contact_count !== null && item.contact_count !== undefined &&
+        <div style={{position: 'absolute', top: 14, left: 16, zIndex: 1, fontSize: 11, fontWeight: 400}}>
+          {this.props.renderNodeContactCount(item.node, {countOnly: true, clickable: true})}
+        </div>}
       <Card
         type={editable ? 'button' : undefined}
         tabIndex={this.props.readOnly ? 0 : undefined}
@@ -2776,7 +2780,9 @@ class AutomationWorkflowEditor extends Component {
               >
                 {
                   item.contact_count !== null && item.contact_count !== undefined ?
-                    <span style={{textTransform: 'none', fontWeight: 400}}>
+                    <span aria-hidden={!this.props.readOnly && !!this.props.renderNodeContactCount}
+                      style={{textTransform: 'none', fontWeight: 400,
+                        visibility: !this.props.readOnly && this.props.renderNodeContactCount ? 'hidden' : undefined}}>
                       {item.contact_count} live {item.contact_count === 1 ? 'contact' : 'contacts'}
                     </span>
                   :
@@ -2912,7 +2918,9 @@ class AutomationWorkflowEditor extends Component {
         <div className="automation-path-end-label" style={this.props.readOnly && this.props.currentNodeId === block.item.id ? {outline:'3px solid #3668d8',outlineOffset:3} : undefined} data-preview-node-id={block.item.id} title={'Step ' + block.item.step + ': ' + block.item.node.label}>
           <i className="fa fa-ban" aria-hidden="true" /> Automation ends{this.props.readOnly && this.props.currentNodeId === block.item.id && <strong> · Current position</strong>}
           {block.item.contact_count !== null && block.item.contact_count !== undefined &&
-            <span className="automation-end-count"> · {block.item.contact_count} live contacts</span>}
+            <span className="automation-end-count"> · {!this.props.readOnly && this.props.renderNodeContactCount ?
+              this.props.renderNodeContactCount(block.item.node, {countOnly: true, clickable: true}) :
+              block.item.contact_count + ' live contacts'}</span>}
           {!this.props.readOnly && !this.state.goToSelection && <button type="button" className="automation-node-icon"
             aria-label={'Delete step ' + block.item.step} title="Delete step"
             onClick={() => this.openStructureEditor('delete', block.item.id)}><i className="fa fa-trash-o" aria-hidden="true" /></button>}

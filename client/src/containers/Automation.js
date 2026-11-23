@@ -1215,6 +1215,14 @@ class Automation extends Component {
     );
 
     if (opts.countOnly) {
+      if (opts.clickable) {
+        return <a href={href} target="_blank" rel="noopener noreferrer"
+          aria-label={'View live contacts at ' + (node.label || 'this step')}
+          onClick={event => event.stopPropagation()}>
+          {count === null ? 'Live contact count unavailable' :
+            count + ' live ' + (count === 1 ? 'contact' : 'contacts')}
+        </a>;
+      }
       return <span>{count === null ? 'Live contact count unavailable' :
         count + ' live ' + (count === 1 ? 'contact' : 'contacts')}</span>;
     }
