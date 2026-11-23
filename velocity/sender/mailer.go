@@ -64,6 +64,9 @@ type SenderConn struct {
 }
 
 type ConnResult struct {
+	accepted     bool
+	simulated    bool
+	smtpCode     int
 	deferflag    bool
 	defermatch   string
 	defererror   bool
@@ -838,6 +841,7 @@ func (s *SenderConn) send(ud UserData, settingsid, mapkey string, settings *MTAS
 					})
 				}
 				return ConnResult{
+					smtpCode:     code,
 					deferflag:    true,
 					transient:    true,
 					transientmsg: msg,
@@ -928,6 +932,7 @@ func (s *SenderConn) send(ud UserData, settingsid, mapkey string, settings *MTAS
 		}
 
 		return ConnResult{
+			smtpCode:   code,
 			defererror: false,
 			defermatch: defermatch,
 			deferflag:  deferflag,
@@ -1100,5 +1105,5 @@ func (s *SenderConn) send(ud UserData, settingsid, mapkey string, settings *MTAS
 			Email:  email,
 		}
 	}
-	return ConnResult{}
+	return ConnResult{accepted: config.NoMail == "", simulated: config.NoMail != ""}
 }

@@ -27,8 +27,8 @@ export default class TransactionalLogMessages extends Component {
   rowClass(record) {
     const status = transactionalStatus(record);
     if (['Delivered', 'Opened', 'Clicked'].indexOf(status) !== -1) return 'table-success';
-    if (['Injected', 'Sending', 'Sent'].indexOf(status) !== -1) return 'table-info';
-    if (['Deferred', 'Soft bounced'].indexOf(status) !== -1) return 'table-warning';
+    if (['Injected', 'Sending', 'Sent', 'Submitting', 'Submitted', 'Simulated'].indexOf(status) !== -1) return 'table-info';
+    if (['Deferred', 'Soft bounced', 'Submission unconfirmed'].indexOf(status) !== -1) return 'table-warning';
     return 'table-danger';
   }
 

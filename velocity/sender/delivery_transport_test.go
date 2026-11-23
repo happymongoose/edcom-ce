@@ -72,7 +72,9 @@ func transportFixture(t *testing.T, mode string) (*smtp.Client, *smtpCapture) {
 			case strings.HasPrefix(line, "MAIL FROM:"):
 				fmt.Fprint(peer, "250 sender accepted\r\n")
 			case strings.HasPrefix(line, "RCPT TO:"):
-				if mode == "rcpt-reject" {
+				if mode == "rcpt-defer" {
+					fmt.Fprint(peer, "451 4.7.650 Temporarily rate limited (S775)\r\n")
+				} else if mode == "rcpt-reject" {
 					fmt.Fprint(peer, "550 5.1.1 No such user\r\n")
 				} else {
 					fmt.Fprint(peer, "250 recipient accepted\r\n")
@@ -122,7 +124,7 @@ func transportFixture(t *testing.T, mode string) (*smtp.Client, *smtpCapture) {
 }
 
 func TestActualSMTPHandoffHonoursAdmissionAndRetainsUnknown(t *testing.T) {
-	for _, mode := range []string{"success", "blocked", "funnel-cancelled", "api-down", "expired", "ambiguous", "rcpt-reject", "data-reject", "finish-down"} {
+	for _, mode := range []string{"success", "blocked", "funnel-cancelled", "api-down", "expired", "ambiguous", "rcpt-reject", "rcpt-defer", "data-reject", "finish-down"} {
 		t.Run(mode, func(t *testing.T) {
 			feedbackFixture(t)
 			mainSender.MTAs = map[string]*MTA{"fixture-settings": {}}
@@ -209,20 +211,31 @@ func TestActualSMTPHandoffHonoursAdmissionAndRetainsUnknown(t *testing.T) {
 			if count != 1 {
 				t.Fatalf("expected one current eligibility request, got %d", count)
 			}
-			if !denied && mode != "rcpt-reject" && !strings.Contains(body, "Owned fixture") {
+			if !denied && mode != "rcpt-reject" && mode != "rcpt-defer" && !strings.Contains(body, "Owned fixture") {
 				t.Error("actual SMTP body missing")
 			}
 			if mode == "success" {
+				if testDeliveryOutcome(result) != "delivered" {
+					t.Fatal("SMTP 250 was not recognized as acceptance")
+				}
 				if len(recorded) != 1 || recorded[0] != "sent" {
 					t.Fatalf("success not recorded: %v", recorded)
 				}
 			}
 			if mode == "ambiguous" {
+				if testDeliveryOutcome(result) == "delivered" {
+					t.Fatal("Lost final SMTP response was treated as acceptance")
+				}
 				if result.retry || len(recorded) != 1 || recorded[0] != "unknown" {
 					t.Fatalf("uncertain acceptance could replay: retry=%v outcomes=%v", result.retry, recorded)
 				}
 			}
-			if mode == "rcpt-reject" || mode == "data-reject" {
+			if mode == "rcpt-defer" {
+				if testDeliveryOutcome(result) != "deferred" || result.smtpCode != 451 || result.retry || body != "" {
+					t.Fatalf("S775 result mislabeled or test sent past RCPT: %+v", result)
+				}
+			}
+			if mode == "rcpt-reject" || mode == "rcpt-defer" || mode == "data-reject" {
 				if len(recorded) != 1 || recorded[0] != "rejected" {
 					t.Fatalf("known rejection not distinguished: %v", recorded)
 				}

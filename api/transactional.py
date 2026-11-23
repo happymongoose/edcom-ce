@@ -1109,6 +1109,16 @@ class TxnTemplateTest(object):
             fromdomain = fromemail.split("@")[-1].strip().lower()
         frm = formataddr((remove_newlines(t["fromname"]), remove_newlines(fromemail)))
 
+        test_id = None
+        if doc.get("include_in_log", False):
+            test_id = "test-" + shortuuid.uuid()
+            add_test_txn_log(
+                db, t["cid"], remove_newlines(doc["to"]), subject,
+                t.get("tag") or "untagged", remove_newlines(t.get("fromname", "")),
+                remove_newlines(fromemail), None, doc.get("route"), test_id,
+                status="Submitting",
+            )
+
         try:
             send_backend_mail(
                 db,
@@ -1122,25 +1132,20 @@ class TxnTemplateTest(object):
                 remove_newlines(doc["to"]),
                 addr,
                 subject,
+                **({"transactional_test_id": test_id} if test_id else {}),
             )
         except Exception as e:
             traceback.print_exc()
-            if doc.get("include_in_log", False):
+            if test_id:
                 try:
-                    add_test_txn_log(
-                        db,
-                        t["cid"],
-                        remove_newlines(doc["to"]),
-                        subject,
-                        t.get("tag") or "untagged",
-                        remove_newlines(t.get("fromname", "")),
-                        remove_newlines(fromemail),
-                        None,
-                        doc.get("route"),
-                        None,
-                        event="Error",
-                        status="Error",
-                        error=str(e),
+                    db.execute(
+                        """update txnsends set data=data || case when data ? 'test_sink_id'
+                           then '{"status":"Submission unconfirmed"}'::jsonb
+                           else '{"status":"Error"}'::jsonb end
+                           || jsonb_build_object('error', %s::text)
+                           where cid=%s and msgid=%s and data->>'status'='Submitting'
+                           and not (data ? 'test_result')""",
+                        str(e), t["cid"], test_id,
                     )
                 except Exception:
                     log.exception("error logging transactional test send failure")
@@ -1148,23 +1153,15 @@ class TxnTemplateTest(object):
                 title="Error sending test", description="Error sending test: %s" % e
             )
 
-        if doc.get("include_in_log", False):
+        if test_id:
             try:
-                add_test_txn_log(
-                    db,
-                    t["cid"],
-                    remove_newlines(doc["to"]),
-                    subject,
-                    t.get("tag") or "untagged",
-                    remove_newlines(t.get("fromname", "")),
-                    remove_newlines(fromemail),
-                    None,
-                    doc.get("route"),
-                    None,
-                    status="Sent",
+                db.execute(
+                    """update txnsends set data=data || '{"status":"Submitted"}'::jsonb
+                       where cid=%s and msgid=%s and data->>'status'='Submitting'""",
+                    t["cid"], test_id,
                 )
             except Exception:
-                log.exception("error logging transactional test send")
+                log.exception("error recording transactional test handoff")
 
 
 class RecentTags(object):

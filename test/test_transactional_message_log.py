@@ -61,6 +61,108 @@ class TransactionalMessageLogTests(test_base.TestBase):
         result = query_messages(self.db, self.cid)
         self.assertEqual(result['total'], 3)
         self.assertEqual(sorted(row['event_count'] for row in result['records']), [1,1,2])
+        legacy_rows = [row for row in result['records'] if not row['message_id']]
+        self.assertEqual(len(legacy_rows), 2)
+        for row in legacy_rows:
+            self.assertEqual(row['summary_status'], 'Submitted')
+            self.assertEqual(row['history'][0]['status'], 'Submitted')
+
+    def test_native_test_callback_correlates_repeated_recipients_and_is_idempotent(self):
+        first, second = ('test-' + shortuuid.uuid() for _ in range(2))
+        sink, other_sink = shortuuid.uuid(), shortuuid.uuid()
+        key = 'fixture-' + shortuuid.uuid()
+        recipient = 'owned@example.test'
+        for ident in (sink, other_sink):
+            self.db.execute('insert into sinks(id,cid,data) values(%s,%s,%s)',
+                            ident, self.cid, {'accesskey': key})
+            self.addCleanup(self.db.execute, 'delete from sinks where id=%s', ident)
+        self.addCleanup(self.db.execute, 'delete from testlogs where cid=%s', self.cid)
+        self.addCleanup(self.db.execute, 'delete from txnsends where cid=%s and msgid=any(%s)', self.cid, [first, second])
+        self.event(first, 'Injection', status='Submitting', test_sink_id=sink, test_recipient=recipient)
+        self.event(second, 'Injection', status='Submitted', test_sink_id=sink, test_recipient=recipient)
+        before = query_messages(self.db, self.cid)['records']
+        self.assertEqual({row['summary_status'] for row in before}, {'Submitting', 'Submitted'})
+
+        receipt = {'accesskey': key, 'cid': self.cid, 'test_id': first,
+                   'to': 'Fixture <OWNED@example.test>', 'outcome': 'deferred',
+                   'msg': '451 4.7.650 Temporarily rate limited (S775)'}
+        def post(doc, target=sink):
+            return self.simulate_post('/api/testlogs/' + target, json=doc).status_code
+
+        self.assertEqual(post(receipt, other_sink), 403)
+        self.assertEqual(post(dict(receipt, cid=self.foreign)), 403)
+        self.assertEqual(post(dict(receipt, to='other@example.test')), 403)
+        self.assertEqual(post(dict(receipt, outcome='unknown-status')), 400)
+        self.assertEqual(post(receipt), 200)
+        # A fast callback can finish before the test endpoint confirms handoff.
+        self.db.execute("""update txnsends set data=data || '{"status":"Submitted"}'::jsonb
+                           where cid=%s and msgid=%s and data->>'status'='Submitting'""", self.cid, first)
+        self.assertEqual(post(receipt), 200)
+        self.assertEqual(post(dict(receipt, test_id=second, outcome='delivered', msg='Delivery successful')), 200)
+        # Older Velocity callbacks still populate the separate test log.
+        self.assertEqual(post({k: receipt[k] for k in ('accesskey', 'cid', 'to', 'msg')}), 200)
+
+        result = query_messages(self.db, self.cid)
+        self.assertEqual(result['total'], 2)
+        by_id = {row['message_id']: row for row in result['records']}
+        self.assertEqual(by_id[first]['summary_status'], 'Deferred')
+        self.assertEqual(by_id[first]['history'][-1]['error'], receipt['msg'])
+        self.assertEqual(by_id[second]['summary_status'], 'Delivered')
+        self.assertEqual(by_id[second]['status'], 'Accepted by recipient server')
+        self.assertEqual([row['event_count'] for row in result['records']], [2, 2])
+        self.assertEqual(self.db.single('select count(*) from testlogs where cid=%s', self.cid), 3)
+
+    def test_template_test_binds_the_selected_native_sink_before_dispatch(self):
+        from types import SimpleNamespace
+        from unittest.mock import Mock, patch
+        from api import transactional
+
+        route, policy, sink, template = (shortuuid.uuid() for _ in range(4))
+        recipient = 'owned@example.test'
+        fixtures = {
+            'routes': (route, {'published': {'rules': [
+                {'domaingroup': '', 'splits': [{'policy': policy, 'pct': 100}]},
+            ]}}),
+            'policies': (policy, {'published': {'domains': '*', 'sinks': [{'sink': sink, 'pct': 100}]}}),
+            'sinks': (sink, {'url': 'http://native.example.invalid', 'accesskey': 'isolated-fixture-key'}),
+            'txntemplates': (template, {'subject': 'Test correlation', 'fromname': 'Fixture',
+                                       'fromemail': 'sender@example.test'}),
+        }
+        for table, (ident, data) in fixtures.items():
+            self.db.execute(f'insert into {table} (id,cid,data) values(%s,%s,%s)', ident, self.cid, data)
+            self.addCleanup(self.db.execute, f'delete from {table} where id=%s', ident)
+        self.addCleanup(self.db.execute, 'delete from txnsends where cid=%s', self.cid)
+        self.db.execute("update companies set data=data || %s where id=%s", {'routes': [route]}, self.cid)
+
+        calls = []
+        def native_handoff(url, *, json, timeout):
+            self.assertTrue(url.endswith('/send-addr'))
+            self.assertEqual(json['id'], 'test')
+            self.assertEqual(json['email'], recipient)
+            calls.append(json.get('test_id'))
+            if json.get('test_id'):
+                state = self.db.single('select data from txnsends where cid=%s and msgid=%s',
+                                       self.cid, json['test_id'])
+                self.assertEqual(state['status'], 'Submitting')
+                self.assertEqual(state['test_sink_id'], sink)
+                self.assertEqual(state['test_recipient'], recipient)
+            return Mock(status_code=200)
+
+        with patch.multiple(transactional, check_test_limit=Mock(), generate_html=Mock(return_value=('<p>Test</p>', None)),
+                            validate_sender_domains=Mock()), \
+             patch('api.shared.send.get_frontend_params', return_value=(False, '', '', '', '', '', False)), \
+             patch('api.shared.send.requests.post', side_effect=native_handoff), \
+             patch.object(self.db, 'users', SimpleNamespace(patch=Mock()), create=True):
+            for log_test in (True, True, False):
+                request = SimpleNamespace(context={'admin': False, 'api': False, 'uid': 'fixture-user', 'db': self.db,
+                    'doc': {'to': recipient, 'route': route, 'json': '', 'include_in_log': log_test}})
+                transactional.TxnTemplateTest().on_post(request, Mock(), template)
+
+        self.assertNotEqual(calls[0], calls[1])
+        self.assertIsNone(calls[2])
+        records = query_messages(self.db, self.cid)['records']
+        self.assertEqual({row['message_id'] for row in records}, set(calls[:2]))
+        self.assertTrue(all(row['summary_status'] == 'Submitted' for row in records))
 
     def test_filters_and_pagination_count_messages_and_use_submission_date(self):
         first, second = shortuuid.uuid(), shortuuid.uuid()

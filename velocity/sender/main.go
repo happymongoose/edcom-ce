@@ -362,6 +362,7 @@ type SendAddrCmd struct {
 	Email      string `json:"email"`
 	SettingsID string `json:"settingsid"`
 	CID        string `json:"cid"`
+	TestID     string `json:"test_id,omitempty"`
 }
 
 type TestLogMsg struct {
@@ -369,6 +370,8 @@ type TestLogMsg struct {
 	CID       string `json:"cid"`
 	To        string `json:"to"`
 	Msg       string `json:"msg"`
+	TestID    string `json:"test_id,omitempty"`
+	Outcome   string `json:"outcome,omitempty"`
 }
 
 type UserData interface {
@@ -841,6 +844,25 @@ func sendLists(cmd *SendListsCmd) {
 
 const MAX_TEST_ERRORS = 3
 
+func testDeliveryOutcome(result ConnResult) string {
+	switch {
+	case result.accepted:
+		return "delivered"
+	case result.simulated:
+		return "simulated"
+	case result.smtpCode >= 400 && result.smtpCode < 500, result.transient, result.deferflag && !result.defererror:
+		return "deferred"
+	case result.stattype == HardStat:
+		return "hard_bounce"
+	case result.stattype == SoftStat:
+		return "soft_bounce"
+	case result.nolog && result.stattype == NoneStat:
+		return "suppressed"
+	default:
+		return "error"
+	}
+}
+
 func sendAddr(cmd *SendAddrCmd) {
 	defer handlePanic()
 
@@ -849,12 +871,14 @@ func sendAddr(cmd *SendAddrCmd) {
 	data.InitSend()
 
 	msg := ""
+	outcome := "error"
 	mxindex := 0
 	tries := 0
 	for {
 		discard, err, mk, ck, cid, c, mta := mainSender.GetConn(cmd.SettingsID, data, cmd.ID, mxindex, nil)
 		if err != nil {
 			msg = err.Error()
+			outcome = "error"
 			result := ConnResult{
 				defererror: true,
 				deferflag:  true,
@@ -872,12 +896,20 @@ func sendAddr(cmd *SendAddrCmd) {
 		if c != nil {
 			result := c.send(data, cmd.SettingsID, mk, mta, mainSender.DKIM)
 
-			if result.defermsg != "" {
+			outcome = testDeliveryOutcome(result)
+			if outcome == "delivered" {
+				msg = "Delivery successful"
+			} else if outcome == "simulated" {
+				msg = "Simulated test"
+			} else if result.defermsg != "" {
 				msg = result.defermsg
 			} else if result.transientmsg != "" {
 				msg = result.transientmsg
 			} else {
-				msg = "Delivery successful"
+				msg = "SMTP acceptance could not be confirmed"
+			}
+			if cmd.TestID != "" && result.smtpCode >= 400 {
+				msg = fmt.Sprintf("%d %s", result.smtpCode, msg)
 			}
 
 			mainSender.ProcessResult(cmd.SettingsID, mk, ck, cid, result, data)
@@ -903,12 +935,37 @@ func sendAddr(cmd *SendAddrCmd) {
 		To:        cmd.To,
 		Msg:       msg,
 	}
+	if cmd.TestID != "" {
+		testlog.TestID, testlog.Outcome = cmd.TestID, outcome
+	}
 	jsonval, err := json.Marshal(&testlog)
 	if err != nil {
 		trace.Printf(":TRACE:::Error encoding test log: %s", err)
 		return
 	}
-	res, err := http.Post(fmt.Sprintf("%s/api/testlogs/%s", config.UpstreamURL, mainSender.GetSinkID()), "application/json", bytes.NewBuffer(jsonval))
+	target := fmt.Sprintf("%s/api/testlogs/%s", config.UpstreamURL, mainSender.GetSinkID())
+	if cmd.TestID != "" {
+		// Only the report is retried. Repeated receipts apply at most one
+		// result, even when a previous HTTP response was lost.
+		for attempt := 0; attempt < 3; attempt++ {
+			res, err := feedbackClient.Post(target, "application/json", bytes.NewReader(jsonval))
+			if err == nil {
+				res.Body.Close()
+				if res.StatusCode >= 200 && res.StatusCode < 300 {
+					return
+				}
+				if res.StatusCode < 500 {
+					break
+				}
+			}
+			if attempt < 2 {
+				time.Sleep(time.Duration(attempt+1) * time.Second)
+			}
+		}
+		trace.Printf(":TRACE:::Error reporting transactional test outcome")
+		return
+	}
+	res, err := http.Post(target, "application/json", bytes.NewBuffer(jsonval))
 	if err != nil {
 		trace.Printf(":TRACE:::Error sending test log: %s", err)
 	} else {

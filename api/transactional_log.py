@@ -1,4 +1,11 @@
 """One account-scoped row per send/recipient, with retained transport history."""
+from datetime import datetime, timedelta
+from email.utils import parseaddr
+import re
+
+import falcon
+import shortuuid
+
 from .transactional_delivery import delivery_evidence
 
 HISTORY_LIMIT = 100
@@ -10,16 +17,68 @@ def status_label(record):
     if record.get('unsub'): return 'Unsubscribed'
     if record.get('event') == 'Hard Bounce': return 'Bounced'
     if record.get('status') == 'Suppressed': return 'Suppressed'
-    if record.get('error') or record.get('event') == 'Error': return 'Error'
+    if record.get('event') == 'Deferred': return 'Deferred'
     if record.get('event') == 'Soft Bounce': return 'Soft bounced'
+    if record.get('status') in ('Submission unconfirmed', 'Simulated'): return record['status']
+    if record.get('error') or record.get('event') == 'Error': return 'Error'
     delivery = record.get('delivery') or {}
     if delivery.get('state') == 'deferred': return 'Deferred'
     if record.get('click'): return 'Clicked'
     if record.get('open'): return 'Opened'
     if not record.get('event') or record['event'] == 'Delivery' or delivery.get('state') == 'delivered': return 'Delivered'
     if delivery: return 'Sending'
-    if record['event'] == 'Injection': return 'Sent' if record.get('status') == 'Sent' else 'Injected'
+    if record['event'] == 'Injection':
+        if record.get('status') in ('Submitting', 'Submitted'):
+            return record['status']
+        if record.get('status') == 'Sent':
+            # Historic test rows have no identity for joining their SMTP result.
+            return 'Sent' if record.get('message_id') else 'Submitted'
+        return 'Injected'
     return record['event']
+
+
+TEST_DELIVERY_EVENTS = {
+    "delivered": ("Delivery", "Accepted by recipient server"),
+    "deferred": ("Deferred", "Deferred by recipient server"),
+    "hard_bounce": ("Hard Bounce", "Rejected by recipient server"),
+    "soft_bounce": ("Soft Bounce", "Rejected by recipient server"),
+    "error": ("Error", "Error"),
+    "suppressed": ("Suppressed", "Suppressed"),
+    "simulated": ("Test", "Simulated"),
+}
+
+
+def record_test_result(db, doc, sink_id):
+    """Append one outcome under the original submission's row lock."""
+    test_id, outcome = doc["test_id"], doc.get("outcome")
+    if (not isinstance(test_id, str) or not re.fullmatch(r"test-[A-Za-z0-9]{22}", test_id)
+            or not isinstance(outcome, str) or outcome not in TEST_DELIVERY_EVENTS
+            or not isinstance(doc.get("to"), str) or len(doc["to"]) > 1024
+            or not isinstance(doc.get("msg"), str) or len(doc["msg"]) > 8192):
+        raise falcon.HTTPBadRequest(title="Invalid test delivery result")
+
+    row = db.row("""select id, ts, data from txnsends
+                    where cid=%s and msgid=%s and data->>'test_sink_id'=%s
+                    and data->>'test_recipient'=%s for update""",
+                 doc["cid"], test_id, sink_id, parseaddr(doc["to"])[1].strip().lower())
+    if row is None:
+        raise falcon.HTTPForbidden(title="Invalid test delivery scope")
+    row_id, submitted_at, submission = row
+    if submission.get("test_result"):
+        return False
+
+    db.execute("update txnsends set data=data || jsonb_build_object('test_result', %s::text) where id=%s",
+               outcome, row_id)
+    event, status = TEST_DELIVERY_EVENTS[outcome]
+    result = {field: submission[field] for field in FIELDS
+              if field in submission and field not in ("event", "status", "error")}
+    result.update(event=event, status=status)
+    if doc["msg"] and outcome not in ("delivered", "simulated"):
+        result["error"] = doc["msg"]
+    db.execute("insert into txnsends (id,cid,ts,msgid,data) values(%s,%s,%s,%s,%s)",
+               shortuuid.uuid(), doc["cid"], max(datetime.utcnow(), submitted_at + timedelta(microseconds=1)),
+               test_id, result)
+    return True
 
 
 def query_messages(db, cid, search='', start=None, end=None, page=1, page_size=10):
@@ -86,7 +145,14 @@ def query_messages(db, cid, search='', start=None, end=None, page=1, page_size=1
                       open=opened, click=clicked, unsub=unsub, complaint=complaint,
                       history=[dict(event, ts=event['ts']+'Z') for event in (history or [])],
                       history_truncated=count > HISTORY_LIMIT)
-        evidence = delivery_evidence(db, cid, msgid, {**record, 'event': 'Injection'}, submitted)
+        if not msgid:
+            # These legacy test entries cannot be matched to a recipient SMTP
+            # response. Keep the stored history and correct its display label.
+            for entry in [record, *record['history']]:
+                if entry.get('event') == 'Injection' and entry.get('status') == 'Sent':
+                    entry['status'] = 'Submitted'
+        evidence = (None if msgid and msgid.startswith('test-') else
+                    delivery_evidence(db, cid, msgid, {**record, 'event': 'Injection'}, submitted))
         if evidence: record['delivery'] = evidence
         record['summary_status'] = status_label(record)
         record['display_open'] = bool(opened or clicked)

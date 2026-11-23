@@ -1026,6 +1026,7 @@ def send_backend_mail(
     metadata: JsonObj | None = None,
     delivery_class: str = "bulk",
     untracked_recipient: bool = False,
+    transactional_test_id: str | None = None,
 ) -> bool:
     if delivery_class not in ("bulk", "transactional"):
         raise ValueError("Invalid internal delivery class")
@@ -1254,6 +1255,15 @@ Message-ID: <{{!!msgid}}>
             db.sinks.patch(obj["id"], {"failed_update": False})
 
         if campid == "test":
+            if transactional_test_id:
+                # Commit the expected sink and envelope recipient before the
+                # async callback can arrive on a separate connection.
+                db.execute(
+                    """update txnsends set data=data || %s
+                       where cid=%s and msgid=%s and data->>'status'='Submitting'""",
+                    {"test_sink_id": obj["id"], "test_recipient": toaddr.strip().lower()},
+                    usercid, transactional_test_id,
+                )
             r = requests.post(
                 url + "/send-addr",
                 json={
@@ -1273,6 +1283,7 @@ Message-ID: <{{!!msgid}}>
                     "subjectencoding": subjectencoding,
                     "usedkim": usedkim,
                     "cid": usercid,
+                    **({"test_id": transactional_test_id} if transactional_test_id else {}),
                 },
                 timeout=MTA_TIMEOUT,
             )

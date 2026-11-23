@@ -1,6 +1,7 @@
 from . import marketing_engagement
 from . import automation_subject_tests as subject_tests
 from . import broadcast_subject_tests
+from .transactional_log import record_test_result
 from .shared.public_pages import public_page
 import os
 from contextlib import nullcontext
@@ -1723,19 +1724,23 @@ class TestLogs(object):
                 raise falcon.HTTPUnauthorized()
 
             db.set_cid(doc["cid"])
-            db.testlogs.add(
-                {
-                    "to": doc["to"],
-                    "ts": datetime.utcnow().isoformat() + "Z",
-                    "msg": doc["msg"],
-                }
-            )
+            correlated = "test_id" in doc
+            with db.transaction() if correlated else nullcontext():
+                if correlated and not record_test_result(db, doc, sinkid):
+                    return
+                db.testlogs.add(
+                    {
+                        "to": doc["to"],
+                        "ts": datetime.utcnow().isoformat() + "Z",
+                        "msg": doc["msg"],
+                    }
+                )
 
-            db.execute(
-                "delete from testlogs where cid = %s and id not in (select id from testlogs where cid = %s order by data->>'ts' desc limit 12)",
-                doc["cid"],
-                doc["cid"],
-            )
+                db.execute(
+                    "delete from testlogs where cid = %s and id not in (select id from testlogs where cid = %s order by data->>'ts' desc limit 12)",
+                    doc["cid"],
+                    doc["cid"],
+                )
 
 
 class SendLogs(object):
