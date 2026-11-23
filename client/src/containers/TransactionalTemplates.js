@@ -1,3 +1,4 @@
+import EmailEngagementRates from '../components/EmailEngagementRates';
 import React, { Component } from "react";
 import { Link } from "react-router-dom";
 import { SplitButton, MenuItem, Nav, NavItem, Row, Col } from "react-bootstrap";
@@ -70,6 +71,7 @@ class TransactionalTemplates extends Component {
         />
         <LoaderPanel isLoading={this.props.isLoading}>
           <EDTableSection className="templates">
+          <p className="help-block">Velocity rates use confirmed deliveries with a recorded template identity. Older sends without that identity are excluded. — means no data to calculate the rate.</p>
           {
             this.props.data.length ?
               <EDCardsContainer>
@@ -87,6 +89,7 @@ class TransactionalTemplates extends Component {
                     <Row>
                       <Col xs={12} className="text-center">
                         <MessageIcon className="message-icon"/>
+                        <EmailEngagementRates stats={t.engagement} transactional />
                       </Col>
                       <Col xs={12} className="text-center space25">
                         <ConfirmDropdown

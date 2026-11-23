@@ -616,6 +616,9 @@ class Send(object):
             txnmsgid,
             {
                 "event": "Injection",
+                "template": doc.get("template", ""),
+                "send_id": campid,
+                "recipient": addr.strip().lower(),
                 "status": "Queued",
                 "subject": doc["subject"],
                 "tag": tag,
@@ -883,6 +886,11 @@ class TxnTemplates(CRUDCollection):
                 )
             )
         )
+
+        from .email_engagement import template_rates, rates
+        engagement = template_rates(db, db.get_cid())
+        for template in req.context["result"]:
+            template["engagement"] = engagement.get(template["id"], rates())
 
     def on_post(self, req: falcon.Request, resp: falcon.Response) -> None:
         CRUDCollection.on_post(self, req, resp)

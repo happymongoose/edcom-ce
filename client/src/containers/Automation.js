@@ -1,3 +1,4 @@
+import AutomationEmailEngagement from '../components/AutomationEmailEngagement';
 import AlphabeticalSelect from '../components/AlphabeticalSelect';
 import DropdownButton from '../components/AlphabeticalDropdownButton';
 import PersistentEditorTabs from '../components/PersistentEditorTabs';
@@ -1591,7 +1592,7 @@ class Automation extends Component {
                   <div key={email.id} className="automation-journey-email-row" role="listitem">
                     <div className="automation-journey-email-content">
                       <h4>{email.name}</h4>
-                      <p><span className="sr-only">Subject: </span>{email.subject}</p>
+                      <AutomationEmailEngagement email={email} data={this.props.data} />
                     </div>
                     <div className="automation-journey-email-modified">{email.modified ? 'Modified ' + moment(email.modified).format('lll') : 'Not modified yet'}</div>
                     <div className="automation-journey-email-actions">

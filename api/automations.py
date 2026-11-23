@@ -3911,6 +3911,10 @@ class AutomationEmails(object):
             order by lower((case when %s then coalesce(d.data,e.data) else e.data end)->>'name'), e.id""",
             self.draft, cid, id, self.draft)
         req.context["result"] = [_automation_email_obj(row) for row in rows]
+        from .email_engagement import automation_rates, rates
+        engagement = automation_rates(db, cid, id)
+        for email in req.context["result"]:
+            email["engagement"] = engagement.get(email["id"], rates())
 
     def on_post(self, req: falcon.Request, resp: falcon.Response, id: str) -> None:
         check_noadmin(req)

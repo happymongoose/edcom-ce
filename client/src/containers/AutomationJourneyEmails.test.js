@@ -85,3 +85,10 @@ it('preserves the server deletion guard and permits cancellation after a refusal
  expect(root.querySelectorAll('.automation-journey-email-row').length).toBe(1);
  click(button(dialog(),'Cancel'));expect(axios.delete.mock.calls.length).toBe(1);
 });
+
+it('shows Velocity engagement directly below the email subject',async()=>{
+ emails[0].engagement={or_rate:.5,ctr:.25,cotr:.5};
+ await mount();
+ const content=root.querySelector('.automation-journey-email-content');
+ expect(content.textContent).toContain('Your welcomeOR 50.00% · CTR 25.00% · COTR 50.00%');
+});

@@ -1,3 +1,4 @@
+import EmailEngagementRates from '../components/EmailEngagementRates';
 import JourneyEngagementFields, {loadJourneyEngagementTargets, journeyEngagementError, journeyEngagementSummary} from '../components/JourneyEngagementFields';
 import AlphabeticalSelect from '../components/AlphabeticalSelect';
 import DropdownButton from '../components/AlphabeticalDropdownButton';
@@ -2397,6 +2398,17 @@ class AutomationWorkflowEditor extends Component {
     </section>;
   }
 
+  renderEmailEngagement(node) {
+    if (node.type !== 'send_email' || node.delivery_service === 'postmark') return null;
+    const email = (this.props.emails || []).find(email => email.id === node.automation_email_id);
+    if (!email) return null;
+    const stats = email.engagement;
+    return <span style={{display: 'block', marginTop: 4}}>
+      <span style={{display: 'block', fontSize: 12}}>{email.subject || 'No subject'}</span>
+      <EmailEngagementRates stats={stats} />
+    </span>;
+  }
+
   renderNodeCard(node, index, nodes) {
     const expanded = !!this.state.expandedNodeIds[node.id];
     const summary = this.nodeSummary(node);
@@ -2480,6 +2492,7 @@ class AutomationWorkflowEditor extends Component {
                   {summary}
                 </span>
               </h4>
+              {this.renderEmailEngagement(node)}
             </div>
           </div>
           <div
@@ -2843,6 +2856,7 @@ class AutomationWorkflowEditor extends Component {
                 :
                   null
               }
+              {this.renderEmailEngagement(item.node)}
             </Content>
           </Content>
         </Content>
