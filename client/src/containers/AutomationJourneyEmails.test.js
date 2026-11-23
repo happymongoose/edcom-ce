@@ -87,8 +87,8 @@ it('preserves the server deletion guard and permits cancellation after a refusal
 });
 
 it('shows Velocity engagement directly below the email subject',async()=>{
- emails[0].engagement={or_rate:.5,ctr:.25,cotr:.5};
+ emails[0].engagement={or_rate:.5,ctr:.25,ctor:.5};
  await mount();
  const content=root.querySelector('.automation-journey-email-content');
- expect(content.textContent).toContain('Your welcomeOR 50.00% · CTR 25.00% · COTR 50.00%');
+ expect(content.textContent).toContain('Your welcomeOR 50.00% · CTR 25.00% · CTOR 50.00%');
 });

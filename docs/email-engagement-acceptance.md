@@ -4,9 +4,9 @@ Implemented 23 November 2026. Baseline checkout and completed live release:
 `e13729f6a01c5e3d1d59a810f58b61f809ab7c23`.
 
 Transactional template cards, automation email rows, and Velocity send-email nodes
-show OR, CTR and COTR. Rates use confirmed Velocity delivery admissions, with each
+show OR, CTR and CTOR. Rates use confirmed Velocity delivery admissions, with each
 message counted once. Clicks imply an open. OR and CTR divide by deliveries;
-COTR divides by opens. Missing denominators display an em dash. Postmark-only
+CTOR divides by opens. Missing denominators display an em dash. Postmark-only
 email rows and Postmark nodes omit Velocity metrics. Mixed-provider emails report
 only their Velocity messages. Rates cover retained recorded history.
 
@@ -49,7 +49,7 @@ on an internal Docker network; no workers were started. Synthetic data only.
 
 - Logged in as the disposable customer through the real Login form.
 - Direct transactional-template navigation and hard refresh: card read back
-  OR 50%, CTR 25%, COTR 50%, matching four delivered messages, two opens and one
+  OR 50%, CTR 25%, CTOR 50%, matching four delivered messages, two opens and one
   click. Normal envelope icon and Actions control rendered.
 - Direct automation navigation: expanded Automation emails; ordinary email read
   back 50/25/50. Running A/B row showed A=50/25/50 and B=25/0/0. Selected row showed
@@ -66,3 +66,13 @@ on an internal Docker network; no workers were started. Synthetic data only.
 
 Live activation, public immutable-asset verification, recovery receipts and live
 Chrome acceptance are recorded by the deployment tooling and session follow-up.
+
+## CTOR terminology correction
+
+The user clarified the standard abbreviation **CTOR** (click-to-open rate).
+All new labels, tooltips, response fields and tests use `CTOR` / `ctor`.
+The final focused UI rerun passed 35 tests across five suites; the final backend
+engagement rerun passed all four PostgreSQL tests. The initial uploaded candidate
+was never activated: only its workstation release follower was stopped while its
+server-owned build was allowed to continue. The corrected candidate requires its
+own build and activation through the normal release workflow.

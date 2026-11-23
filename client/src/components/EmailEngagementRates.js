@@ -13,11 +13,11 @@ export default function EmailEngagementRates({stats, transactional = false}) {
   const values = stats || {};
   return <span className="email-engagement-rates" style={{display: 'block', fontSize: 12, fontWeight: 400, lineHeight: 1.7, whiteSpace: 'normal'}}
     title={'Velocity only · Recorded history · Each delivered message counts once. ' +
-      'OR = opens / deliveries; CTR = clicks / deliveries; COTR = clicks / opens. Clicks also count as opens. ' +
+      'OR = opens / deliveries; CTR = clicks / deliveries; CTOR = clicks / opens. Clicks also count as opens. ' +
       '— means no denominator. Opens may include mail privacy activity.' +
       (transactional ? ' Only sends with a recorded template identity are included; older unattributed sends are excluded.' : '')}>
     <span title="Open rate">OR {percentage(values.or_rate)}</span>
     {' · '}<span title="Click-through rate">CTR {percentage(values.ctr)}</span>
-    {' · '}<span title="Click-to-open rate">COTR {percentage(values.cotr)}</span>
+    {' · '}<span title="Click-to-open rate">CTOR {percentage(values.ctor)}</span>
   </span>;
 }

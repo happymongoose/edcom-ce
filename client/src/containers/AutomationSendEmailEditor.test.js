@@ -193,11 +193,11 @@ it('cancels a replacement without repairing the original stale reference', async
 });
 
 it('repeats email Velocity rates below the subject and excludes Postmark nodes', async () => {
-  availableEmails[0].engagement = {or_rate: .5, ctr: .25, cotr: .5};
+  availableEmails[0].engagement = {or_rate: .5, ctr: .25, ctor: .5};
   const data = definition(); data.draft.nodes[2].type = 'send_postmark';
   await mount(data);
   const velocity = container.querySelector('button[aria-label^="Edit Send email step 2:"]');
-  expect(velocity.textContent).toContain('HelloOR 50.00% · CTR 25.00% · COTR 50.00%');
+  expect(velocity.textContent).toContain('HelloOR 50.00% · CTR 25.00% · CTOR 50.00%');
   const postmark = container.querySelector('button[aria-label^="Edit Send email step 3:"]');
   expect(postmark.querySelector('.email-engagement-rates')).toBe(null);
 });

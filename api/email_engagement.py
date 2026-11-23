@@ -5,7 +5,7 @@ def rates(delivered=0, opened=0, clicked=0):
     return dict(deliveries=delivered, opens=opened, clicks=clicked,
                 or_rate=opened / delivered if delivered else None,
                 ctr=clicked / delivered if delivered else None,
-                cotr=clicked / opened if opened else None)
+                ctor=clicked / opened if opened else None)
 
 
 def automation_rates(db, cid, automation_id):

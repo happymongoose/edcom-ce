@@ -53,7 +53,7 @@ class TestEmailEngagement(test_base.TestBase):
         self.assertEqual((result['deliveries'], result['opens'], result['clicks']), (3, 1, 1))
         self.assertEqual(result['or_rate'], 1/3)
         self.assertEqual(result['ctr'], 1/3)
-        self.assertEqual(result['cotr'], 1)
+        self.assertEqual(result['ctor'], 1)
 
     def txn(self, template=None, delivered=True, opened=False, clicked=False, cid=None):
         msgid = shortuuid.uuid(); self.ids.append(msgid)
