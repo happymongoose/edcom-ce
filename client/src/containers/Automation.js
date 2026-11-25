@@ -2100,6 +2100,7 @@ class Automation extends Component {
   render() {
     const data = this.props.data;
     const nodes = (data.draft && data.draft.nodes) || [];
+    const missingReplyDestination = !!data.reply_node_id && !nodes.some(node => node.id === data.reply_node_id);
 
     if(data.archived)return <SaveNavbar title={data.name || 'Archived automation'} user={this.props.user}
       onBack={this.goBack} id={this.props.id} loggedInImpersonate={this.props.loggedInImpersonate}
@@ -2227,7 +2228,10 @@ class Automation extends Component {
                   onChange={ids => this.props.update({reply_stop_sources: {$set: ids}})} />}
                 {data.stop_on_reply && <SelectLabel id="reply_node_id" label="After a reply, continue at (optional)"
                   obj={{reply_node_id: data.reply_node_id || ''}}
-                  options={[{id: '', name: 'Stop immediately'}, ...automationNodeTargetOptions(data.draft.nodes, {})]}
+                  options={[{id: '', name: 'Stop immediately'},
+                    ...(missingReplyDestination ? [{id: data.reply_node_id, name: 'Missing step — choose a reply destination'}] : []),
+                    ...automationNodeTargetOptions(nodes, {})]}
+                  help={missingReplyDestination ? 'The selected reply step has been deleted. Choose Stop immediately or an existing step, then save before publishing.' : undefined}
                   onChange={event => this.props.update({reply_node_id: {$set: event.target.value || null}})} />}
                 {data.stop_on_reply && <p className="help-block">Choose a separate reply path to enrol in a follow-up or add a completion tag, then exit. The normal path is skipped. Reply handling runs once per enrolment; automatic replies are ignored.</p>}
               </div>

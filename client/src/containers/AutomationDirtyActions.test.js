@@ -4,6 +4,7 @@ import TestUtils from 'react-dom/test-utils';
 import axios from 'axios';
 import Automation from './Automation';
 import AutomationEmailTextTransfer from './AutomationEmailTextTransfer';
+import AutomationWorkflowEditor from './AutomationWorkflowEditor';
 
 jest.mock('axios', () => ({get: jest.fn(), patch: jest.fn(), post: jest.fn()}));
 jest.mock('react-select2-wrapper', () => () => null);
@@ -69,4 +70,48 @@ it('does not show a publication reminder for a metadata-only save already applie
 it('does not let a clean import result hide a later saved workflow change',async () => {
   await mount({workspacePreview:true});const transfer=TestUtils.findRenderedComponentWithType(owner,AutomationEmailTextTransfer);
   await transfer.props.onImported();name('Later edit');await save();expect(button(root,'Publish').disabled).toBe(false);
+});
+
+it('shows a saved missing reply destination and persists Stop immediately with one selection', async () => {
+  stored.stop_on_reply=true;stored.reply_node_id='deleted-reply-step';
+  await mount();
+  const select=root.querySelector('#reply_node_id');
+  expect(select.value).toBe('deleted-reply-step');
+  expect(select.options[select.selectedIndex].textContent).toBe('Missing step — choose a reply destination');
+  expect(root.textContent).toContain('The selected reply step has been deleted.');
+  expect(button(root,'Save').disabled).toBe(true);
+  TestUtils.Simulate.change(select,{target:{value:''}});
+  expect(select.value).toBe('');
+  expect(root.textContent).not.toContain('The selected reply step has been deleted.');
+  await save();
+  expect(stored.reply_node_id).toBe(null);
+  expect(stored.stop_on_reply).toBe(true);
+  await owner.reloadData();await tick();
+  expect(root.querySelector('#reply_node_id').value).toBe('');
+});
+
+it('reveals a reply destination removed through the workflow editor without silently changing reply behaviour', async () => {
+  stored.stop_on_reply=true;stored.reply_node_id='reply';
+  stored.draft.nodes.push({id:'reply',type:'exit',label:'Reply ending'});
+  await mount();
+  const editor=TestUtils.findRenderedComponentWithType(owner,AutomationWorkflowEditor);
+  editor.openStructureEditor('delete','reply');await tick();
+  editor.saveStructureEditor();await tick();
+  const select=root.querySelector('#reply_node_id');
+  expect(select.value).toBe('reply');
+  expect(select.options[select.selectedIndex].textContent).toContain('Missing step');
+  expect(root.textContent).toContain('The selected reply step has been deleted.');
+  TestUtils.Simulate.change(select,{target:{value:'end'}});
+  await save();
+  expect(stored.reply_node_id).toBe('end');
+  expect(stored.draft.nodes.map(node=>node.id)).toEqual(['end']);
+});
+
+it('keeps valid reply destinations and Stop immediately free of missing-step warnings', async () => {
+  stored.stop_on_reply=true;stored.reply_node_id='end';await mount();
+  expect(root.querySelector('#reply_node_id').value).toBe('end');
+  expect(root.textContent).not.toContain('Missing step');
+  TestUtils.Simulate.change(root.querySelector('#reply_node_id'),{target:{value:''}});
+  expect(root.querySelector('#reply_node_id').value).toBe('');
+  expect(root.textContent).not.toContain('The selected reply step has been deleted.');
 });
