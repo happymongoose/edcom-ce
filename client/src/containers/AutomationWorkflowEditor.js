@@ -2282,6 +2282,8 @@ class AutomationWorkflowEditor extends Component {
           update={spec => this.setState({structureEdit: {...edit, nodes: update({draft: {nodes: edit.nodes}}, spec).draft.nodes}, structureEditError: ''})}
         />}
         {edit.mode === 'delete' && <div>
+          {this.props.stopOnReply && this.props.replyNodeId===node.id &&
+            <p>Deleting the reply step also removes its exclusive reply path. Shared steps remain if another connected path reaches them.</p>}
           {deletingCondition ? <div>
             <p>Delete “{node.label}”? Choose which path to keep. Shared continuations and steps referenced from elsewhere are preserved.</p>
             <label htmlFor="condition-delete-choice">Paths after deletion</label>
@@ -2295,7 +2297,7 @@ class AutomationWorkflowEditor extends Component {
               <p>Other steps remain. {edit.deleteChoice === 'both' ? 'This path will end here.' : 'Incoming paths will continue to the kept branch.'}</p>
             </div>}
           </div> : <div>
-            <p>Delete step {edit.original.findIndex(item=>item.id===node.id)+1} (“{node.label}”) from the draft? Downstream steps remain.</p>
+            <p>Delete step {edit.original.findIndex(item=>item.id===node.id)+1} (“{node.label}”) from the draft? Steps left unconnected are removed when the draft is saved.</p>
             <p>{fallsThrough(node) ? 'Incoming paths continue to the next step. Removing the last step ends that path.' : 'Removing this ending stops the path here. Other paths remain separate.'}</p>
           </div>}
           {edit.draftOnly ? <p>This step is new to the draft and has no live contacts.</p> :

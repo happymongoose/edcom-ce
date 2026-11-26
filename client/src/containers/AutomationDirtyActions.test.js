@@ -96,6 +96,7 @@ it('removes a deleted reply root and its exclusive tail without changing stop-on
   await mount();
   const editor=TestUtils.findRenderedComponentWithType(owner,AutomationWorkflowEditor);
   editor.openStructureEditor('delete','reply');await tick();
+  expect(document.body.textContent).toContain('Deleting the reply step also removes its exclusive reply path.');
   editor.saveStructureEditor();await tick();
   const select=root.querySelector('#reply_node_id');
   expect(select.value).toBe('');

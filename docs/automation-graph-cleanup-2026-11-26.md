@@ -16,3 +16,7 @@ Saving does not rewrite the published workflow or move live contacts. Publicatio
 ## Deployment requirements
 
 This changes data written by future user saves/publications. Use the normal release path with an encrypted pCloud backup and independent restore verification. Require exact candidate build/runtime checks, pre/post public asset verification and live Chrome acceptance. Preserve customer settings and do not publish or process real customer journeys as an acceptance side effect.
+
+The final Chrome pass also deleted the configured reply node directly through its trash control. Its exclusive tail disappeared, save persisted only the normal two nodes, reply_node_id became null, stop_on_reply remained true (Stop immediately), and the fixture remained unpublished with zero enrolments. The deletion dialog now explains reply-path cleanup and removal of disconnected steps; its 73 focused UI tests passed.
+
+An early backup attempt for intermediate candidate f9ea622 was refused by the build's worker lock before capture. Its failed receipt is retained. The final candidate must start a fresh normal backup after build completion; no lock checks are bypassed.

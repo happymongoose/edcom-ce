@@ -429,7 +429,7 @@ it('defaults incoming-target repair to the successor and keeps descendants and p
   click(container.querySelector('[aria-label="Delete step 2"]'));
   expect(button(dialog(), 'Delete step').disabled).toBe(false);
   expect(dialog().querySelector('#delete-replacement').value).toBe('b');
-  expect(dialog().textContent).toContain('Downstream steps remain');
+  expect(dialog().textContent).toContain('Steps left unconnected are removed when the draft is saved.');
   click(button(dialog(), 'Delete step'));
   expect(owner.state.data.draft.nodes.map(node => node.id)).toEqual(['if', 'b', 'end']);
   expect(owner.state.data.draft.nodes[0].yes_node_id).toBe('b');
