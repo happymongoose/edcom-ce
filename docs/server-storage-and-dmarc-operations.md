@@ -20,6 +20,18 @@ A maintenance handover records its prior commit before pausing services and bind
 
 Historical builds whose checkout was retired need rebuilding from retained Git source before use. Only the active and immediate previous installation are intended to be directly runnable rollback packages. Failed-attempt and transport evidence remains retained.
 
+## Local deployment-backup payload pruning
+
+On 26 November 2026 the owner authorised removing redundant local backups whose verified snapshots remain on pCloud, leaving build caches and other storage alone, and enabling the same pruning on both deployment scripts.
+
+`dev/release_tools/local_backup_retention.py` implements a separate backup-only allowlist. Its production opt-in policy is `local-backup-retention-policy.json` with `{"format":1,"enabled":true,"keep_recent_distinct_commits":3}`. The existing shared `retention-client.sh` hook calls it after successful deployment cleanup. This covers direct `deploy.sh`, both Git maintenance backup modes in `deploy-git.sh`, and routine Git releases via `routine-client.sh`. Staging, build-only, status and backup-download-only operations do not invoke it. A pruning failure is reported after deployment; it never rolls back a healthy release or restores/replays data.
+
+Pruning keeps the newest verified capture for each of the latest three distinct commits, active/fallback release captures, explicit and in-flight recovery pins, pending jobs and mounted backups. Failed attempts, unknown or unverified captures, already-pruned/interrupted receipts and legacy plaintext/workstation-only captures are preserved. The production namespace and encrypted repository identity must match the configured account. Every candidate needs matching local manifest/receipt/verified-record identity, successful database/Redis/file/image verification, and a snapshot that is still listed in that repository.
+
+Before deleting anything, the tool runs a current encrypted-repository data check, authenticates each candidate's remote manifest and hashes every local payload. It re-inventories under deployment/build/backup lifecycle locks; stale plans, changed files, changed pins, missing snapshots and symlink/traversal escapes fail closed. Only the six manifest-listed local payload files can be unlinked. Manifests, checksum lists, encrypted receipts, state and diagnostics remain in place, together with durable global and per-capture pruning receipts. Hard-linked image-cache archives and their metadata remain untouched. Cloud snapshots are never deleted by this tool. A later request to back up a previously pruned commit archives the old verified metadata before taking a fresh capture through the existing backup path.
+
+This policy does not prune Docker/build caches, backup image caches, application data, original installers, recovery diagnostics or legacy backup directories. It does not change cloud retention. Detailed executed checks and before/after storage figures belong in the dated local-backup pruning acceptance record.
+
 ## Zombie processes
 
 A zombie is an exited child whose parent has not collected its exit status. It does not hold a live process's memory or explain large disk use. Inspect its parent/container; killing the already-dead child cannot fix it. Use a child-reaping init for container processes that adopt orphaned children. Recreate services only through their normal safe handover, preserving queues and receiver state; do not restart live mail infrastructure merely to hide a warning.
