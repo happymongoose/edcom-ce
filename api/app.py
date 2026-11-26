@@ -53,6 +53,7 @@ from .shared.version import VERSION
 from . import frontends
 from . import backends
 from . import lists
+from .contact_tags import ExistingContactTags
 from . import campaigns
 from . import funnels
 from . import events
@@ -4169,6 +4170,7 @@ app.add_route("/api/contactdata/{email}/automation-enrolments", lists.ContactAut
 app.add_route("/api/contactdata/{email}/memberships", lists.ContactMemberships())
 app.add_route("/api/contactdata/{email}/consent-history", ConsentHistory())
 app.add_route("/api/contactdata/{email}/reconsent", lists.ContactReconsent())
+app.add_route("/api/contactdata/{email}/tags", ExistingContactTags())
 app.add_route("/api/contactdata/{email}", lists.ContactData())
 app.add_route("/api/recenttags", lists.RecentTags())
 app.add_route("/api/supplists", lists.SuppLists())

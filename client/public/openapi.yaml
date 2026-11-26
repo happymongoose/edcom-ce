@@ -424,6 +424,35 @@ paths:
           description: Invalid input document
         '403':
           description: Forbidden/not found
+  '/contactdata/{email}/tags':
+    post:
+      tags: [lists]
+      summary: Change tags on an existing contact
+      description: Checks and locks contact_id. Never imports contacts or changes profile, list membership or consent. Requires a nonempty tag delta of at most 25 tags.
+      parameters:
+        - {in: path, name: email, required: true, type: string}
+        - in: body
+          name: body
+          required: true
+          schema:
+            type: object
+            additionalProperties: false
+            required: [contact_id]
+            properties:
+              contact_id: {type: integer, minimum: 1}
+              tags:
+                type: array
+                maxItems: 25
+                items: {type: string}
+              removetags:
+                type: array
+                maxItems: 25
+                items: {type: string}
+      responses:
+        '200': {description: Tags updated}
+        '400': {description: Invalid tag delta}
+        '404': {description: Contact not found}
+        '409': {description: Contact identity changed}
   '/contactdata/{email}':
     get:
       tags:
