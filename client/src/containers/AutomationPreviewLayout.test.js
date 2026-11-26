@@ -117,3 +117,50 @@ it('keeps loop continuations finite and every saved node discoverable after a de
   expect(new Set(rendered.map(block=>block.item.id)).size).toBe(4);
   expect(flow.extras.every(path=>path.reachable)).toBe(true);
 });
+
+const replyWorkflow = () => [
+  {id:'normal',type:'wait_duration',label:'Normal wait'}, {id:'normal-end',type:'exit'},
+  {id:'reply',type:'enrol_automation',label:'Reply follow-up',automation_id:'follow-up'},
+  {id:'reply-end',type:'exit'}, {id:'orphan',type:'exit'},
+];
+
+it('recognises the configured reply entry without connecting it to the normal path or mutating nodes', () => {
+  const nodes=replyWorkflow(), before=JSON.stringify(nodes);
+  const flow=automationWorkflowPreviewFlow(nodes,{stopOnReply:true,replyNodeId:'reply'});
+  expect(flow.main.map(block=>block.item.id)).toEqual(['normal','normal-end']);
+  expect(flow.extras.map(path=>({id:path.id,reachable:path.reachable,reply:!!path.reply}))).toEqual([
+    {id:'reply',reachable:true,reply:true}, {id:'orphan',reachable:false,reply:false},
+  ]);
+  expect(flow.extras[0].blocks.map(block=>block.item.id)).toEqual(['reply','reply-end']);
+  expect(JSON.stringify(nodes)).toBe(before);
+});
+
+it('does not invent a reply path for Stop immediately, disabled reply handling or a missing destination', () => {
+  [{stopOnReply:true,replyNodeId:null},{stopOnReply:false,replyNodeId:'reply'},
+    {stopOnReply:true,replyNodeId:'deleted'}].forEach(options=>{
+    const flow=automationWorkflowPreviewFlow(replyWorkflow(),options);
+    expect(flow.extras.every(path=>!path.reply && !path.reachable)).toBe(true);
+    expect(flow.extras[0].blocks.map(block=>block.item.id)).toEqual(['reply','reply-end']);
+  });
+});
+
+it('labels reply paths honestly and updates immediately when reply handling changes', () => {
+  const container=document.createElement('div');document.body.appendChild(container);
+  const nodes=replyWorkflow(), update=jest.fn();
+  const render=replyNodeId=>ReactDOM.render(<AutomationWorkflowEditor nodes={nodes} stopOnReply replyNodeId={replyNodeId}
+    automations={[{id:'follow-up',name:'Reply follow-up',status:'published',published:{nodes:[{id:'end',type:'exit'}]}}]}
+    update={update} renderNodeContactCount={()=>'0 live contacts'} />,container);
+  try {
+    render('reply');
+    expect(container.querySelector('[aria-label="Reply path"]').textContent).toContain('Reply follow-up');
+    expect(container.querySelectorAll('[aria-label="Unconnected path"]').length).toBe(1);
+    expect(container.textContent).toContain('Go to reply destination');
+    render(null);
+    expect(container.querySelector('[aria-label="Reply path"]')).toBe(null);
+    expect(container.querySelectorAll('[aria-label="Unconnected path"]').length).toBe(2);
+    expect(container.textContent).not.toContain('Go to reply destination');
+    render('reply');
+    expect(container.querySelectorAll('[aria-label="Reply path"]').length).toBe(1);
+    expect(update).not.toHaveBeenCalled();
+  } finally {ReactDOM.unmountComponentAtNode(container);container.remove();}
+});

@@ -2167,6 +2167,8 @@ class Automation extends Component {
               automationId={this.props.id}
               automations={this.props.automations || []}
               nodes={nodes}
+              stopOnReply={!!data.stop_on_reply}
+              replyNodeId={data.reply_node_id}
               publishedNodes={(data.published && data.published.nodes) || []}
               publishedRevision={data.published_revision || 0}
               moveDecisions={data.draft.moves || {}}

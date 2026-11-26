@@ -115,3 +115,17 @@ it('keeps valid reply destinations and Stop immediately free of missing-step war
   expect(root.querySelector('#reply_node_id').value).toBe('');
   expect(root.textContent).not.toContain('The selected reply step has been deleted.');
 });
+
+it('passes saved reply routing to the graph and retains Stop immediately after save and reload', async () => {
+  stored.stop_on_reply=true;stored.reply_node_id='reply';
+  stored.draft.nodes.push({id:'reply',type:'exit',label:'Reply ending'});
+  await mount();
+  const editor=TestUtils.findRenderedComponentWithType(owner,AutomationWorkflowEditor);
+  expect(editor.props.stopOnReply).toBe(true);expect(editor.props.replyNodeId).toBe('reply');
+  expect(root.querySelector('[aria-label="Reply path"]')).not.toBe(null);
+  TestUtils.Simulate.change(root.querySelector('#reply_node_id'),{target:{value:''}});
+  await save();await owner.reloadData();await tick();
+  expect(stored.reply_node_id).toBe(null);expect(editor.props.replyNodeId).toBe(null);
+  expect(root.querySelector('[aria-label="Reply path"]')).toBe(null);
+  expect(stored.draft.nodes.map(node=>node.id)).toEqual(['end','reply']);
+});

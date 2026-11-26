@@ -760,7 +760,9 @@ export function automationWorkflowPreviewFlow(nodes, options) {
   // canonical connections. Render those continuations as paths, not a pile of
   // isolated cards. Unreachable paths remain separate and clearly labelled.
   const byId = new Map(workflowNodes.map((node,index)=>[node.id,{node,index}]));
+  const replyNodeId = opts.stopOnReply && byId.has(opts.replyNodeId) ? opts.replyNodeId : null;
   const reachable = new Set(), queue = workflowNodes.length ? [workflowNodes[0].id] : [];
+  if (replyNodeId) queue.push(replyNodeId);
   while(queue.length){
     const id=queue.pop(), entry=byId.get(id);
     if(!entry || reachable.has(id))continue;
@@ -769,12 +771,12 @@ export function automationWorkflowPreviewFlow(nodes, options) {
       if(workflowNodes[entry.index+1])queue.push(workflowNodes[entry.index+1].id);
     }else targetFields(entry.node).forEach(field=>queue.push(entry.node[field]));
   }
-  const roots = workflowNodes.filter(node=>node.type==='go_to').map(node=>byId.get(node.target_node_id))
+  const roots = (replyNodeId ? [byId.get(replyNodeId)] : []).concat(workflowNodes.filter(node=>node.type==='go_to').map(node=>byId.get(node.target_node_id)))
     .filter(Boolean).map(entry=>entry.node).concat(workflowNodes);
   const extras=[];
   roots.forEach(node=>{
     if(opts.rendered.has(node.id))return;
-    extras.push({id:node.id, reachable:reachable.has(node.id),
+    extras.push({id:node.id, reachable:reachable.has(node.id), ...(node.id === replyNodeId ? {reply: true} : {}),
       blocks:automationWorkflowPreviewPath(workflowNodes,node.id,opts,{},0)});
   });
   return {main, branch, extras};
@@ -3141,6 +3143,8 @@ class AutomationWorkflowEditor extends Component {
       lists: this.props.lists || [],
       automations: this.props.automations || [], automationId: this.props.automationId, journeyTargets: this.state.journeyTargets,
       nodeContactCount: this.props.nodeContactCount,
+      stopOnReply: this.props.stopOnReply,
+      replyNodeId: this.props.replyNodeId,
     });
 
     // Attach once to a rendered anchor. Shared branch nodes can appear more
@@ -3205,6 +3209,10 @@ class AutomationWorkflowEditor extends Component {
             {this.props.readOnly ? 'Read-only published workflow. The current position is highlighted. Run counts include waits and retries in this revision; earlier revisions remain in the timeline. Shared paths and loops are shown as references.' : 'Click a step to edit it, or use its pencil where shown. Add steps on the labelled path; shared continuations appear as references. Exit and Go to end a branch path. Scroll sideways to follow wider branches.'}
           </div>
           <p className="help-block">Hover over or focus a Go to step to trace its destination while scrolling. Press Escape or click elsewhere to clear the arrow.</p>
+          {this.props.stopOnReply && nodes.some(node => node.id === this.props.replyNodeId) && <p className="help-block" role="note">
+            When a qualifying reply is received, the contact skips the normal path and continues at the configured reply destination.{' '}
+            <Button bsSize="small" onClick={() => this.jumpToPreviewStep(this.props.replyNodeId)}>Go to reply destination</Button>
+          </p>}
           {this.state.moving && <p role="status">Choose a drop box for this step. <Button bsSize="small" onClick={() => this.setState({moving: null})}>Cancel move</Button></p>}
           {this.state.navigationError && <p role="alert" className="text-danger">{this.state.navigationError}</p>}
           <AutomationViewport ref={element => {this.navigationViewport = element;}} getNavigationItems={getNavigationItems}
@@ -3216,9 +3224,9 @@ class AutomationWorkflowEditor extends Component {
           {this.renderPreviewBranchLanes(flow.branch, pendingByBlock)}
           {flow.extras.length > 0 && <section aria-label="Other draft steps" style={{marginTop: '20px'}}>
             <h4>Additional paths</h4>
-            <p className="help-block">Continuations follow their saved connections. Unconnected paths have no route from the start; they do not run until connected.</p>
-            {flow.extras.map(path=><section key={path.id} data-extra-path={path.id} aria-label={path.reachable?'Continuation':'Unconnected path'} style={{borderTop:'1px solid #dce3ef',paddingTop:16,marginTop:20}}>
-              <h5>{path.reachable?'Continuation':'Unconnected path'} · step {nodes.findIndex(node=>node.id===path.id)+1}</h5>
+            <p className="help-block">Continuations follow their saved connections. Reply paths run after a qualifying reply. Unconnected paths have no route from the start or a configured reply destination; they do not run until connected.</p>
+            {flow.extras.map(path=><section key={path.id} data-extra-path={path.id} aria-label={path.reply?'Reply path':path.reachable?'Continuation':'Unconnected path'} style={{borderTop:'1px solid #dce3ef',paddingTop:16,marginTop:20}}>
+              <h5>{path.reply?'Reply path':path.reachable?'Continuation':'Unconnected path'} · step {nodes.findIndex(node=>node.id===path.id)+1}</h5>
               {path.blocks.map((block,index)=>this.renderPreviewBlock(block,index,path.blocks,{detached:true,pending:pendingByBlock.get(block),pendingByBlock}))}
             </section>)}
           </section>}
