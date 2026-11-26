@@ -13,7 +13,7 @@ import { EDFormSection, EDFormBox, EDFormGroup } from "../components/EDDOM";
 import delay from "timeout-as-promise";
 import notify from "../utils/notify";
 import update from "immutability-helper";
-import ReactTable from "react-table";
+import ReadableTable, {TableSortHeader} from '../components/ReadableTable';
 import fixTag from "../utils/fixtag";
 import Select2 from "../components/AlphabeticalSelect2";
 import shortid from "shortid";
@@ -26,12 +26,22 @@ import {Link} from "react-router-dom";
 
 const PAGE_SIZE = 50;
 
+function contactColumnLabel(prop, properties) {
+  if(prop==='!!added')return 'Added';
+  if(prop==='!!tags')return 'Tags';
+  if((prop==='Added' && properties.includes('!!added')) || (prop==='Tags' && properties.includes('!!tags')))return prop+' (custom field)';
+  return prop;
+}
+
 function ValueCell({prop, value, listid, ...props}) {
-  if (prop === '!!tags') {
+  if (prop === '!!added') {
+    const date=Number(value)>0?moment.unix(Number(value)):null;
+    return date && date.isValid()?<time dateTime={date.toISOString()} title={date.format('LLLL')}>{date.format('D MMM YYYY, HH:mm')}</time>:<span>Not available</span>;
+  } else if (prop === '!!tags') {
     if (value) {
       var tags = value.split(',');
       return (
-        <span>
+        <span title={value}>
         {
           tags.map(t => {
             return <span key={t} className="tag-value">{t}</span>;
@@ -43,15 +53,15 @@ function ValueCell({prop, value, listid, ...props}) {
       return <span/>
     }
   } else if (prop === 'Email') {
-    return <Link to={'/contacts/editcontact?id=' + value + '&listid=' + listid} style={{fontSize: 'inherit'}}>{value}</Link>;
+    return <Link to={'/contacts/editcontact?id=' + encodeURIComponent(value) + '&listid=' + listid} title={value} style={{fontSize: 'inherit'}}>{value}</Link>;
   } else if (value === 'true') {
     return <i className="fa fa-check-square-o" />;
   } else {
-    return <span>{value}</span>;
+    return <span title={value}>{value}</span>;
   }
 }
 
-class ContactsFind extends Component {
+export class ContactsFind extends Component {
   constructor(props) {
     super(props);
 
@@ -68,17 +78,25 @@ class ContactsFind extends Component {
       saving: false,
       filter: 'Active',
       tagModal: null,
+      sort: {id:'Email',desc:false},
     }
 
     this.props.setLoadedCB(this.handleSearch);
   }
 
   previous = () => {
-    this.handleSearch(this.state.result.rows[0].Email)
+    this.handleSearch(this.state.result.first_cursor || this.state.result.rows[0].Email)
   }
 
   next = () => {
-    this.handleSearch(undefined, this.state.result.rows[this.state.result.rows.length - 1].Email)
+    this.handleSearch(undefined, this.state.result.last_cursor || this.state.result.rows[this.state.result.rows.length - 1].Email)
+  }
+
+  componentWillUnmount(){this.unmounted=true;this.request=(this.request || 0)+1;}
+
+  sortChanged = sort => {
+    if(sort.id===this.state.sort.id && sort.desc===this.state.sort.desc)return;
+    this.setState({sort},()=>this.handleSearch());
   }
 
   onHeaderCheckChange = e => {
@@ -131,6 +149,7 @@ class ContactsFind extends Component {
       sort,
       before,
       after,
+      include_added: true,
     };
 
     if (filter === 'Active') {
@@ -192,37 +211,49 @@ class ContactsFind extends Component {
     return p;
   }
 
-  doSearch = async segment => {
+  doSearch = async (segment, request, attempt=0) => {
     var ret = (await axios.post('/api/lists/' + this.props.id + '/find', segment)).data;
+    if(request!==this.request)return;
     if (ret.result) {
-      return this.doSearchFinish(segment, ret.result);
+      return this.doSearchFinish(segment, ret.result, request, attempt);
     } else {
       var id = ret.id;
 
       while (true) {
         await delay(2000);
+        if(request!==this.request)return;
 
         var results = (await axios.get('/api/listfind/' + id)).data;
+        if(request!==this.request)return;
 
         if (results.error) {
-          notify.show(results.error, "error");
+          notify.show('The table could not be refreshed. Please try again.', "error");
           return;
         } else if (results.complete) {
-          return this.doSearchFinish(segment, results.result);
+          return this.doSearchFinish(segment, results.result, request, attempt);
         }
       }
     }
   }
 
-  doSearchFinish = async (segment, result) => {
+  doSearchFinish = async (segment, result, request, attempt=0) => {
+    if(request!==this.request)return;
+    // Older workers can complete in-flight searches during a rolling release.
+    // Never present a mixed-generation page as correctly sorted or dated.
+    if(result.metadata_version!==1){
+      if(attempt>=8){notify.show('The table could not be refreshed. Please try again.','error');return;}
+      await delay(1500);
+      if(request===this.request)return this.doSearch(segment,request,attempt+1);
+      return;
+    }
     if (result.rows.length < PAGE_SIZE && result.has_next) {
       // something went wrong with the paging, reset to first page and run again
       segment.before = undefined;
       segment.after = undefined;
-      return this.doSearch(segment);
+      return this.doSearch(segment, request, attempt);
     }
 
-    this.setState({result});
+    this.setState({result:{...result,appliedSort:{id:segment.sort.id,desc:segment.sort.desc}}});
   }
 
   redoSearch = async () => {
@@ -230,13 +261,17 @@ class ContactsFind extends Component {
   }
 
   handleSearch = async (before, after) => {
-    const segment = this.searchToSegment(this.state.search, this.state.filter, {id: 'Email', desc: false}, before, after);
+    if(this.unmounted)return;
+    const request=this.request=(this.request || 0)+1;
+    const segment = this.searchToSegment(this.state.search, this.state.filter, this.state.sort, before, after);
     this.setState({isSearching: true, isPaging: !!(before || after), searchedData: segment});
 
     try {
-      await this.doSearch(segment, before, after);
+      await this.doSearch(segment, request);
+    } catch(error) {
+      if(request===this.request)notify.show('The table could not be refreshed. Please try again.','error');
     } finally {
-      this.setState({isSearching: false, isPaging: false});
+      if(request===this.request)this.setState({isSearching: false, isPaging: false});
     }
 
     this.setState({mode: 'results'});
@@ -307,6 +342,7 @@ class ContactsFind extends Component {
   }
 
   searchChanged = value => {
+    if(this.unmounted)return;
     this.setState({search: value}, () => {
       this.handleSearch();
     });
@@ -360,6 +396,7 @@ class ContactsFind extends Component {
 
     let columns = [{
       Header: <Checkbox className="nomargin" checked={this.state.selectAll}
+                        aria-label="Select all matching contacts"
                         onChange={this.onHeaderCheckChange} disabled={this.state.isPaging} />,
       accessor: '',
       Cell: ({...props}) => {
@@ -367,16 +404,21 @@ class ContactsFind extends Component {
                          onChange={this.onCheckChange} disabled={this.state.selectAll || this.state.isPaging} />;
       },
       width: 35,
+      minWidth: 35,
+      sortable: false,
     }];
 
     if (result && result.allprops) {
       _.map(result.allprops, (p, i) => {
         columns.push({
-          Header: p === '!!tags' ? 'Tags' : p,
+          Header: <TableSortHeader label={contactColumnLabel(p,result.allprops)}
+            column={p} sort={result.appliedSort || this.state.sort} onSort={this.sortChanged} disabled={this.state.isSearching} />,
           headerClassName: i === 0?'text-left':'text-center',
           className: i === 0?'text-left':'text-center',
           Cell: ({...props}) => <ValueCell prop={p} value={props.value} listid={this.props.id} />,
-          accessor: p,
+          id: p,
+          accessor: row=>row[p],
+          minWidth: p==='Email'?300:p==='!!tags'?260:p==='!!added'?220:200,
         });
       });
     }
@@ -497,7 +539,7 @@ class ContactsFind extends Component {
                 <h5>
                   Displaying {result.rows.length} of {result.count.toLocaleString()} matching contacts
                 </h5>
-                <ReactTable
+                <ReadableTable label="Contacts; scroll horizontally for more columns"
                   data={result.rows}
                   columns={columns}
                   minRows={0}
@@ -505,6 +547,7 @@ class ContactsFind extends Component {
                   showPagination={false}
                   defaultPageSize={PAGE_SIZE}
                   sortable={false}
+                  getTheadThProps={(state,rowInfo,column)=>{const sort=result.appliedSort || this.state.sort;return column.id?{'aria-sort':column.id===sort.id?(sort.desc?'descending':'ascending'):'none'}:{};}}
                 />
                 {
                   result.rows.length < result.count &&

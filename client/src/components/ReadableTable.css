@@ -1,0 +1,16 @@
+.ed-readable-table-container { min-width:0; max-width:100%; }
+.ed-table-scroll-hint { margin:4px 0 8px; color:#52606d; font-size:12px; }
+.ReactTable.ed-readable-table .rt-table { overflow-x:auto; max-height:65vh; }
+.ReactTable.ed-readable-table .rt-table .rt-td,
+.ReactTable.ed-readable-table .rt-table .rt-th,
+.ReactTable.ed-readable-table .rt-table .rt-resizable-header-content {
+  white-space:nowrap; overflow:hidden; text-overflow:ellipsis; overflow-wrap:normal; word-break:normal;
+}
+.ReactTable.ed-readable-table .rt-table:focus { outline:2px solid #496bc5; outline-offset:2px; }
+.ed-table-sort-heading { display:flex; align-items:center; justify-content:space-between; gap:8px; min-width:0; }
+.ed-table-column-label { min-width:0; overflow:hidden; text-overflow:ellipsis; }
+.ed-table-sort-controls { display:inline-flex; flex:none; gap:2px; }
+.ed-table-sort-controls button { width:28px; height:28px; border:0; padding:0; background:transparent; color:#52606d; border-radius:4px; }
+.ed-table-sort-controls button[aria-pressed="true"] { color:#2457d6; background:#e7edff; font-weight:700; }
+.ed-table-sort-controls button:focus { outline:2px solid #496bc5; outline-offset:1px; }
+.ed-workspace .ReactTable.ed-readable-table::before { display:none; }

@@ -2926,11 +2926,14 @@ class AutomationWorkflowEditor extends Component {
 
   renderPreviewBlock(block, index, blocks, options) {
     const opts = options || {};
+    const previous = index > 0 && blocks[index - 1];
+    // A continuing step already renders the insertion control for this edge.
+    const insertionFromPrevious = previous && previous.kind === 'node' && fallsThrough(previous.item.node);
     let rendered = null;
     if (block.kind === 'node' && block.item.type === 'exit') {
       rendered = <div>
         {this.renderGoToChoice(block.item.node)}
-        {opts.detached && this.renderPathInsertion('Add before Exit step ' + block.item.step, block.item.id, 'before')}
+        {opts.detached && !insertionFromPrevious && this.renderPathInsertion('Add before Exit step ' + block.item.step, block.item.id, 'before')}
         <div className="automation-path-end-label" style={this.props.readOnly && this.props.currentNodeId === block.item.id ? {outline:'3px solid #3668d8',outlineOffset:3} : undefined} data-preview-node-id={block.item.id} title={'Step ' + block.item.step + ': ' + block.item.node.label}>
           <i className="fa fa-ban" aria-hidden="true" /> Automation ends{this.props.readOnly && this.props.currentNodeId === block.item.id && <strong> · Current position</strong>}
           {block.item.contact_count !== null && block.item.contact_count !== undefined &&
@@ -3222,9 +3225,9 @@ class AutomationWorkflowEditor extends Component {
           {_.map(flow.main, (block, index) => this.renderPreviewBlock(block, index, flow.main,
             {suppressBranchPanel: !!flow.branch && block.item === flow.branch.item, pending: pendingByBlock.get(block)}))}
           {this.renderPreviewBranchLanes(flow.branch, pendingByBlock)}
-          {flow.extras.length > 0 && <section aria-label="Other draft steps" style={{marginTop: '20px'}}>
+          {flow.extras.length > 0 && <section aria-label="Other draft steps" style={{marginTop: '20px', padding: 0}}>
             <h4>Additional paths</h4>
-            {flow.extras.map(path=><section key={path.id} data-extra-path={path.id} aria-label={path.reply?'Reply path':path.reachable?'Continuation':'Unconnected path'} style={{borderTop:'1px solid #dce3ef',paddingTop:16,marginTop:20}}>
+            {flow.extras.map(path=><section key={path.id} data-extra-path={path.id} aria-label={path.reply?'Reply path':path.reachable?'Continuation':'Unconnected path'} style={{borderTop:'1px solid #dce3ef',padding:'16px 0 0',marginTop:20}}>
               <h5>{path.reply?'Reply path':path.reachable?'Continuation':'Unconnected path'} · step {nodes.findIndex(node=>node.id===path.id)+1}</h5>
               {path.blocks.map((block,index)=>this.renderPreviewBlock(block,index,path.blocks,{detached:true,pending:pendingByBlock.get(block),pendingByBlock}))}
             </section>)}

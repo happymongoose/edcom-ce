@@ -12,7 +12,7 @@ import withLoadSave from "../components/LoadSave";
 import MenuNavbar from "../components/MenuNavbar";
 import { EDTableSection } from "../components/EDDOM";
 import ConfirmDropdown from "../components/ConfirmDropdown";
-import ReactTable from "react-table";
+import ReadableTable from '../components/ReadableTable';
 import parse from "../utils/parse";
 import moment from "moment";
 import getvalue from "../utils/getvalue";
@@ -488,6 +488,7 @@ class Customers extends Component {
   render() {
     let columns = [{
       Header: <Checkbox className="nomargin" checked={this.state.selectAll}
+                        aria-label="Select all matching customers"
                         onClick={this.onHeaderCheckClick}
                         onChange={this.onHeaderCheckChange}
                         disabled={this.state.isSaving} />,
@@ -502,7 +503,7 @@ class Customers extends Component {
       Header: 'Name',
       headerClassName: 'text-left',
       accessor: 'name',
-      width: 150,
+      width: 340,
       Cell: ({...props}) => {
         var o = props.original;
         var n = props.value + ' - ' + o.email;
@@ -514,7 +515,7 @@ class Customers extends Component {
           n += ' (Trial Expired)';
         }
         return (
-          <Link to={'/customers/edit?id=' + props.original.id}>{n}</Link>
+          <Link to={'/customers/edit?id=' + props.original.id} title={n}>{n}</Link>
         );
       },
     }, {
@@ -579,7 +580,7 @@ class Customers extends Component {
       accessor: 'tqueue',
       className: 'text-right',
       hidden: this.state.filter === 'banned' || this.state.filter === 'nosubmit' || this.state.filter === 'waiting' || this.state.filter === 'ended',
-      width: 160,
+      width: 190,
     }, {
       Header: 'Postal Routes',
       Cell: ({...props}) => {
@@ -592,7 +593,7 @@ class Customers extends Component {
             return '<Deleted>';
           }).join(', ');
         }
-        return route;
+        return <span title={route}>{route}</span>;
       },
       accessor: 'routes',
       className: 'text-right',
@@ -756,7 +757,7 @@ class Customers extends Component {
                       <MenuItem onClick={this.unpause} disabled={this.menuDisabled(true)}>Unpause</MenuItem>
                     </ConfirmDropdown>
                     </div>
-                    <ReactTable
+                    <ReadableTable label="Customers; scroll horizontally for more columns"
                       data={data}
                       columns={_.filter(columns, c => !c.hidden)}
                       minRows={0}

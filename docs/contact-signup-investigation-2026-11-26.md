@@ -25,7 +25,7 @@ The live Subscribers list has `processing_error = Importing data failed: name 'h
 
 Local correction consistently uses `desired_hashlimit`. The regression test reproduced NameError before the fix and passes afterward, covering an older account, missing metadata, a single-bucket cap and already-current/larger limits. An actual disposable PostgreSQL fixture upgraded 2 to 128, independently verified all seven index definitions and metadata, and verified all fixture tables/metadata disappeared after transaction rollback. No sends occurred.
 
-This is a local fix only. No deployment, production reindex, import replay or status clearing was performed. The existing failed import's data/statistics need reconciliation before any retry; the error does not prove the preceding contact writes rolled back.
+The preceding contact writes had committed before the index error. Replaying the import was therefore unnecessary.
 
 ## Local validation
 
@@ -34,3 +34,19 @@ This is a local fix only. No deployment, production reindex, import replay or st
 - Contact identity API coverage includes authentication, invalid IDs, changed email, deleted contact, no-store caching and identical numeric IDs in different tenant tables.
 - Focused Members bridge run: 78 passed / 1824 assertions. A broader combined attempt exceeded PHP's default 128 MB test-runner limit; the final combined run uses 512 MB. No production PHP configuration was changed.
 - Syntax/import review and scoped `git diff --check` passed. Final release and live acceptance evidence will be recorded after deployment.
+
+## Deployment and live acceptance
+
+EDCOM commit `64dcd82c0cd4184a4d4a817c570caa786011ba53`, version `1.20261126.194654.1f0cdb41c828`, was built and published through Git and the guarded routine release. Its exact-image checks, 96 frontend suites / 977 tests, runtime layout and worker routing checks passed. Eleven additional tests exercised the new contact identity/import behavior against the baked image on a private disposable server network.
+
+The initial server gate stopped on an outdated private deployment fixture after the earlier backup-pruning hook addition. The fixture was corrected without weakening assertions; all 72 tests passed, including post-activation pruning order and safe cleanup failure. The failed attempt and original private tools were preserved. The application source remained the same pinned commit for the successful rebuild.
+
+Encrypted pCloud snapshot `2412f101d40f30e8478bd46639f39a8c0ef211fa86bfb142f9ea012c13da362a` was verified at 19:58:23 UTC, manifest SHA256 `04fc83d3ddcf89d417b2eb77d3b871f86a233cf0f44f9f6fe7bd71a663a08197`. Database restore, files, queue and image recovery gates passed. Activation ran no migrations, purged no queues and replaced no database. Automatic local-backup pruning subsequently reclaimed one redundant capture, removed no cloud snapshots and left build caches unchanged; final free space was approximately 129.1 GB, below the preferred 150 GB target because protected assets were retained.
+
+At 20:00 UTC, the repaired production reindex completed at 128 buckets with all seven indexes. The scoped metadata reconciliation corrected Subscribers from 85 to 86 contacts and 54 to 55 domains, retaining 15 unsubscribed. Contact, list-membership, tag and suppression records had identical fingerprints within the transaction. No import or email was replayed. The first maintenance CLI attempt used legacy connection settings and failed before any writes; the successful attempt used `migration_runtime.configure_local`, exactly as the deployed API does. Receipt: `/root/edcom-git/operations/contact-import-reconciliation-20261126-attempt2.jsonl`.
+
+Members commit `306436d49955f4b2242f8181b7b385507a905bd8` was pushed to the existing live `main` post-receive publish hook after EDCOM's new endpoint was verified over public HTTPS with the real Members API key. The two live runtime file hashes matched the tested files. Members scheduling was paused, workers drained gracefully and the publish ran in a brief maintenance window. Its scheduler and unrelated cron entries were restored exactly; its server-generated font cache was preserved byte-for-byte. There were no pending migrations. The deployed gateway then verified an existing identity against an independently obtained database hash, a missing identity's explicit 404 contract, and the reported account's original absence. No acceptance email was resent.
+
+The owner performed a fresh real signup after deployment. Submission 158 at 20:05:40 UTC saved eligible/newsletter consent, recorded `edcom_handover_verified` and persisted EDCOM contact ID `1437`. The owner confirmed success, then explicitly confirmed deleting the contact again; the later absent-ID readback is expected. It was left deleted.
+
+Chrome hard refresh independently showed Subscribers with 71 active / 86 total / 15 unsubscribed / 55 domains and no import warning. Direct navigation to the live MAT-leader automation showed the removed grey paragraph and the expected reply path; its jump control worked and Save/Publish remained disabled. Draft/published configuration fingerprints before and after matched. The console contained zero messages. The owner subsequently identified the pre-existing clipped border and duplicate insertion controls, which are being corrected in the next UI candidate; this release does not claim those layout defects resolved. The direct browser attachment remained unavailable because the desktop tool requires a network policy; native connected Chrome was used.

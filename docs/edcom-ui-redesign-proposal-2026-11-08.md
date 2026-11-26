@@ -201,6 +201,14 @@ A single list toolbar contains search, filters and an Add/import action. Rows sh
 
 Use server-side pagination, accurate totals and visible sort order. Batch actions show exactly which rows are selected, whether selection extends beyond this page, and what failed. Do not represent “25 selected” as the whole filtered audience.
 
+#### Data-table pattern: ordering, dates and horizontal space
+
+Use the shared `ReadableTable` and `TableSortHeader` components for dense ReactTable views. Keep the column label visible, followed by two quiet up/down buttons for ascending and descending order. Each button has a minimum 28px target, a direction-specific accessible name and `aria-pressed`; the selected column also exposes `aria-sort`. Highlight the active direction with the existing selection colour. Selection-checkbox columns are not sortable.
+
+Sort the complete filtered result on the server. Preserve the selected order while paging, and use a unique email tie-breaker so equal dates, names, empty fields or tags cannot omit or repeat contacts. Do not present an older request's results as the newly selected order. Contact-list “Added” displays the stored contact-record creation timestamp, formatted in the viewer's local time with a machine-readable timestamp and full-date tooltip.
+
+Wide tables scroll inside their labelled, keyboard-focusable data viewport; toolbars and pagination stay outside that horizontal scroll area. Bound tall data viewports to 65vh so the horizontal scrollbar and pagination remain reachable. Preserve readable minimum widths: 300px for contact email, 220px for Added, 260px for tags, 200px for custom fields and 340px for the combined customer name/email column. Keep dense cells on one line with ellipsis and a full-value tooltip where needed. Show the small “Scroll horizontally for more columns” hint only when the data viewport overflows. This applies at desktop sizes as well as narrow screens; avoid page-wide horizontal overflow.
+
 ## 6. Sending health: confidence with evidence
 
 ![Administrator sending-health concept separating shared server health, queues, storage and domain checks with clear explanations.](images/edcom-ui-redesign-2026-11-08/06-admin-sending-health.png)

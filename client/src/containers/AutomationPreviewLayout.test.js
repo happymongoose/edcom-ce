@@ -124,6 +124,28 @@ const replyWorkflow = () => [
   {id:'reply-end',type:'exit'}, {id:'orphan',type:'exit'},
 ];
 
+it('keeps additional-path cards inside their reserved width under the real global section styles', () => {
+  const container=document.createElement('div'), stylesheet=document.createElement('style');
+  stylesheet.textContent=require('fs').readFileSync(require('path').resolve(__dirname,'../../public/index.css'),'utf8');
+  document.head.appendChild(stylesheet); document.body.appendChild(container);
+  const update=jest.fn(), nodes=replyWorkflow(), before=JSON.stringify(nodes);
+  try {
+    ReactDOM.render(<AutomationWorkflowEditor nodes={nodes} stopOnReply replyNodeId="reply" update={update} />,container);
+    const extras=container.querySelector('[aria-label="Other draft steps"]');
+    [extras,...extras.querySelectorAll('[data-extra-path]')].forEach(section=>{
+      expect(window.getComputedStyle(section).paddingLeft).toBe('0px');
+      expect(window.getComputedStyle(section).paddingRight).toBe('0px');
+    });
+    const reply=container.querySelector('[aria-label="Reply path"]');
+    expect(reply.querySelectorAll('.automation-path-add').length).toBe(1);
+    expect(reply.querySelector('.automation-path-add').getAttribute('aria-label')).toBe('Add after step 3');
+    const standaloneExit=container.querySelector('[data-extra-path="orphan"]');
+    expect(standaloneExit.querySelector('.automation-path-add').getAttribute('aria-label')).toBe('Add before Exit step 5');
+    expect(JSON.stringify(nodes)).toBe(before);
+    expect(update).not.toHaveBeenCalled();
+  } finally {ReactDOM.unmountComponentAtNode(container);container.remove();stylesheet.remove();}
+});
+
 it('recognises the configured reply entry without connecting it to the normal path or mutating nodes', () => {
   const nodes=replyWorkflow(), before=JSON.stringify(nodes);
   const flow=automationWorkflowPreviewFlow(nodes,{stopOnReply:true,replyNodeId:'reply'});

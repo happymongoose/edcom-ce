@@ -6,6 +6,7 @@ import csv
 import re
 import os
 import json
+import math
 import zipfile
 import requests
 from io import BytesIO, StringIO
@@ -1737,10 +1738,27 @@ class ListFind(object):
         db = req.context["db"]
 
         doc = req.context.get("doc")
-        if not doc:
+        if not isinstance(doc, dict) or not doc:
             raise falcon.HTTPBadRequest(
                 title="Not JSON", description="A valid JSON document is required."
             )
+
+        validate_list_find_order(doc)
+        include_added = doc.get("include_added", False)
+        doc = dict(doc)
+        sort = dict(doc["sort"])
+        sort.pop("include_added", None)
+        sort.pop("cursor_email", None)
+        if include_added:
+            sort["include_added"] = True
+        # Preserve the existing Celery task signatures and string cursors.
+        # The additive sort metadata carries the unique tie-breaker.
+        for direction in ("before", "after"):
+            cursor = doc.get(direction)
+            if isinstance(cursor, dict):
+                sort["cursor_email"] = cursor["email"]
+                doc[direction] = str(cursor["value"]) if cursor["value"] is not None else ""
+        doc["sort"] = sort
 
         lst = db.lists.get(id)
 
@@ -1831,6 +1849,44 @@ def list_find_start(
 PAGE_SIZE = 50
 
 
+def validate_list_find_order(doc: JsonObj) -> None:
+    sort = doc.get("sort")
+    if (not isinstance(sort, dict) or not isinstance(sort.get("id"), str)
+            or not sort["id"] or type(sort.get("desc", False)) is not bool
+            or type(doc.get("include_added", False)) is not bool):
+        raise falcon.HTTPBadRequest(title="Invalid contact sort")
+    if doc.get("before") is not None and doc.get("after") is not None:
+        raise falcon.HTTPBadRequest(title="Choose one paging direction")
+    for cursor in (doc.get("before"), doc.get("after")):
+        if cursor is None:
+            continue
+        if isinstance(cursor, str):
+            if sort["id"] == "!!added" and not cursor.isdecimal():
+                raise falcon.HTTPBadRequest(title="Invalid contact date cursor")
+            continue  # Original email/value cursors remain supported.
+        if (not isinstance(cursor, dict) or set(cursor) != {"value", "email"}
+                or not isinstance(cursor["email"], str) or not 1 <= len(cursor["email"]) <= 254
+                or not isinstance(cursor["value"], (str, int, float, bool, type(None)))):
+            raise falcon.HTTPBadRequest(title="Invalid contact page cursor")
+        if isinstance(cursor["value"], float) and not math.isfinite(cursor["value"]):
+            raise falcon.HTTPBadRequest(title="Invalid contact page cursor")
+        if sort["id"] == "!!added":
+            value = cursor["value"]
+            if not ((type(value) is int and value >= 0) or (isinstance(value, str) and value.isdecimal())):
+                raise falcon.HTTPBadRequest(title="Invalid contact date cursor")
+
+
+def list_find_sort_key(row: JsonObj, sort: JsonObj) -> tuple:
+    value = row.get(sort["id"])
+    value = int(value or 0) if sort["id"] == "!!added" else str(value if value is not None else "").casefold()
+    email = str(row.get("Email", ""))
+    return value, email.casefold(), email
+
+
+def list_find_cursor(row: JsonObj, sort: JsonObj) -> JsonObj:
+    return {"value": row.get(sort["id"], 0 if sort["id"] == "!!added" else ""), "email": row["Email"]}
+
+
 def do_list_find(
     db: DB,
     cid: str,
@@ -1842,7 +1898,9 @@ def do_list_find(
     listfactors: List[str],
     hashlimit: int,
     campaignids: List[str],
+    include_added: bool = False,
 ) -> JsonObj:
+    include_added = include_added or sort.get("include_added", False)
     segments: Dict[str, JsonObj | None] = {}
 
     sentrows = get_segment_sentrows(db, cid, campaignids, hashval, hashlimit)
@@ -1858,6 +1916,8 @@ def do_list_find(
                 tagval = ",".join(sorted(r.get("!!tags", ())))
                 if tagval:
                     fixedrow[prop] = tagval
+            if prop == "!!added" and include_added:
+                fixedrow[prop] = str(r[prop][0])
         return fixedrow
 
     cache = Cache()
@@ -1879,25 +1939,28 @@ def do_list_find(
         ):
             tmp.append(fix_row(row))
 
-    tmp.sort(key=lambda r: r.get(sort["id"], ""))
-    if sort.get("desc", False):
-        tmp.reverse()
+    tmp.sort(key=lambda row: list_find_sort_key(row, sort), reverse=sort.get("desc", False))
 
     count = len(tmp)
 
     found = []
+    cursor = before if before is not None else after
+    if cursor is not None:
+        if isinstance(cursor, dict):
+            boundary = list_find_sort_key({sort["id"]: cursor["value"], "Email": cursor["email"]}, sort)
+            key = lambda row: list_find_sort_key(row, sort)
+        elif sort.get("cursor_email"):
+            boundary = list_find_sort_key({sort["id"]: cursor, "Email": sort["cursor_email"]}, sort)
+            key = lambda row: list_find_sort_key(row, sort)
+        else:
+            boundary = list_find_sort_key({sort["id"]: cursor}, sort)[0]
+            key = lambda row: list_find_sort_key(row, sort)[0]
+        less = (before is not None) != sort.get("desc", False)
+        found = [row for row in tmp if (key(row) < boundary if less else key(row) > boundary)]
     if before is not None:
-        for f in tmp:
-            if f.get(sort["id"], "") < before:
-                found.append(f)
-            else:
-                break
         has_previous = len(found) > PAGE_SIZE
         has_next = len(tmp) > len(found)
     elif after is not None:
-        for f in tmp:
-            if f.get(sort["id"], "") > after:
-                found.append(f)
         has_previous = len(tmp) > len(found)
         has_next = len(found) > PAGE_SIZE
     else:
@@ -1918,6 +1981,7 @@ def do_list_find(
         "after": after,
         "has_previous": has_previous,
         "has_next": has_next,
+        **({"include_added": True, "allprops": list({prop for row in tmp for prop in row} | {sort["id"]})} if include_added else {}),
     }
 
 
@@ -1963,14 +2027,16 @@ def list_find_finish(data: List[JsonObj]) -> JsonObj:
     has_previous = False
     has_next = False
     before = None
+    include_added = bool(data) and all(d.get("include_added", False) for d in data)
     for d in data:
         if d.get("error", None):
             return {"error": d["error"]}
+        allprops.update(d.get("allprops", []))
         for row in d["rows"]:
             rows.append(row)
         count += d["count"]
         sort = d["sort"]
-        if d.get("before"):
+        if d.get("before") is not None:
             before = d["before"]
         if d.get("has_previous", False):
             has_previous = True
@@ -1978,9 +2044,7 @@ def list_find_finish(data: List[JsonObj]) -> JsonObj:
             has_next = True
 
     if sort is not None:
-        rows.sort(key=lambda r: r.get(sort["id"], ""))
-        if sort.get("desc", False):
-            rows.reverse()
+        rows.sort(key=lambda row: list_find_sort_key(row, sort), reverse=sort.get("desc", False))
 
     if before is not None and not has_previous:
         has_previous = len(rows) > PAGE_SIZE
@@ -2004,12 +2068,19 @@ def list_find_finish(data: List[JsonObj]) -> JsonObj:
             "count": count,
             "has_previous": has_previous,
             "has_next": has_next,
+            **({"first_cursor": list_find_cursor(rows[0], sort) if rows else None,
+                "last_cursor": list_find_cursor(rows[-1], sort) if rows else None,
+                "metadata_version": 1} if include_added else {}),
         },
     }
 
 
 def sort_props(props: Set[str]) -> List[str]:
     ret = ["Email"]
+    props.discard("Email")
+    if "!!added" in props:
+        props.remove("!!added")
+        ret.append("!!added")
     if "!!tags" in props:
         props.remove("!!tags")
         ret.append("!!tags")
