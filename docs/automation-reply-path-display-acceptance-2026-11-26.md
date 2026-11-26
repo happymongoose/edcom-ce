@@ -1,6 +1,6 @@
 # Reply paths incorrectly shown as unconnected
 
-26 November 2026. Fixed and accepted locally; production deployment pending.
+26 November 2026. Fixed, deployed and accepted in production in combined release `1.20261126.180609.c8671063e8ba`, commit `9ce2fe00784f2da6a34c2d2e02f925548388a7f3`.
 
 ## Diagnosis
 
@@ -39,4 +39,20 @@ As an administrator impersonating that local customer:
 
 The final Chrome DevTools hard-refresh capture showed no requests outside successful 200/304/101 responses (0 of 22 matched the failure filter). Console inspection showed the existing webpack unload permissions-policy violation, with no application exception. Closing DevTools and returning to administration verified exit from impersonation. Both owned local fixture records were then archived and paused, retaining their snapshots and zero-enrolment evidence.
 
-The synthetic customer's processing remains disabled throughout. No real messages or customer subscription changes were involved. Production browser acceptance of the changed candidate and production asset checks remain pending deployment.
+The synthetic customer's processing remains disabled throughout. No real messages or customer subscription changes were involved.
+
+## Production deployment and acceptance
+
+The owner authorised deployment and then explicitly added the existing-contact tag API after its purpose was confirmed from the Members conversation. The initial display-only candidate `64619c2` passed its build and checks but stopped before traffic switched because its compatibility review record was absent. The failed attempt was retained. Both changes were then deployed together through the normal backup path with an exact-baseline compatibility review, an encrypted pCloud backup, and verified database restore/Redis/file/image archive checks. The no-backup display candidate was not activated.
+
+The combined candidate passed the complete frontend suite (96 suites / 977 tests), standard backend/deployment/runtime checks, and the additional 58-test API safety run against its baked image. Production bootstrap, callback boundary, scheduler conversion and worker queue-routing runtime checks passed. No migration ran, database replacement or queue purge occurred.
+
+Traffic switched at 18:17:54 UTC; background handover and release completion finished at 18:18:17 UTC. The server public-HTTPS monitor saw 35 samples, zero failures and zero failure duration. The independent workstation probe saw 185 HTTP 200 responses and five status-000 connection/timeouts across 190 samples covering backup/deployment. Those workstation failures are retained; uninterrupted access from every vantage is not claimed.
+
+Actual production Chrome acceptance used hard refresh on the heads/deputies and MAT-leader tabs and direct URL navigation plus hard refresh for sencos. All three showed “Reply path · step 9”, the correct follow-up automation, and the expected reply exit. The jump button focused/scrolled to the correct card; visual rendering was checked on all three. Save/Publish remained disabled. Initial cached pages still showed the old display until hard refreshed. No live automation was edited, saved or republished. Independent before/after checksums of the three excite and three engage draft/published definitions, revisions and reply settings matched exactly.
+
+Production console inspection showed no messages. A hard-refresh Chrome network capture had zero unsuccessful requests out of 19. The browser extension attachment was unavailable because of its network-policy requirement; the checks used connected Chrome through native controls. The extra acceptance tab was closed and the original tabs were retained.
+
+Public HTTPS checks verified exact candidate HTML/manifest and 25 runtime assets (including stylesheet/editor assets), MIME types, digests, missing-static 404 behaviour, and the new OpenAPI document's exact digest. The normal release gates also ran around activation and before producer resumption; previous hashed assets were retained.
+
+Release log: `/private/tmp/edcom-combined-release-20261126.log`. Initial blocked attempt: `/private/tmp/edcom-reply-path-release-20261126.log`. Public tag-API acceptance and recovery/storage details are in `existing-contact-tags-release-acceptance-2026-11-26.md`.
