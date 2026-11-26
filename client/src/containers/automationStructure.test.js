@@ -301,3 +301,24 @@ it('bounds deleting a looping continuation and leaves independent paths intact',
   const result=insertOnPath(nodes,{id:'root',field:'yes_node_id'},'if_conditions',create,'delete');
   expect(result.removed.map(n=>n.id)).toEqual(['a','loop']);expect(result.nodes.some(n=>n.id==='dest')).toBe(true);
 });
+import {pruneAutomationDraft} from './automationStructure';
+
+it('prunes exclusive reply paths and disconnected cycles but keeps normal shared continuations',()=>{
+  const nodes=[{id:'start',type:'go_to',target_node_id:'shared'},
+    {id:'reply',type:'wait_duration'},{id:'shared',type:'exit'},
+    {id:'orphan-a',type:'go_to',target_node_id:'orphan-b'},{id:'orphan-b',type:'go_to',target_node_id:'orphan-a'}];
+  const data={stop_on_reply:true,reply_node_id:'reply',draft:{nodes,moves:{reply:{action:'exit'},shared:{action:'exit'}}}};
+  expect(pruneAutomationDraft(data).nodes.map(node=>node.id)).toEqual(['start','reply','shared']);
+  const cleaned=pruneAutomationDraft({...data,stop_on_reply:false});
+  expect(cleaned.nodes.map(node=>node.id)).toEqual(['start','shared']);
+  expect(Object.keys(cleaned.moves)).toEqual(['shared']);
+  expect(data.draft.nodes).toBe(nodes);expect(nodes.length).toBe(5);
+});
+
+it('keeps every connected branch and traffic path and stops at unsubscribe',()=>{
+  const nodes=[{id:'split',type:'split_traffic',path_count:3,path_a_node_id:'if',path_b_node_id:'b',path_c_node_id:'c'},
+    {id:'if',type:'if_conditions',yes_node_id:'yes',no_node_id:'no'},
+    {id:'yes',type:'exit'},{id:'no',type:'exit'},{id:'b',type:'exit'},
+    {id:'c',type:'unsubscribe_contact'},{id:'unused',type:'exit'}];
+  expect(pruneAutomationDraft({draft:{nodes}}).nodes.map(node=>node.id)).toEqual(['split','if','yes','no','b','c']);
+});

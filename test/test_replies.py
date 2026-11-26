@@ -117,11 +117,11 @@ class TestReplies(test_base.TestBase):
         welcome = 'received_welcome_sequence'
         wait = {'id':'wait','type':'wait_duration','label':'Wait','duration':{'days':2,'hours':0,'minutes':0}}
         followup = self.create([wait, {'id':'normal','type':'add_tag','label':'Normal reminder','draft_tag':'normal_reminder'},
-            self.end(), {'id':'replyDone','type':'add_tag','label':'Nurture done','draft_tag':welcome}, self.end('replyEnd')])
+            self.end(), {'id':'replyDone','type':'add_tag','label':'Nurture done','draft_tag':welcome}, self.end('replyEnd')],reply_node_id='replyDone')
         self.user_patch('/api/automations/'+followup['id'],json={'stop_on_reply':True,'reply_node_id':'replyDone'})
         followup=self.user_post('/api/automations/'+followup['id']+'/publish')
         source = self.create([wait, {'id':'normal','type':'add_tag','label':'Normal reminder','draft_tag':'old_reminder'},
-            self.end(), {'id':'handoff','type':'enrol_automation','label':'Follow up','automation_id':followup['id']},self.end('replyEnd')])
+            self.end(), {'id':'handoff','type':'enrol_automation','label':'Follow up','automation_id':followup['id']},self.end('replyEnd')],reply_node_id='handoff')
         self.user_patch('/api/automations/'+source['id'],json={'stop_on_reply':True,'reply_node_id':'handoff'})
         source=self.user_post('/api/automations/'+source['id']+'/publish')
         source,enrol,email,address=self.route(doc=source)
@@ -152,10 +152,10 @@ class TestReplies(test_base.TestBase):
     def test_reply_path_is_validated_and_claim_owner_redirects_after_acknowledgement(self):
         from api import automation_exit_rules as exits
         doc=self.create([{'id':'wait','type':'wait_duration','label':'Wait','duration':{'days':2,'hours':0,'minutes':0}},self.end(),
-            {'id':'replyDone','type':'add_tag','label':'Done','draft_tag':'received_welcome_sequence'},self.end('replyEnd')])
+            {'id':'replyDone','type':'add_tag','label':'Done','draft_tag':'received_welcome_sequence'},self.end('replyEnd')],reply_node_id='replyDone')
         self.user_patch('/api/automations/'+doc['id'],json={'stop_on_reply':True,'reply_node_id':'missing'})
         self.assertEqual(self.simulate_post('/api/automations/'+doc['id']+'/publish',headers=self.headers()).status_code,400)
-        self.user_patch('/api/automations/'+doc['id'],json={'reply_node_id':'replyDone'})
+        self.user_patch('/api/automations/'+doc['id'],json={'reply_node_id':'replyDone','draft':doc['draft']})
         doc=self.user_post('/api/automations/'+doc['id']+'/publish')
         doc,enrol,email,address=self.route(doc=doc)
         token=shortuuid.uuid()
@@ -172,7 +172,7 @@ class TestReplies(test_base.TestBase):
         from api.events import persist_marketing_unsubscribe
         for paused in (True, False):
             doc=self.create([{'id':'wait','type':'wait_duration','label':'Wait','duration':{'days':2,'hours':0,'minutes':0}},self.end(),
-                {'id':'done','type':'add_tag','label':'Done','draft_tag':'received_welcome_sequence'},self.end('replyEnd')])
+                {'id':'done','type':'add_tag','label':'Done','draft_tag':'received_welcome_sequence'},self.end('replyEnd')],reply_node_id='done')
             self.user_patch('/api/automations/'+doc['id'],json={'stop_on_reply':True,'reply_node_id':'done'})
             doc=self.user_post('/api/automations/'+doc['id']+'/publish')
             doc,enrol,email,address=self.route(doc=doc)
@@ -274,7 +274,7 @@ class TestReplies(test_base.TestBase):
         from api.contact_status import statuses
         followup=self.create([{'id':'welcome','type':'add_tag','label':'Welcome','draft_tag':'received_welcome_sequence'},self.end()])
         source=self.create([{'id':'wait','type':'wait_duration','label':'Wait','duration':{'days':2,'hours':0,'minutes':0}},self.end(),
-            {'id':'handoff','type':'enrol_automation','label':'Follow up','automation_id':followup['id']},self.end('replyEnd')])
+            {'id':'handoff','type':'enrol_automation','label':'Follow up','automation_id':followup['id']},self.end('replyEnd')],reply_node_id='handoff')
         self.user_patch('/api/automations/'+source['id'],json={'stop_on_reply':True,'reply_node_id':'handoff'})
         source=self.user_post('/api/automations/'+source['id']+'/publish')
         source,enrol,email,address=self.route(doc=source,tags=['requested_gift'])

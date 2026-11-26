@@ -34,11 +34,12 @@ class TestCrossAutomationEnrolment(test_base.TestBase):
     def end(self, nid='end'):
         return {'id': nid, 'type': 'exit', 'label': 'Exit'}
 
-    def create(self, nodes=None, reentry='multiple', publish=True):
+    def create(self, nodes=None, reentry='multiple', publish=True, reply_node_id=None):
         doc = self.user_post('/api/automations', json={'name': 'Disposable cross enrolment '+shortuuid.uuid()})
         self.ids.append(doc['id'])
         self.user_patch('/api/automations/'+doc['id'], json={'entry': {'type': 'manual'}, 'reentry': reentry,
-            'draft': {'nodes': nodes if nodes is not None else [self.end()]}})
+            'draft': {'nodes': nodes if nodes is not None else [self.end()]},
+            **({'stop_on_reply':True,'reply_node_id':reply_node_id} if reply_node_id else {})})
         return self.user_post('/api/automations/'+doc['id']+'/publish') if publish else self.db.automations.get(doc['id'])
 
     def enrol(self, doc, email=None):

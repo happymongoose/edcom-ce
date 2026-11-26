@@ -7,6 +7,22 @@ export const incomingTargets = (nodes, id) => nodes.filter(node => node.id !== i
   .reduce((refs, node) => refs.concat(targetFields(node).filter(field => node[field] === id)
     .map(field => ({id: node.id, label: node.label, field}))), []);
 
+export function pruneAutomationDraft(data) {
+  const draft=data.draft || {}, nodes=draft.nodes || [];
+  const positions=new Map(nodes.map((node,index)=>[node.id,index]));
+  if(positions.size!==nodes.length)return draft; // Preserve duplicate-ID validation.
+  const todo=nodes.length?[nodes[0].id]:[], reached=new Set();
+  if(data.stop_on_reply && data.reply_node_id)todo.push(data.reply_node_id);
+  while(todo.length){
+    const id=todo.pop();if(reached.has(id) || !positions.has(id))continue;
+    reached.add(id);const index=positions.get(id),node=nodes[index];
+    if(fallsThrough(node)){if(nodes[index+1])todo.push(nodes[index+1].id);}
+    else todo.push(...targetFields(node).map(field=>node[field]));
+  }
+  return {...draft,nodes:nodes.filter(node=>reached.has(node.id)),
+    ...(draft.moves?{moves:Object.keys(draft.moves).filter(id=>reached.has(id)).reduce((out,id)=>({...out,[id]:draft.moves[id]}),{})}:{})};
+}
+
 export function branchFallsIntoSibling(nodes, source, field) {
   const start = source[field];
   const siblings = targetFields(source).filter(key => key !== field).map(key => source[key]);

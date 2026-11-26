@@ -90,20 +90,19 @@ it('shows a saved missing reply destination and persists Stop immediately with o
   expect(root.querySelector('#reply_node_id').value).toBe('');
 });
 
-it('reveals a reply destination removed through the workflow editor without silently changing reply behaviour', async () => {
+it('removes a deleted reply root and its exclusive tail without changing stop-on-reply', async () => {
   stored.stop_on_reply=true;stored.reply_node_id='reply';
-  stored.draft.nodes.push({id:'reply',type:'exit',label:'Reply ending'});
+  stored.draft.nodes.push({id:'reply',type:'wait_duration',label:'Reply wait',duration:{days:1,hours:0,minutes:0}},{id:'tail',type:'exit',label:'Reply ending'});
   await mount();
   const editor=TestUtils.findRenderedComponentWithType(owner,AutomationWorkflowEditor);
   editor.openStructureEditor('delete','reply');await tick();
   editor.saveStructureEditor();await tick();
   const select=root.querySelector('#reply_node_id');
-  expect(select.value).toBe('reply');
-  expect(select.options[select.selectedIndex].textContent).toContain('Missing step');
-  expect(root.textContent).toContain('The selected reply step has been deleted.');
-  TestUtils.Simulate.change(select,{target:{value:'end'}});
+  expect(select.value).toBe('');
+  expect(root.textContent).not.toContain('The selected reply step has been deleted.');
   await save();
-  expect(stored.reply_node_id).toBe('end');
+  expect(stored.reply_node_id).toBe(null);
+  expect(stored.stop_on_reply).toBe(true);
   expect(stored.draft.nodes.map(node=>node.id)).toEqual(['end']);
 });
 
@@ -127,5 +126,27 @@ it('passes saved reply routing to the graph and retains Stop immediately after s
   await save();await owner.reloadData();await tick();
   expect(stored.reply_node_id).toBe(null);expect(editor.props.replyNodeId).toBe(null);
   expect(root.querySelector('[aria-label="Reply path"]')).toBe(null);
-  expect(stored.draft.nodes.map(node=>node.id)).toEqual(['end','reply']);
+  expect(stored.draft.nodes.map(node=>node.id)).toEqual(['end']);
+});
+
+it('cleans existing disconnected steps when saving without touching the published graph',async()=>{
+  stored.draft.nodes.push({id:'orphan',type:'exit',label:'Unused ending'});
+  await mount();expect(button(root,'Save').disabled).toBe(false);
+  await save();await tick();
+  expect(stored.draft.nodes.map(node=>node.id)).toEqual(['end']);
+  expect(stored.published.nodes.map(node=>node.id)).toEqual(['end']);
+  expect(button(root,'Save').disabled).toBe(true);
+});
+
+it('disabling reply handling removes only exclusive reply nodes and preserves shared continuations',async()=>{
+  stored.stop_on_reply=true;stored.reply_node_id='reply';
+  stored.draft.nodes=[{id:'start',type:'go_to',label:'Normal path',target_node_id:'shared'},
+    {id:'reply',type:'wait_duration',label:'Reply wait',duration:{days:1,hours:0,minutes:0}},
+    {id:'shared',type:'exit',label:'Shared ending'}];
+  await mount();
+  const checkbox=Array.from(root.querySelectorAll('input[type="checkbox"]')).find(input=>input.parentElement.textContent.includes('Stop this automation'));
+  TestUtils.Simulate.change(checkbox,{target:{checked:false}});
+  await save();
+  expect(stored.stop_on_reply).toBe(false);expect(stored.reply_node_id).toBe(null);
+  expect(stored.draft.nodes.map(node=>node.id)).toEqual(['start','shared']);
 });

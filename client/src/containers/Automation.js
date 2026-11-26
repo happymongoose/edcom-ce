@@ -29,6 +29,8 @@ import LinkedAutomationPicker from './LinkedAutomationPicker';
 import AutomationEmailExport from './AutomationEmailExport';
 import AutomationEmailTextTransfer from './AutomationEmailTextTransfer';
 import {pendingRemovalContactCount} from './automationPendingRemovals';
+import applyUpdate from 'immutability-helper';
+import {pruneAutomationDraft} from './automationStructure';
 
 import "react-select2-wrapper/css/select2.css";
 
@@ -812,8 +814,30 @@ class Automation extends Component {
     );
   }
 
+  hasDraftCleanup = () => !_.isEqual(this.props.data.draft, pruneAutomationDraft(this.props.data));
+
+  prepareDraft = () => this.hasDraftCleanup() ? new Promise(resolve =>
+    this.props.update({draft: {$set: pruneAutomationDraft(this.props.data)}}, resolve)) : Promise.resolve();
+
+  changeReplySettings = patch => this.props.update({$apply: current => {
+    const next={...current,...patch};
+    if(!next.stop_on_reply)next.reply_node_id=null;
+    return current.stop_on_reply && (!next.stop_on_reply || current.reply_node_id!==next.reply_node_id) ?
+      {...next,draft:pruneAutomationDraft(next)} : next;
+  }});
+
+  updateWorkflow = (spec, callback) => this.props.update({$apply: current => {
+    const next=applyUpdate(current,spec), reply=current.reply_node_id;
+    if(reply && current.draft.nodes.some(node=>node.id===reply) && !next.draft.nodes.some(node=>node.id===reply)){
+      next.reply_node_id=null;
+      next.draft=pruneAutomationDraft(next);
+    }
+    return next;
+  }},callback);
+
   save = async () => {
     try {
+      if(this.hasDraftCleanup())await this.prepareDraft();
       await this.props.save(patchPayload(this.props.data));
       notify.show('Automation saved', 'success');
       return true;
@@ -823,10 +847,10 @@ class Automation extends Component {
     }
   }
 
-  hasPublicationChanges = () => this.props.isDirty ||
+  hasPublicationChanges = () => this.props.isDirty || this.hasDraftCleanup() ||
     (this.props.savedData || this.props.data).publication_pending !== false || this.state.emailPublicationPending === true;
 
-  publish = () => { if (!this.state.exitRuleEditing && this.hasPublicationChanges()) this.publishReview.begin(); };
+  publish = async () => { if (!this.state.exitRuleEditing && this.hasPublicationChanges()) {if(this.hasDraftCleanup())await this.prepareDraft();this.publishReview.begin();} };
 
   pause = async () => {
     this.setState({isPausing: true});
@@ -1268,7 +1292,7 @@ class Automation extends Component {
 
   handleSubmit = async event => {
     const isclose = this.props.formClose(event);
-    if (!this.props.isDirty || this.state.isPublishing || this.state.exitRuleEditing || this.state.saveReminder || this.savingDraft) return;
+    if ((!this.props.isDirty && !this.hasDraftCleanup()) || this.state.isPublishing || this.state.exitRuleEditing || this.state.saveReminder || this.savingDraft) return;
     this.savingDraft = true;
     try {
       const saved = await this.save();
@@ -1297,7 +1321,7 @@ class Automation extends Component {
   };
 
   navbarButtons = () => {
-    const canSave = !!this.props.isDirty;
+    const canSave = !!this.props.isDirty || this.hasDraftCleanup();
     // Unknown state remains reviewable when using an older API; the server is
     // authoritative about saved drafts and independently saved email content.
     const canPublish = this.hasPublicationChanges();
@@ -2176,7 +2200,7 @@ class Automation extends Component {
               lists={this.props.lists || []}
               tags={this.props.tags || []}
               entryTags={entryTagValues(data.entry)}
-              update={this.props.update}
+              update={this.updateWorkflow}
               nodeContactCount={node => automationNodeContactCount(
                 node,
                 (data.draft && data.draft.nodes) || [],
@@ -2222,7 +2246,7 @@ class Automation extends Component {
             <EDFormBox space>
               <div className="form-group">
                 <label><input type="checkbox" checked={!!data.stop_on_reply} disabled={this.state.isSaving}
-                  onChange={event => this.props.update({stop_on_reply: {$set: event.target.checked}})} /> Stop this automation when the contact replies</label>
+                  onChange={event => this.changeReplySettings({stop_on_reply: event.target.checked})} /> Stop this automation when the contact replies</label>
                 <p className="help-block">Tracks replies to any email sent during this enrolment. Stops remaining steps, including waits, without unsubscribing the contact. An email already submitted may still arrive. Changes take effect when published.</p>
                 {data.stop_on_reply && <LinkedAutomationPicker id="reply_stop_sources"
                   value={data.reply_stop_sources || []} automations={this.props.automations || []} currentId={this.props.id}
@@ -2234,7 +2258,7 @@ class Automation extends Component {
                     ...(missingReplyDestination ? [{id: data.reply_node_id, name: 'Missing step — choose a reply destination'}] : []),
                     ...automationNodeTargetOptions(nodes, {})]}
                   help={missingReplyDestination ? 'The selected reply step has been deleted. Choose Stop immediately or an existing step, then save before publishing.' : undefined}
-                  onChange={event => this.props.update({reply_node_id: {$set: event.target.value || null}})} />}
+                  onChange={event => this.changeReplySettings({reply_node_id: event.target.value || null})} />}
                 {data.stop_on_reply && <p className="help-block">Choose a separate reply path to enrol in a follow-up or add a completion tag, then exit. The normal path is skipped. Reply handling runs once per enrolment; automatic replies are ignored.</p>}
               </div>
               <AutomationExitRules value={data.exit_rules || []} lists={this.listOptions()} tags={this.tagData()}

@@ -1956,6 +1956,10 @@ def _published_snapshot(db: DB, automation: JsonObj) -> JsonObj:
     _validate_doc(draft, DRAFT_SCHEMA)
 
     nodes = draft.get("nodes") or []
+    _validate_unique_node_ids(nodes, "Automation publish validation failed")
+    from .automation_graph import prune_draft
+    draft = prune_draft(automation)
+    nodes = draft.get("nodes") or []
     if not nodes:
         _validation_error("Automation draft must contain at least one node.")
     _validate_unique_node_ids(nodes, "Automation publish validation failed")
@@ -3862,6 +3866,16 @@ class Automation(CRUDSingle):
             doc["exit_rules"] = _prepare_exit_rules(doc["exit_rules"])
         draft = doc.get("draft", automation.get("draft") or {})
         _validate_unique_node_ids(draft.get("nodes") or [])
+        from .automation_graph import prune_draft
+        merged = {**automation, **doc}
+        previous_reply = automation.get('reply_node_id')
+        if (not merged.get('stop_on_reply') or
+                (previous_reply and merged.get('reply_node_id') == previous_reply
+                 and any(node.get('id') == previous_reply for node in (automation.get('draft') or {}).get('nodes', []))
+                 and not any(node.get('id') == previous_reply for node in draft.get('nodes', [])))):
+            doc['reply_node_id'] = None
+            merged['reply_node_id'] = None
+        doc['draft'] = prune_draft(merged)
         _prepare_patch_doc(doc)
 
         CRUDSingle.on_patch(self, req, resp, id)
@@ -5066,8 +5080,8 @@ class AutomationPublish(object):
             # A later bodyless publication also supersedes the latest receipt.
             "publication_receipt": receipt,
         }
-        if (automation.get("draft") or {}).get("moves"):
-            doc["draft"] = {key: value for key, value in automation["draft"].items() if key != "moves"}
+        from .automation_graph import prune_draft
+        doc['draft'] = {key: value for key, value in prune_draft(automation).items() if key != 'moves'}
         if automation.get('email_drafts_enabled') is True:
             email_publications.snapshot(db,cid,id)
         db.automations.patch(id, doc)

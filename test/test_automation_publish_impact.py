@@ -106,7 +106,7 @@ class TestAutomationPublishImpact(test_base.TestBase):
         self.enrolment(a, status="ready")
         self.enrolment(a, node_id="old_tag", status="held")
         self.enrolment(a, node_id="keep")
-        self.patch(a, draft={"nodes": [dict(self.nodes()[2], label="Draft renamed"), {"id": "new", "type": "exit", "label": "New"}]})
+        self.patch(a, draft={"nodes": [dict(self.nodes()[0], id="keep", label="Draft renamed"), {"id": "new", "type": "exit", "label": "New"}]})
         result = self.impact(a)
         self.assertEqual(result["sources"], [
             {"node_id": "old_wait", "label": "Published wait", "type": "wait_duration", "enrolment_count": 6,
@@ -115,7 +115,9 @@ class TestAutomationPublishImpact(test_base.TestBase):
         ])
         self.assertEqual(result["blockers"], [])
         self.assertEqual([n["node_id"] for n in result["destinations"]], ["keep", "new"])
-        self.patch(a, draft={"nodes": list(reversed(self.nodes()))})
+        reordered_nodes=list(reversed(self.nodes()))
+        reordered_nodes[0]=dict(self.nodes()[0],id='keep',label='Keep')
+        self.patch(a, draft={"nodes": reordered_nodes})
         reordered = self.impact(a)
         self.assertEqual(reordered["sources"], [])
         self.assertEqual([n["node_id"] for n in reordered["destinations"]], ["keep", "old_tag", "old_wait"])
