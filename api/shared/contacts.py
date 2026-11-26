@@ -2696,17 +2696,17 @@ def recalculate_hashlimit(db: DB, cid: str) -> None:
             alter index if exists contacts."contact_send_logs_{cid}_hash_idx" rename to "contact_send_logs_{cid}_hash_idx_old";
         """
         )
-        if hashlimit > 1:
+        if desired_hashlimit > 1:
             log.info("Creating indexes")
             db.execute(
                 f"""
-                create index "contacts_{cid}_hash_idx" on contacts."contacts_{cid}" ((mod(contact_id, {hashlimit})));
-                create index "contact_lists_{cid}_hash_idx" on contacts."contact_lists_{cid}" ((mod(contact_id, {hashlimit})));
-                create index "contact_supplists_{cid}_hash_idx" on contacts."contact_supplists_{cid}" ((mod(contact_id, {hashlimit})));
-                create index "contact_values_{cid}_hash_idx" on contacts."contact_values_{cid}" ((mod(contact_id, {hashlimit})));
-                create index "contact_open_logs_{cid}_hash_idx" on contacts."contact_open_logs_{cid}" ((mod(contact_id, {hashlimit})));
-                create index "contact_click_logs_{cid}_hash_idx" on contacts."contact_click_logs_{cid}" ((mod(contact_id, {hashlimit})));
-                create index "contact_send_logs_{cid}_hash_idx" on contacts."contact_send_logs_{cid}" ((mod(contact_id, {hashlimit})));
+                create index "contacts_{cid}_hash_idx" on contacts."contacts_{cid}" ((mod(contact_id, {desired_hashlimit})));
+                create index "contact_lists_{cid}_hash_idx" on contacts."contact_lists_{cid}" ((mod(contact_id, {desired_hashlimit})));
+                create index "contact_supplists_{cid}_hash_idx" on contacts."contact_supplists_{cid}" ((mod(contact_id, {desired_hashlimit})));
+                create index "contact_values_{cid}_hash_idx" on contacts."contact_values_{cid}" ((mod(contact_id, {desired_hashlimit})));
+                create index "contact_open_logs_{cid}_hash_idx" on contacts."contact_open_logs_{cid}" ((mod(contact_id, {desired_hashlimit})));
+                create index "contact_click_logs_{cid}_hash_idx" on contacts."contact_click_logs_{cid}" ((mod(contact_id, {desired_hashlimit})));
+                create index "contact_send_logs_{cid}_hash_idx" on contacts."contact_send_logs_{cid}" ((mod(contact_id, {desired_hashlimit})));
             """
             )
             log.info("Clustering tables")

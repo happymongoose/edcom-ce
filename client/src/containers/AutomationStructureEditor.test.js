@@ -503,7 +503,7 @@ it('constructs a first step without offering Exit in the visual drawer', async (
 it('retains explicit Exit in Edit list and exposes steps beyond an Exit without executable connectors', async () => {
   await mount({draft: {nodes: [exit('end'), wait('unconnected')]}});
   const other = container.querySelector('[aria-label="Other draft steps"]');
-  expect(other.textContent).toContain('Unconnected paths have no route from the start');
+  expect(other.querySelector('h4').textContent).toBe('Additional paths');
   expect(other.querySelector('[aria-label="Unconnected path"]')).not.toBe(null);
   expect(other.querySelector('[aria-label="Delete step 2"]')).not.toBe(null);
   click(button(container, 'Edit list'));

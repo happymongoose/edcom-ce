@@ -3224,7 +3224,6 @@ class AutomationWorkflowEditor extends Component {
           {this.renderPreviewBranchLanes(flow.branch, pendingByBlock)}
           {flow.extras.length > 0 && <section aria-label="Other draft steps" style={{marginTop: '20px'}}>
             <h4>Additional paths</h4>
-            <p className="help-block">Continuations follow their saved connections. Reply paths run after a qualifying reply. Unconnected paths have no route from the start or a configured reply destination; they do not run until connected.</p>
             {flow.extras.map(path=><section key={path.id} data-extra-path={path.id} aria-label={path.reply?'Reply path':path.reachable?'Continuation':'Unconnected path'} style={{borderTop:'1px solid #dce3ef',paddingTop:16,marginTop:20}}>
               <h5>{path.reply?'Reply path':path.reachable?'Continuation':'Unconnected path'} · step {nodes.findIndex(node=>node.id===path.id)+1}</h5>
               {path.blocks.map((block,index)=>this.renderPreviewBlock(block,index,path.blocks,{detached:true,pending:pendingByBlock.get(block),pendingByBlock}))}
