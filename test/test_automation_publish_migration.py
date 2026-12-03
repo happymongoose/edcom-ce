@@ -628,3 +628,20 @@ class TestAutomationPublishMigration(test_base.TestBase):
             response = self.simulate_patch(self.path(a), json={"draft": invalid}, headers=self.headers())
             self.assertEqual(response.status_code, 400)
             self.assertEqual(self.snapshot(a), before)
+
+    def test_visual_destination_resolution_keeps_held_contact_until_publish(self):
+        a = self.create(paused=True)
+        eid = self.add_enrolment(a, status='held', last_error={'title': 'Removed step'},
+                                  wake_at='2026-01-01T01:00:00Z', wait={'node_id': 'old_a'})
+        before = self.state(eid)
+        request = self.review(a)
+        self.assertEqual(self.state(eid), before)
+        self.committed(a, request)
+        moved = self.state(eid)
+        self.assertEqual(moved['current_node_id'], 'dest')
+        self.assertEqual(moved['status'], 'paused_ready')
+        self.assertIsNone(moved['wait'])
+        self.assertIsNone(moved['wake_at'])
+        self.assertEqual(moved['migration_events'][-1]['source_node_id'], 'old_a')
+        self.assertEqual(moved['migration_events'][-1]['destination_node_id'], 'dest')
+        self.assertEqual(self.db.single('select count(*) from automation_step_runs where cid=%s and enrolment_id=%s', self.cid, eid), 0)

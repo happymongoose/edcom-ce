@@ -70,7 +70,7 @@ it('shows the occupied published card inline immediately, with the exact View li
   expect(card.textContent).toContain('1 live contact'); expect(card.textContent).toContain('Still live until you publish.');
   expect(card.querySelector('a').getAttribute('href')).toBe(base.replace('/api', '') + '/enrolments?view=active&node_id=a');
   expect(card.querySelector('a').textContent).toBe('View contacts');
-  expect(card.querySelectorAll('button, input, select').length).toBe(0);
+  expect(button(card, 'Move users to another node')).toBeDefined();
   const wrapper = card.parentNode;
   expect(wrapper.firstChild).toBe(card); expect(wrapper.textContent).toContain('Step 1 (0 live contacts)');
   expect(owner.state.data.draft.nodes.map(node => node.id)).toEqual(['b', 'exit']);
@@ -206,3 +206,45 @@ it('does not optimistically remove pending cards while a publication request is 
   expect(cards()).toEqual([]);
   expect(container.textContent).not.toContain('pending removal');
 }));
+
+it('selects a destination visually without editing the graph or moving contacts until publish', async () => {
+  await mount(); removeFirst(); const draft = clone(owner.state.data.draft.nodes);
+  TestUtils.Simulate.click(button(cards()[0], 'Move users to another node'));
+  const prompt = container.querySelector('[aria-label="Select contact destination"]');
+  expect(prompt).not.toBe(null);
+  expect(button(prompt, 'Confirm').disabled).toBe(true);
+  TestUtils.Simulate.change(container.querySelector('input[data-target-node-id="b"]'));
+  TestUtils.Simulate.click(button(prompt, 'Confirm'));
+  expect(cards()[0].textContent).toContain('On publish: move to step 1.');
+  expect(owner.state.data.draft.nodes).toEqual(draft);
+  expect(axios.post).not.toHaveBeenCalled();
+  await review();
+  expect(document.getElementById('migration-action-a').value).toBe('move');
+  expect(document.getElementById('migration-destination-a').value).toBe('b');
+  TestUtils.Simulate.click(button(modal(), 'Publish')); await tick();
+  expect(JSON.parse(axios.post.mock.calls[0][1]).resolutions).toEqual({a: {action: 'move', destination_node_id: 'b'}});
+  expect(cards().length).toBe(0);
+});
+
+it('cancels visual migration selection and rejects a destination after the workflow changes', async () => {
+  await mount(); removeFirst();
+  TestUtils.Simulate.click(button(cards()[0], 'Move users to another node'));
+  TestUtils.Simulate.change(container.querySelector('input[data-target-node-id="b"]'));
+  TestUtils.Simulate.click(button(container.querySelector('[aria-label="Select contact destination"]'), 'Cancel'));
+  expect(cards()[0].textContent).not.toContain('On publish:');
+  TestUtils.Simulate.click(button(cards()[0], 'Move users to another node'));
+  TestUtils.Simulate.change(container.querySelector('input[data-target-node-id="b"]'));
+  owner.updateData({draft: {nodes: {$set: [{id: 'exit', type: 'exit', label: 'Exit'}]}}});
+  expect(button(container.querySelector('[aria-label="Select contact destination"]'), 'Confirm').disabled).toBe(true);
+  expect(axios.post).not.toHaveBeenCalled();
+});
+
+it('discards a confirmed migration choice if its destination is removed', async () => {
+  await mount(); removeFirst();
+  TestUtils.Simulate.click(button(cards()[0], 'Move users to another node'));
+  TestUtils.Simulate.change(container.querySelector('input[data-target-node-id="b"]'));
+  TestUtils.Simulate.click(button(container.querySelector('[aria-label="Select contact destination"]'), 'Confirm'));
+  owner.updateData({draft: {nodes: {$set: [{id: 'exit', type: 'exit', label: 'Exit'}]}}});
+  expect(editor.props.migrationChoices).toEqual({});
+  await review(); expect(document.getElementById('migration-action-a').value).toBe('');
+});

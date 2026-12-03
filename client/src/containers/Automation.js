@@ -850,6 +850,18 @@ class Automation extends Component {
   hasPublicationChanges = () => this.props.isDirty || this.hasDraftCleanup() ||
     (this.props.savedData || this.props.data).publication_pending !== false || this.state.emailPublicationPending === true;
 
+  migrationChoices = () => {
+    const saved = this.state.contactMigration;
+    const data = this.props.data || {};
+    return saved && saved.revision === data.published_revision && _.isEqual(saved.nodes, (data.draft || {}).nodes) ? saved.choices : {};
+  };
+
+  chooseContactMigration = (id, choice) => {
+    const data = this.props.data;
+    this.setState({contactMigration: {revision: data.published_revision,
+      nodes: JSON.parse(JSON.stringify(data.draft.nodes)), choices: {...this.migrationChoices(), [id]: choice}}});
+  };
+
   publish = async () => { if (!this.state.exitRuleEditing && this.hasPublicationChanges()) {if(this.hasDraftCleanup())await this.prepareDraft();this.publishReview.begin();} };
 
   pause = async () => {
@@ -2207,6 +2219,8 @@ class Automation extends Component {
                 (data.published && data.published.nodes) || [],
                 (this.props.enrolmentsData && this.props.enrolmentsData.summary) || {}
               )}
+              migrationChoices={this.migrationChoices()}
+              onMigrationChoice={this.chooseContactMigration}
               pendingNodeContactCount={node => pendingRemovalContactCount(node,
                 this.props.enrolmentsData && this.props.enrolmentsData.summary)}
               renderNodeContactCount={this.renderNodeContactCount.bind(this)}
@@ -2278,6 +2292,7 @@ class Automation extends Component {
         {this.state.saveReminder && <AutomationSaveReminder id={this.props.id} onChoose={this.finishSaveReminder} />}
         <AutomationPublishReview key={this.props.id} ref={value => {this.publishReview = value;}}
           id={this.props.id} data={data} isSaving={this.props.isSaving}
+          migrationChoices={this.migrationChoices()}
           save={this.save} reload={this.props.reload}
           onActiveChange={isPublishing => this.setState({isPublishing})} />
       </SaveNavbar>

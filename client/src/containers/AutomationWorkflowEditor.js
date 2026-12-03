@@ -947,6 +947,15 @@ class AutomationWorkflowEditor extends Component {
     } catch (error) {this.setState({structureEditError: error.message});}
   }
 
+  openContactMove = (id, trigger) => {
+    this.goToTrigger = trigger;
+    const original = JSON.parse(JSON.stringify(this.props.nodes || []));
+    this.setState({workflowView: 'preview', goToSelection: {id, original, nodes: original, contactMove: true,
+      target: ((this.props.migrationChoices || {})[id] || {}).destination_node_id || ''}, goToError: '', moving: null}, () => {
+      if (this.goToPrompt) this.goToPrompt.focus();
+    });
+  }
+
   closeGoToSelection = () => {
     this.setState({goToSelection: null, goToError: ''}, () => {
       if (this.goToTrigger && document.body.contains(this.goToTrigger)) this.goToTrigger.focus();
@@ -959,7 +968,10 @@ class AutomationWorkflowEditor extends Component {
     if (!_.isEqual(nodes, selection.original)) return 'The workflow changed. Cancel and select the destination again.';
     try {
       if (!selection.target) return 'Select an available destination node.';
-      retargetGoTo(selection.nodes, selection.id, selection.target);
+      if (selection.contactMove) {
+        if (!(this.props.publishedNodes || []).some(node => node.id === selection.id) || nodes.some(node => node.id === selection.id)) return 'The source step changed. Cancel and select again.';
+        if (nodes.filter(node => node.id === selection.target).length !== 1) return 'Select an available destination node.';
+      } else retargetGoTo(selection.nodes, selection.id, selection.target);
       return '';
     } catch (error) {return error.message;}
   }
@@ -969,6 +981,11 @@ class AutomationWorkflowEditor extends Component {
     const error = this.goToSelectionError();
     if (error) {this.setState({goToError: error}); return;}
     const selection = this.state.goToSelection;
+    if (selection.contactMove) {
+      this.props.onMigrationChoice(selection.id, {action: 'move', destination_node_id: selection.target});
+      this.closeGoToSelection();
+      return;
+    }
     let committed = false;
     this.goToSaving = true;
     this.props.update({draft: {$apply: draft => {
@@ -993,7 +1010,7 @@ class AutomationWorkflowEditor extends Component {
     const available = nodes.filter(item => item.id === node.id).length === 1;
     return <label className="automation-go-to-choice" title={available ? 'Choose destination' : 'Ambiguous node ID'}>
       <input type="checkbox" checked={selection.target === node.id} disabled={!available}
-        aria-label={'Go to ' + node.label} data-target-node-id={node.id}
+        aria-label={(selection.contactMove ? 'Move users to ' : 'Go to ') + node.label} data-target-node-id={node.id}
         onChange={() => this.setState({goToSelection: {...selection, target: selection.target === node.id ? '' : node.id}, goToError: ''})} />
       <span className="sr-only">Go to {node.label}</span>
     </label>;
@@ -2390,6 +2407,10 @@ class AutomationWorkflowEditor extends Component {
         </div>
       </div>
       {this.props.renderNodeContactCount(node, {pending: true, linkOnly: true})}
+      {this.props.onMigrationChoice && <div>
+        <Button bsStyle="link" disabled={!!this.state.goToSelection} onClick={event => this.openContactMove(node.id, event.currentTarget)}>Move users to another node</Button>
+        {((this.props.migrationChoices || {})[node.id] || {}).destination_node_id && <p role="status">On publish: move to step {(this.props.nodes || []).findIndex(item => item.id === this.props.migrationChoices[node.id].destination_node_id) + 1}.</p>}
+      </div>}
     </aside>;
   }
 
@@ -2746,7 +2767,12 @@ class AutomationWorkflowEditor extends Component {
         className={editable ? (structural ? 'automation-condition-preview-node' : ['wait_duration', 'wait_calendar'].includes(item.type) ? 'automation-wait-preview-node' : _.contains(['add_to_list', 'remove_from_list'], item.type) ? 'automation-list-preview-node' : ['enrol_automation', 'remove_automation'].includes(item.type) ? 'automation-target-preview-node' : ['send_email','send_postmark'].includes(item.type) ? 'automation-email-preview-node' : 'automation-tag-preview-node') : undefined}
         aria-label={editable ? 'Edit ' + editLabel + ' step ' + item.step + ': ' + item.summary : undefined}
         onClick={editable ? event => {
-          if (this.state.goToSelection) return;
+          if (this.state.goToSelection) {
+            const selection = this.state.goToSelection;
+            if (selection.contactMove && selection.nodes.filter(node => node.id === item.id).length === 1)
+              this.setState({goToSelection: {...selection, target: item.id}, goToError: ''});
+            return;
+          }
           if (Date.now() < (this.suppressNodeClickUntil || 0)) return;
           if (item.type === 'go_to') this.openGoToSelection(item.id, event.currentTarget);
           else if (structural) this.openStructureEditor('edit', item.id);
@@ -3245,7 +3271,7 @@ class AutomationWorkflowEditor extends Component {
   render() {
     const nodes = this.state.goToSelection ? this.state.goToSelection.nodes : this.props.nodes || [];
     let goToRemovals = [];
-    if (this.state.goToSelection && !this.goToSelectionError()) {
+    if (this.state.goToSelection && !this.state.goToSelection.contactMove && !this.goToSelectionError()) {
       const selection = this.state.goToSelection;
       goToRemovals = retargetGoTo(selection.nodes, selection.id, selection.target).removed;
     }
@@ -3318,10 +3344,10 @@ class AutomationWorkflowEditor extends Component {
         {workflowView !== 'preview' || !nodes.length ? this.renderPendingFallback(pending.filter(record => record.anchorId === null)) : null}
         {this.renderNodeEditor()}
         {this.renderStructureEditor()}
-        {this.state.goToSelection && <div className="automation-go-to-prompt" role="region" aria-label="Select Go to destination"
+        {this.state.goToSelection && <div className="automation-go-to-prompt" role="region" aria-label={this.state.goToSelection.contactMove ? 'Select contact destination' : 'Select Go to destination'}
           tabIndex="-1" ref={element => {this.goToPrompt = element;}}>
-          <strong>Select which node to go to</strong>
-          <p>Choose one checkbox. A contact returning to a previously visited step without an elapsed wait is held before the action repeats.</p>
+          <strong>{this.state.goToSelection.contactMove ? 'Select where to move these users' : 'Select which node to go to'}</strong>
+          {this.state.goToSelection.contactMove ? <p>Choose a destination checkbox on a step, then confirm. Users stay at their live step until you review and publish. Moving starts the destination step again, including any wait.</p> : <p>Choose one checkbox. A contact returning to a previously visited step without an elapsed wait is held before the action repeats.</p>}
           {goToRemovals.length > 0 && <div role="alert">
             {removedSteps.length > 0 && <div><strong>Confirming will remove {removedSteps.length} {removedSteps.length === 1 ? 'step' : 'steps'} from this draft path:</strong>
               <ul>{removedSteps.map(node => <li key={node.id}>{node.label} ({automationNodeTypeLabel(node.type)})</li>)}</ul></div>}

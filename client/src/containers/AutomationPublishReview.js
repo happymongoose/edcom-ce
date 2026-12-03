@@ -126,12 +126,10 @@ export default class AutomationPublishReview extends Component {
       if (this._unmounted || run !== this._run || this._invalidated) return;
       const sameReview = previous && stableJSON(previous.review) === stableJSON(impact.review);
       const choices = Object.create(null);
-      if (sameReview) {
-        impact.sources.forEach(source => {
-          const choice = previousChoices[source.node_id];
-          if (validChoice(choice, impact.destinations)) choices[source.node_id] = choice;
-        });
-      }
+      impact.sources.forEach(source => {
+        const choice = sameReview ? previousChoices[source.node_id] : (!previous ? (this.props.migrationChoices || {})[source.node_id] : null);
+        if (validChoice(choice, impact.destinations)) choices[source.node_id] = choice;
+      });
       await new Promise(resolve => this.setState({phase: 'review', impact, choices, error: ''}, resolve));
       publishClear = publishIfClear === true && !impact.sources.length && !impact.blockers.length && !impact.exit_review_required;
     } catch (error) {
