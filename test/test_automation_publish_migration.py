@@ -645,3 +645,43 @@ class TestAutomationPublishMigration(test_base.TestBase):
         self.assertEqual(moved['migration_events'][-1]['source_node_id'], 'old_a')
         self.assertEqual(moved['migration_events'][-1]['destination_node_id'], 'dest')
         self.assertEqual(self.db.single('select count(*) from automation_step_runs where cid=%s and enrolment_id=%s', self.cid, eid), 0)
+
+
+    def test_saved_plan_covers_empty_routing_step_arrivals_before_publish(self):
+        a = self.create(paused=True)
+        nodes = self.nodes()
+        nodes[1] = {'id': 'old_b', 'type': 'go_to', 'label': 'Old routing step', 'target_node_id': 'dest'}
+        self.user_patch(self.path(a), json={'draft': {'nodes': nodes}})
+        a = self.user_post(self.path(a) + '/publish')
+        first = self.add_enrolment(a, status='held')
+        self.review(a)
+        choices = {key: {'action': 'move', 'destination_node_id': 'dest'} for key in ('old_a', 'old_b')}
+        self.user_patch(self.path(a), json={'contact_migration_plan': {'published_revision': a['published_revision'], 'resolutions': choices}})
+        saved = self.user_get(self.path(a))
+        self.assertEqual(saved['contact_migration_plan']['resolutions'], choices)
+        impact = self.user_get(self.path(a) + '/publish-impact')
+        self.assertEqual({row['node_id']: row['enrolment_count'] for row in impact['potential_sources']}, {'old_a': 1, 'old_b': 0})
+        request = {'request_id': shortuuid.uuid(), 'review': impact['review'], 'resolutions': choices}
+        self.assert_refused(a, dict(request, resolutions={'old_a': choices['old_a']}))
+        arrival = self.add_enrolment(a, node='old_b')
+        self.committed(a, request)
+        for eid in (first, arrival):
+            self.assertEqual(self.state(eid)['current_node_id'], 'dest')
+            self.assertEqual(self.state(eid)['status'], 'paused_ready')
+        self.assertEqual(self.user_get(self.path(a))['contact_migration_plan']['resolutions'], {})
+
+    def test_saved_plan_drops_restored_sources_missing_targets_and_stale_revision(self):
+        a = self.create(paused=True)
+        self.review(a)
+        plan = {'published_revision': a['published_revision'], 'resolutions': {'old_a': {'action': 'move', 'destination_node_id': 'dest'}}}
+        self.user_patch(self.path(a), json={'contact_migration_plan': plan})
+        self.user_patch(self.path(a), json={'draft': {'nodes': self.nodes()}})
+        self.assertEqual(self.user_get(self.path(a))['contact_migration_plan']['resolutions'], {})
+        self.review(a)
+        self.user_patch(self.path(a), json={'contact_migration_plan': plan})
+        self.user_patch(self.path(a), json={'draft': {'nodes': [self.nodes()[-1]]}})
+        self.assertEqual(self.user_get(self.path(a))['contact_migration_plan']['resolutions'], {})
+        self.review(a)
+        plan['published_revision'] += 1
+        self.user_patch(self.path(a), json={'contact_migration_plan': plan})
+        self.assertEqual(self.user_get(self.path(a))['contact_migration_plan']['resolutions'], {})

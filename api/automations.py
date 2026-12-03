@@ -1029,6 +1029,14 @@ AUTOMATION_PUBLISH_SCHEMA = {
     "additionalProperties": False,
 }
 
+AUTOMATION_PATCH_SCHEMA["properties"]["contact_migration_plan"] = {
+    "type": "object", "required": ["published_revision", "resolutions"],
+    "properties": {
+        "published_revision": {"type": "integer", "minimum": 0},
+        "resolutions": AUTOMATION_PUBLISH_SCHEMA["properties"]["resolutions"],
+    }, "additionalProperties": False,
+}
+
 
 AUTOMATION_ENROLMENT_SCHEMA = {
     "type": "object",
@@ -3823,6 +3831,7 @@ def _automation_editor_result(db: DB, automation: JsonObj) -> JsonObj:
     # Response-only state: use the actual publication normalizer, including email
     # revisions and resolved provider defaults, rather than comparing raw nodes.
     result = copy.deepcopy(automation)
+    result["contact_migration_plans_enabled"] = True
     if not automation.get("published"):
         pending = bool((automation.get("draft") or {}).get("nodes"))
     else:
@@ -3876,6 +3885,15 @@ class Automation(CRUDSingle):
             doc['reply_node_id'] = None
             merged['reply_node_id'] = None
         doc['draft'] = prune_draft(merged)
+        plan = merged.get('contact_migration_plan')
+        if plan is not None:
+            old_ids = {node['id'] for node in (automation.get('published') or {}).get('nodes', [])}
+            new_ids = {node['id'] for node in doc['draft'].get('nodes', [])}
+            valid_revision = plan['published_revision'] == (automation.get('published_revision') or 0)
+            doc['contact_migration_plan'] = {'published_revision': automation.get('published_revision') or 0,
+                'resolutions': {key: value for key, value in plan['resolutions'].items()
+                    if valid_revision and key in old_ids and key not in new_ids
+                    and (value['action'] == 'exit' or value['destination_node_id'] in new_ids)}}
         _prepare_patch_doc(doc)
 
         CRUDSingle.on_patch(self, req, resp, id)
@@ -4724,7 +4742,8 @@ def _validate_publish_enrolments(db: DB, cid: str, automation_id: str, published
 
 def _publish_review(automation: JsonObj) -> JsonObj:
     return {
-        "draft_fingerprint": _automation_fingerprint(_automation_publish_inputs(automation)),
+        "draft_fingerprint": _automation_fingerprint({**_automation_publish_inputs(automation),
+            **({"contact_migration_plan": automation["contact_migration_plan"]} if automation.get("contact_migration_plan") else {})}),
         "published_fingerprint": _automation_fingerprint(automation.get("published")),
         "published_revision": automation.get("published_revision") or 0,
     }
@@ -4893,6 +4912,12 @@ def _publish_impact(db: DB, cid: str, automation: JsonObj, proposed: JsonObj | N
                 "description": "A retained node with waiting enrolments must remain a Wait step using the same duration or date/time mode.", **detail,
             })
     result["sources"] = [sources[node["id"]] for node in old_nodes if node["id"] in sources]
+    # Review every deletion, including empty transient routing steps. Explicit
+    # zero-count resolutions cover contacts arriving before the publish lock.
+    result["potential_sources"] = [sources.get(node["id"], {
+        "node_id": node["id"], "label": node["label"], "type": node["type"],
+        "enrolment_count": 0, "states": {},
+    }) for node in old_nodes if proposed is not None and node["id"] not in new_by_id]
     return result
 
 
@@ -4920,7 +4945,8 @@ def _validate_publish_resolutions(automation: JsonObj, proposed: JsonObj, impact
                 title="Invalid automation migration resolution",
                 description="Destination %s does not exist in the proposed workflow." % json.dumps(choice["destination_node_id"]),
             )
-    missing = {source["node_id"] for source in impact["sources"]} - set(resolutions)
+    reviewed_sources = impact.get("potential_sources", impact["sources"]) if automation.get("contact_migration_plan") is not None else impact["sources"]
+    missing = {source["node_id"] for source in reviewed_sources} - set(resolutions)
     if missing:
         raise falcon.HTTPConflict(
             title="Automation migration resolutions required",
@@ -5079,6 +5105,7 @@ class AutomationPublish(object):
             "published_revision": revision, "modified": now,
             # A later bodyless publication also supersedes the latest receipt.
             "publication_receipt": receipt,
+            **({"contact_migration_plan": {"published_revision": revision, "resolutions": {}}} if automation.get("contact_migration_plan") is not None else {}),
         }
         from .automation_graph import prune_draft
         doc['draft'] = {key: value for key, value in prune_draft(automation).items() if key != 'moves'}

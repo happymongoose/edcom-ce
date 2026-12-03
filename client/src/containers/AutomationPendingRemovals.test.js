@@ -20,7 +20,7 @@ const cards = () => Array.from(container.querySelectorAll('.automation-pending-r
 const modal = () => document.querySelector('.modal[role="dialog"]');
 
 beforeEach(() => {
-  stored = {id: 'test', name: 'Pending removal test', status: 'paused', published_at: '2026-01-01',
+  stored = {id: 'test', published_revision: 1, contact_migration_plans_enabled: true, name: 'Pending removal test', status: 'paused', published_at: '2026-01-01',
     entry: {type: 'manual'}, reentry: 'once', draft: {nodes: nodes()}, published: {nodes: nodes()}};
   summary = {nodes: {a: 1}, node_positions: {'1': 1}};
   axios.get.mockImplementation(url => Promise.resolve({data: url === base ? clone(stored) :
@@ -103,22 +103,23 @@ it('removes the pending designation when the ID returns and never marks a remove
     expect(cards()[0].textContent).not.toContain('0 live'); expect(cards()[0].querySelector('a').getAttribute('href')).toContain('node_id=a');
   });
 });
-['wait_duration', 'wait_calendar'].forEach(type => it('omits a confirmed empty ' + type + ' warning in list and graph views', async () => {
+['wait_duration', 'wait_calendar'].forEach(type => it('keeps an empty removed ' + type + ' assignable for later arrivals', async () => {
   if (type === 'wait_calendar') {
     const calendar = {id: 'a', type, label: 'Weekday wait', wait_calendar: {days: 'weekday', time: '', timezone: 'UTC'}};
     stored.draft.nodes[0] = calendar; stored.published.nodes[0] = clone(calendar);
   }
   summary = {nodes: {}}; await mount(); removeFirst();
-  expect(cards().length).toBe(0);
+  expect(cards().length).toBe(1);
+  expect(cards()[0].textContent).toContain('0 live contacts');
   expect(owner.state.data.draft.nodes.map(node => node.id)).toEqual(['b', 'exit']);
   TestUtils.Simulate.click(button(container, 'Visual preview'));
-  expect(container.querySelector('.automation-pending-annotations')).toBe(null);
-  expect(container.querySelector('.automation-workflow-visual-preview-narrow-message').textContent).not.toContain('pending removal');
+  expect(container.querySelector('.automation-pending-annotations')).not.toBe(null);
+  expect(button(cards()[0], 'Move users to another node')).toBeDefined();
   expect(stored.published.nodes.some(node => node.id === 'a')).toBe(true);
   expect(axios.post).not.toHaveBeenCalled(); expect(axios.patch).not.toHaveBeenCalled();
 }));
 it('restores the warning if a previously empty published wait gains contacts', async () => {
-  summary = {nodes: {a: 0}}; await mount(); removeFirst(); expect(cards().length).toBe(0);
+  summary = {nodes: {a: 0}}; await mount(); removeFirst(); expect(cards()[0].textContent).toContain('0 live contacts');
   summary = {nodes: {a: 2}}; await owner.reloadData();
   // Reload restores the saved draft; remove locally again against fresh counts.
   removeFirst(); expect(cards()[0].textContent).toContain('2 live contacts');
@@ -151,7 +152,7 @@ it('keeps removals discoverable when the draft is empty or the preview is unavai
   expect(container.querySelector('.automation-workflow-visual-preview-narrow-message').textContent).toContain('1 pending removal still live');
   TestUtils.Simulate.click(button(container, 'View pending removals in Edit list')); expect(cards().length).toBe(1);
   owner.updateData({draft: {nodes: {$set: []}}}); TestUtils.Simulate.click(button(container, 'Visual preview'));
-  expect(cards().map(card => card.getAttribute('data-node-id'))).toEqual(['a', 'b']);
+  expect(cards().map(card => card.getAttribute('data-node-id'))).toEqual(['a', 'b', 'exit']);
   expect(container.querySelector('[aria-label="Other pending removals"]')).not.toBe(null);
 });
 it('renders one annotation even if its anchor is shared by both preview lanes', async () => {
@@ -195,16 +196,15 @@ it('does not optimistically remove pending cards while a publication request is 
 });
 
 
-['add_tag','exit','send_email'].forEach(type => it('hides empty removed ' + type + ' nodes without any pending summary', async () => {
+['add_tag','exit','send_email'].forEach(type => it('keeps empty removed ' + type + ' nodes assignable', async () => {
   stored.draft.nodes[0] = {...stored.draft.nodes[0], type, draft_tag:'done'};
   stored.published = clone(stored.draft);summary = {nodes:{}};
   await mount();removeFirst();
-  expect(cards()).toEqual([]);
-  expect(container.textContent).not.toContain('pending removal');
-  expect(container.textContent).not.toContain('Still live until you publish');
+  expect(cards().length).toBe(1);
+  expect(cards()[0].textContent).toContain('0 live contacts');
+  expect(button(cards()[0], 'Move users to another node')).toBeDefined();
   TestUtils.Simulate.click(button(container, 'Visual preview'));
-  expect(cards()).toEqual([]);
-  expect(container.textContent).not.toContain('pending removal');
+  expect(cards().length).toBe(1);
 }));
 
 it('selects a destination visually without editing the graph or moving contacts until publish', async () => {
@@ -219,8 +219,9 @@ it('selects a destination visually without editing the graph or moving contacts 
   expect(owner.state.data.draft.nodes).toEqual(draft);
   expect(axios.post).not.toHaveBeenCalled();
   await review();
-  expect(document.getElementById('migration-action-a').value).toBe('move');
-  expect(document.getElementById('migration-destination-a').value).toBe('b');
+  expect(document.getElementById('migration-action-a')).toBe(null);
+  expect(document.getElementById('migration-destination-a')).toBe(null);
+  expect(modal().textContent).toContain('Destinations selected in the editor will be applied');
   TestUtils.Simulate.click(button(modal(), 'Publish')); await tick();
   expect(JSON.parse(axios.post.mock.calls[0][1]).resolutions).toEqual({a: {action: 'move', destination_node_id: 'b'}});
   expect(cards().length).toBe(0);
@@ -247,4 +248,14 @@ it('discards a confirmed migration choice if its destination is removed', async 
   owner.updateData({draft: {nodes: {$set: [{id: 'exit', type: 'exit', label: 'Exit'}]}}});
   expect(editor.props.migrationChoices).toEqual({});
   await review(); expect(document.getElementById('migration-action-a').value).toBe('');
+});
+
+it('saves editor assignments with the draft and restores them after a reload', async () => {
+  await mount(); removeFirst();
+  TestUtils.Simulate.click(button(cards()[0], 'Move users to another node'));
+  TestUtils.Simulate.change(container.querySelector('input[data-target-node-id="b"]'));
+  TestUtils.Simulate.click(button(container.querySelector('[aria-label="Select contact destination"]'), 'Confirm'));
+  await owner.saveData(); await owner.reloadData();
+  expect(editor.props.migrationChoices).toEqual({a: {action: 'move', destination_node_id: 'b'}});
+  expect(stored.contact_migration_plan.resolutions.a.destination_node_id).toBe('b');
 });

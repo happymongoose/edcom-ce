@@ -4,6 +4,7 @@ import TestUtils from 'react-dom/test-utils';
 import axios from 'axios';
 import Automation from './Automation';
 import AutomationPublishReview from './AutomationPublishReview';
+import AutomationWorkflowEditor from './AutomationWorkflowEditor';
 import notify from '../utils/notify';
 
 jest.mock('../utils/notify', () => ({show: jest.fn()}));
@@ -367,4 +368,41 @@ it('requires fresh exit review if matches appear after a no-impact assessment', 
   impact.exit_review_required = true; impact.rule_exits = {enrolment_count: 2}; await reassess();
   expect(axios.post.mock.calls.length).toBe(1); expect(dialog().textContent).toContain('2 existing enrolments');
   await confirm(); expect(JSON.parse(axios.post.mock.calls[1][1]).accept_exit_rules).toBe(true);
+});
+
+
+it('omits editor-assigned controls but includes their resolutions and warns for newly occupied steps', async () => {
+  await mount();
+  const editor = TestUtils.findRenderedComponentWithType(owner, AutomationWorkflowEditor);
+  editor.props.onMigrationChoice('old', {action: 'move', destination_node_id: 'next'});
+  await open();
+  expect(document.getElementById('migration-action-old')).toBe(null);
+  expect(dialog().textContent).toContain('Destinations selected in the editor will be applied');
+  expect(button(dialog(), 'Publish').disabled).toBe(false);
+  axios.post.mockImplementationOnce(() => Promise.reject(failure(409, 'Automation migration resolutions required', 'Choose a resolution for other.')));
+  await confirm();
+  expect(dialog().textContent).toContain('Contacts reached another removed step');
+  impact.sources.push(source('other'));
+  await reassess();
+  expect(document.getElementById('migration-action-old')).toBe(null);
+  expect(document.getElementById('migration-action-other').value).toBe('');
+  expect(button(dialog(), 'Publish').disabled).toBe(true);
+  choose('other', 'move', 'next'); await confirm();
+  expect(JSON.parse(axios.post.mock.calls[1][1]).resolutions).toEqual({old: {action: 'move', destination_node_id: 'next'}, other: {action: 'move', destination_node_id: 'next'}});
+});
+
+
+it('reviews empty deleted steps and submits their saved editor assignments before later arrivals', async () => {
+  stored.published.nodes.push({id: 'future', type: 'go_to', label: 'Old routing step', target_node_id: 'next'});
+  impact.potential_sources = [source('old'), {...source('future'), enrolment_count: 0}];
+  await mount();
+  const editor = TestUtils.findRenderedComponentWithType(owner, AutomationWorkflowEditor);
+  editor.props.onMigrationChoice('old', {action: 'move', destination_node_id: 'next'});
+  await open();
+  expect(document.getElementById('migration-action-old')).toBe(null);
+  expect(document.getElementById('migration-action-future').value).toBe('');
+  expect(button(dialog(), 'Publish').disabled).toBe(true);
+  choose('future', 'move', 'next');
+  await confirm();
+  expect(JSON.parse(axios.post.mock.calls[0][1]).resolutions).toEqual({old: {action: 'move', destination_node_id: 'next'}, future: {action: 'move', destination_node_id: 'next'}});
 });

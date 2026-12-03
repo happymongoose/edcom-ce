@@ -3282,8 +3282,7 @@ class AutomationWorkflowEditor extends Component {
     const removedSteps = goToRemovals.filter(node => node.type !== 'exit');
     const removedEndings = goToRemovals.length - removedSteps.length;
     if (this.props.readOnly) return <EDFormBox space><h4>Published journey</h4>{nodes.length ? this.renderWorkflowPreview(nodes, []) : <p>No published steps are available.</p>}</EDFormBox>;
-    const pending = automationPendingRemovals(this.props.publishedNodes || [], nodes).filter(record =>
-      !(this.props.pendingNodeContactCount && this.props.pendingNodeContactCount(record.node) === 0));
+    const pending = automationPendingRemovals(this.props.publishedNodes || [], nodes);
     const workflowView = this.state.workflowView || 'preview';
     return (
       <EDFormBox space>

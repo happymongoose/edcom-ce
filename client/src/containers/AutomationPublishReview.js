@@ -14,7 +14,7 @@ function stableJSON(value) {
 }
 
 function inputIdentity(data) {
-  return stableJSON({name: data.name, entry: data.entry, reentry: data.reentry || 'once', draft: data.draft, exit_rules: data.exit_rules || [], stop_on_reply: !!data.stop_on_reply, reply_stop_sources: data.reply_stop_sources || [], reply_node_id: data.reply_node_id || null});
+  return stableJSON({name: data.name, entry: data.entry, reentry: data.reentry || 'once', draft: data.draft, exit_rules: data.exit_rules || [], stop_on_reply: !!data.stop_on_reply, reply_stop_sources: data.reply_stop_sources || [], reply_node_id: data.reply_node_id || null, ...(data.contact_migration_plan ? {contact_migration_plan: data.contact_migration_plan} : {})});
 }
 
 function errorText(error, fallback) {
@@ -124,6 +124,7 @@ export default class AutomationPublishReview extends Component {
       }
       const impact = (await axios.get('/api/automations/' + this.props.id + '/publish-impact')).data;
       if (this._unmounted || run !== this._run || this._invalidated) return;
+      if (impact.potential_sources) impact.sources = impact.potential_sources;
       const sameReview = previous && stableJSON(previous.review) === stableJSON(impact.review);
       const choices = Object.create(null);
       impact.sources.forEach(source => {
@@ -151,6 +152,13 @@ export default class AutomationPublishReview extends Component {
     const choices = Object.assign(Object.create(null), this.state.choices);
     choices[sourceId] = choice;
     this.setState({choices});
+  }
+
+  assignedInEditor(source) {
+    const choice = (this.props.migrationChoices || {})[source.node_id];
+    const reviewed = this.state.choices[source.node_id];
+    return validChoice(choice, this.state.impact.destinations) && reviewed &&
+      choice.action === reviewed.action && choice.destination_node_id === reviewed.destination_node_id;
   }
 
   canSubmit() {
@@ -211,7 +219,9 @@ export default class AutomationPublishReview extends Component {
         this.setState({
           phase: this._invalidated && !this._reloadBeforeReview ? 'invalidated' : 'rejected',
           choices: this._reloadBeforeReview ? {} : this.state.choices,
-          error: errorText(error, 'Publication was refused. Review the current impact before trying again.') +
+          error: (title === 'Automation migration resolutions required' ?
+            'Contacts reached another removed step after this review was prepared. Reassess to review their destination. Nothing was published or moved.' :
+            errorText(error, 'Publication was refused. Review the current impact before trying again.')) +
             (this._wasUncertain ? ' The earlier uncertain attempt may have committed. Reload and reassess the current workflow.' : ''),
         });
         this._requestBody = null;
@@ -272,9 +282,12 @@ export default class AutomationPublishReview extends Component {
                 {blocker.enrolment_count !== undefined ? ' Enrolments: ' + blocker.enrolment_count + '.' : ''}
               </li>)}</ul>
             </div>}
-            {!!impact.sources.length && <p>Choose what happens to enrolments at each deleted step.
+            {impact.sources.some(source => this.assignedInEditor(source)) && <p role="status">
+              Destinations selected in the editor will be applied when you publish, including contacts arriving before publication.
+            </p>}
+            {impact.sources.some(source => !this.assignedInEditor(source)) && <p role="alert">Choose what happens to contacts at removed steps that have not been reassigned in the editor.
               Counts may change: each choice applies to everyone at that source when publication commits.</p>}
-            {impact.sources.map(source => {
+            {impact.sources.filter(source => !this.assignedInEditor(source)).map(source => {
               const choice = choices[source.node_id] || {};
               return <div className="form-group" key={source.node_id}>
                 <label htmlFor={'migration-action-' + source.node_id}>{nodeLabel(source)} — {source.enrolment_count} enrolments</label>

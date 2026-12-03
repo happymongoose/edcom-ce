@@ -163,6 +163,7 @@ function patchPayload(data) {
     ...(data.stop_on_reply !== undefined ? {stop_on_reply: !!data.stop_on_reply} : {}),
     ...(data.reply_stop_sources !== undefined ? {reply_stop_sources: data.reply_stop_sources} : {}),
     ...(data.reply_node_id !== undefined ? {reply_node_id: data.reply_node_id || null} : {}),
+    ...(data.contact_migration_plans_enabled && data.contact_migration_plan !== undefined ? {contact_migration_plan: data.contact_migration_plan} : {}),
     draft: {
       nodes: data.draft.nodes,
       ...(data.draft.moves ? {moves: data.draft.moves} : {}),
@@ -851,15 +852,21 @@ class Automation extends Component {
     (this.props.savedData || this.props.data).publication_pending !== false || this.state.emailPublicationPending === true;
 
   migrationChoices = () => {
-    const saved = this.state.contactMigration;
     const data = this.props.data || {};
-    return saved && saved.revision === data.published_revision && _.isEqual(saved.nodes, (data.draft || {}).nodes) ? saved.choices : {};
+    const plan = data.contact_migration_plan;
+    if (!plan || plan.published_revision !== data.published_revision) return {};
+    const nodes = (data.draft || {}).nodes || [], published = (data.published || {}).nodes || [];
+    return Object.keys(plan.resolutions || {}).reduce((out, id) => {
+      const choice = plan.resolutions[id];
+      if (published.some(node => node.id === id) && !nodes.some(node => node.id === id) &&
+          (choice.action === 'exit' || nodes.some(node => node.id === choice.destination_node_id))) out[id] = choice;
+      return out;
+    }, Object.create(null));
   };
 
   chooseContactMigration = (id, choice) => {
-    const data = this.props.data;
-    this.setState({contactMigration: {revision: data.published_revision,
-      nodes: JSON.parse(JSON.stringify(data.draft.nodes)), choices: {...this.migrationChoices(), [id]: choice}}});
+    this.props.update({contact_migration_plan: {$set: {published_revision: this.props.data.published_revision || 0,
+      resolutions: {...this.migrationChoices(), [id]: choice}}}});
   };
 
   publish = async () => { if (!this.state.exitRuleEditing && this.hasPublicationChanges()) {if(this.hasDraftCleanup())await this.prepareDraft();this.publishReview.begin();} };
