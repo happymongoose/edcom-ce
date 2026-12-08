@@ -811,9 +811,9 @@ class ContactsAll(object):
         params = []
         filters = []
         if search:
-            filters.append("(lower(email) like %s or lower(concat_ws(' '," + ','.join(names.values()) + ")) like %s)")
+            filters.append("(lower(email) like %s or lower(concat_ws(' '," + ','.join(names.values()) + ")) like %s or lower(concat_ws(' ',props->>'First Name',props->>'Last Name',props->>'Name',props->>'Full Name')) like %s)")
             pattern = "%%%s%%" % search.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_")
-            params.extend([pattern, pattern])
+            params.extend([pattern, pattern, pattern])
         if restriction in ('unsubscribed','complained','bounced'):
             field={'unsubscribed':'Unsubscribed','complained':'Complained','bounced':'Bounced'}[restriction]
             filters.append("(lower(coalesce(props->%s->>0,props->>%s,'')) in ('true','t','yes','1') or exists(select 1 from unsublogs u where u.cid=%s and u.email=lower(c.email) and u."+restriction+"))")

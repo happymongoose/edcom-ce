@@ -231,7 +231,7 @@ class TestSegmentContacts(test_base.TestBase):
         contact_list = self.create_contact_list()
         suffix = shortuuid.uuid().lower()
         emails = ['name-sort-%s-%s@example.invalid' % (suffix, index) for index in range(2)]
-        for email, props in zip(emails, [{'First Name': ['Zoe'], 'Last Name': ['O\'Neil_' + suffix]},
+        for email, props in zip(emails, [{'First Name': ['Zoe', 'Alias' + suffix], 'Last Name': ['O\'Neil_' + suffix]},
                                          {'First Name': 'Alice', 'Last Name': 'Smith'}]):
             self.add_contact(contact_list['id'], email)
             self.db.execute(f'update contacts."contacts_{self.user_cookie["cid"]}" set props=%s where email=%s', props, email)
@@ -240,6 +240,10 @@ class TestSegmentContacts(test_base.TestBase):
         result = self.user_get('/api/contacts?include_unlisted=true&search=' + quote("Zoe O'Neil_" + suffix))
         self.assertEqual(result['total'], 1)
         self.assertEqual(result['contacts'][0]['email'], emails[0])
+        alias = self.user_get('/api/contacts?include_unlisted=true&search=Alias' + suffix)
+        self.assertEqual(alias['total'], 1)
+        self.assertEqual(alias['contacts'][0]['email'], emails[0])
+        self.assertEqual(alias['contacts'][0]['name'], "Zoe O'Neil_" + suffix)
 
     def test_contact_memberships_include_lists_and_matching_segments(self):
         suffix = shortuuid.uuid().lower()
