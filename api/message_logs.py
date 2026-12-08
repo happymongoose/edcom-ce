@@ -164,17 +164,21 @@ def message(db,cid,kind,send_id,email,ts,source_id,source_name,subject,data):
     transport_types=('soft','hard','defer','err','unsub','complaint')
     shapes=[json.dumps({bucket:[{'c':send_id,'t':event}]})
         for bucket in ('events','statevents') for event in transport_types]
-    feedback=list(db.execute('''select payload,updated_at from native_feedback_batches where status='applied'
+    feedback=list(db.execute('''select payload,updated_at,sink_id from native_feedback_batches where status='applied'
         and sink_id in (select sink_id from delivery_admissions where cid=%s and send_id=%s and email=%s)
         and payload @> any(%s::jsonb[]) order by created_at desc limit 30''',cid,send_id,email,shapes))
     transport=[]
     from .shared.send import unencrypt
-    for payload,received_at in feedback:
+    from .shared.native_tokens import verified_uid
+    for payload,received_at,batch_sink in feedback:
         for bucket in ('events','statevents'):
             for ev in payload.get(bucket) or []:
                 if ev.get('c')!=send_id or ev.get('t') not in transport_types:continue
                 recipient=(ev.get('e') or '').lower()
-                decoded=unencrypt(ev['u']) if ev.get('u') else None
+                token=ev.get('u')
+                if token and token.startswith('v1.') and token.split('.')[1]!=batch_sink:continue
+                verified=verified_uid(db,send_id,token) if token else None
+                decoded=unencrypt(verified) if verified else None
                 if ev.get('u') and (not decoded or decoded.lower()!=email):continue
                 if recipient and recipient!=email:continue
                 if not recipient and not decoded:continue

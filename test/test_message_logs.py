@@ -18,7 +18,7 @@ class TestMessageLogs(test_base.TestBase):
         self.addCleanup(self.cleanup)
 
     def cleanup(self):
-        for table,key in [('native_feedback_batches','batch_id'),('message_log_snapshots','send_id'),('delivery_admissions','send_id'),
+        for table,key in [('native_feedback_batches','batch_id'),('native_unsubscribe_keys','sink_id'),('sinks','id'),('message_log_snapshots','send_id'),('delivery_admissions','send_id'),
                           ('camplogs','campid'),('automation_email_events','send_step_run_id'),
                           ('automation_step_runs','id'),('automation_enrolments','automation_id'),
                           ('automations','id'),('messages','id'),('funnels','id'),('campaigns','id')]:
@@ -46,9 +46,9 @@ class TestMessageLogs(test_base.TestBase):
         self.db.execute('insert into '+table+'(id,cid,data) values(%s,%s,%s)',ident,cid or self.cid,data)
         return ident
 
-    def admission(self,source,email,status='sent',delivery='owned-batch'):
+    def admission(self,source,email,status='sent',delivery='owned-batch',sink='owned-sink'):
         self.db.execute('''insert into delivery_admissions(sink_id,attempt_id,cid,send_id,delivery_id,email,status)
-            values('owned-sink',%s,%s,%s,%s,%s,%s)''',uuid.uuid4().hex,self.cid,source,delivery,email,status)
+            values(%s,%s,%s,%s,%s,%s,%s)''',sink,uuid.uuid4().hex,self.cid,source,delivery,email,status)
 
     def get(self,kind,**params):
         result=self.simulate_get('/api/message-logs/'+kind,params=params,headers={
@@ -176,6 +176,41 @@ class TestMessageLogs(test_base.TestBase):
         self.feedback(source,{'t':'unsub','e':email,'u':encrypt('other@example.invalid')})
         self.feedback(source,{'t':'unsub','u':encrypt(email)},sink='foreign-sink')
         self.feedback(source,{'t':'unsub','u':encrypt(email)},status='pending')
+        row=self.get('automation',search=email)['records'][0]
+        self.assertFalse(row['unsub']);self.assertEqual(row['summary_status'],'Accepted by recipient server')
+
+    def signed_token(self,sink,send,email):
+        import hmac,hashlib
+        from api.shared.send import encrypt
+        from api.shared.native_tokens import signing_key
+        uid=encrypt(email);key=signing_key(self.db,sink)
+        signature=hmac.new(bytes.fromhex(key),(send+':'+sink+':'+uid).encode(),hashlib.sha256).hexdigest()
+        return 'v1.'+sink+'.'+uid+'.'+signature
+
+    def owned_sink(self):
+        sink=self.db.sinks.add({'type':'mta_sink','name':'Owned signed-token log sink'})
+        self.ids.append(sink);return sink
+
+    def test_signed_native_receipt_matches_the_real_sender_protocol(self):
+        sink=self.owned_sink()
+        for kind in ('automation','broadcast','funnel'):
+            with self.subTest(kind=kind):
+                if kind=='automation':_,_,source,email,_=self.automation('succeeded')
+                else:source=self.source(kind);email,_=self.contact()
+                self.admission(source,email,sink=sink)
+                token=self.signed_token(sink,source,email)
+                self.feedback(source,{'t':'unsub','u':token},sink=sink)
+                row=self.get(kind,search=email)['records'][0]
+                self.assertTrue(row['unsub']);self.assertEqual(row['summary_status'],'Unsubscribed')
+                self.assertNotIn(token,str(row))
+
+    def test_signed_receipt_requires_signature_send_and_exact_admission_sink(self):
+        sink=self.owned_sink();other=self.owned_sink()
+        _,_,source,email,_=self.automation('succeeded');self.admission(source,email,sink=sink)
+        token=self.signed_token(sink,source,email)
+        self.feedback(source,{'t':'unsub','u':token[:-1]+('a' if token[-1]!='a' else 'b')},sink=sink)
+        self.feedback(source,{'t':'unsub','u':self.signed_token(sink,'other-send',email)},sink=sink)
+        self.feedback(source,{'t':'unsub','u':self.signed_token(other,source,email)},sink=sink)
         row=self.get('automation',search=email)['records'][0]
         self.assertFalse(row['unsub']);self.assertEqual(row['summary_status'],'Accepted by recipient server')
 
