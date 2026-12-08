@@ -4293,6 +4293,9 @@ app.add_route("/api/transactional/recenttags", transactional.RecentTags())
 app.add_route("/api/transactional/stats", transactional.Stats())
 app.add_route("/api/transactional/log", transactional.Log())
 app.add_route("/api/transactional/log/export", transactional.LogExport())
+from .message_logs import Log as MessageLog, Export as MessageLogExport
+app.add_route("/api/message-logs/{kind}", MessageLog())
+app.add_route("/api/message-logs/{kind}/export", MessageLogExport())
 app.add_route("/api/transactional/tag/{tag}", transactional.Tag())
 app.add_route(
     "/api/transactional/tag/{tag}/domainstats", transactional.TagDomainStats()

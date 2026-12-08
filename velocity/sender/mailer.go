@@ -828,6 +828,9 @@ func (s *SenderConn) send(ud UserData, settingsid, mapkey string, settings *MTAS
 		ml := strings.ToLower(msg)
 
 		for k := range settings.Transient {
+			if isPermanentPolicyBlock(code, msg) {
+				break
+			}
 			if strings.Contains(ml, k) {
 				trace.Printf("%s:ERRT:%s:%s:%s:%s (%s) in %s", cmd.ID, email, s.ip, ehlodomain, msg, f, time.Since(tmstart))
 				if !ud.IsTest() {
@@ -858,6 +861,9 @@ func (s *SenderConn) send(ud UserData, settingsid, mapkey string, settings *MTAS
 			deferflag = true
 		}
 		for k := range settings.CustomWaitSecs {
+			if isPermanentPolicyBlock(code, msg) {
+				break
+			}
 			if strings.Contains(ml, k) {
 				deferflag = true
 				defermatch = k
@@ -882,7 +888,7 @@ func (s *SenderConn) send(ud UserData, settingsid, mapkey string, settings *MTAS
 			t := "SOFT"
 			stattype = SoftStat
 
-			if isHardBounce(cmd.ID, email, s.ip, msg, ml) {
+			if !isPermanentPolicyBlock(code, msg) && isHardBounce(cmd.ID, email, s.ip, msg, ml) {
 				t = "HARD"
 				stattype = HardStat
 				if !ud.IsTest() {
@@ -904,7 +910,7 @@ func (s *SenderConn) send(ud UserData, settingsid, mapkey string, settings *MTAS
 						SettingsID: settingsid,
 						IP:         s.ip,
 						Domain:     domain,
-						Msg:        filterMsg(msg, email, s.ip, s.mxdomain),
+						Msg:        filterMsg(fmt.Sprintf("%d %s", code, msg), email, s.ip, s.mxdomain),
 					})
 				}
 			}

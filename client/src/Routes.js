@@ -114,6 +114,7 @@ import TransactionalTemplates from "./containers/TransactionalTemplates";
 import TransactionalTemplate from "./containers/TransactionalTemplate";
 import TransactionalTemplateNew from "./containers/TransactionalTemplateNew";
 import TransactionalLog from "./containers/TransactionalLog";
+import MarketingLog from "./containers/MarketingLog";
 import TransactionalSettings from "./containers/TransactionalSettings";
 import ConnectAPI from "./containers/ConnectAPI";
 import ConnectSMTP from "./containers/ConnectSMTP";
@@ -238,6 +239,7 @@ export default ({ childProps }) => {
     <AppliedRoute path="/funnels/message/edit" exact component={FunnelMessageEdit} props={childProps} />
     <AppliedRoute path="/funnels/message/stats" exact component={FunnelMessageStats} props={childProps} />
     <AppliedRoute path="/automations" exact component={Automations} props={childProps} />
+    <AppliedRoute path="/automations/log" exact component={MarketingLog} props={childProps} />
     <AppliedRoute path="/automations/:automation_id/emails/:email_id" exact component={AutomationEmail} props={childProps} />
     <AppliedRoute path="/automations/:id/journey/:enrolmentId" exact component={AutomationJourney} props={childProps} />
     <AppliedRoute path="/automations/:id/enrolments" exact component={AutomationEnrolments} props={childProps} />
@@ -254,6 +256,8 @@ export default ({ childProps }) => {
     <AppliedRoute path="/transactional/templates/edit" exact component={TransactionalTemplate} props={childProps} />
     <AppliedRoute path="/transactional/templates/new" exact component={TransactionalTemplateNew} props={childProps} />
     <AppliedRoute path="/transactional/log" exact component={TransactionalLog} props={childProps} />
+    <AppliedRoute path="/broadcasts/log" exact component={MarketingLog} props={childProps} />
+    <AppliedRoute path="/funnels/log" exact component={MarketingLog} props={childProps} />
     <AppliedRoute path="/transactional/settings" exact component={TransactionalSettings} props={childProps} />
     <AppliedRoute path="/connect" exact component={ConnectAPI} props={childProps} />
     <AppliedRoute path="/connect/smtp" exact component={ConnectSMTP} props={childProps} />

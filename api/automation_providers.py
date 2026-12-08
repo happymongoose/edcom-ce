@@ -157,8 +157,14 @@ def execute(db,cid,automation_id,enrolment,claim_token,node,run_id,email=None):
             if not current or current.get('claim_token')!=claim_token:raise falcon.HTTPConflict(title='Automation execution claim was lost')
             run_data=db.single('select data from automation_step_runs where cid=%s and id=%s for update',cid,run_id)
             try:
-                if automation.get('archived') or automation.get('status')=='paused' or automation.get('published_revision')!=enrolment.get('published_revision'):
+                # Enrolment revision records when the contact joined. Publication
+                # already reconciles occupied nodes; execution uses the current
+                # snapshot. Only a change since THIS step was prepared is stale.
+                if automation.get('archived') or automation.get('status')=='paused' or automation.get('published_revision')!=run_data.get('published_revision'):
                     raise falcon.HTTPBadRequest(title='Automation changed before provider submission',description='Review this held step before resuming.')
+                if node['type'] in ('send_email','send_postmark'):
+                    from .delivery_policy_blocks import require_clear
+                    require_clear(db,cid,enrolment['contact_email'])
                 if exits.apply(db,cid,automation,enrolment['id'],'before_provider_submission'):
                     outcome={'accepted':False,'sent':False,'suppressed':True,'suppression_reason':'exit_rule_observed_before_submission'}
                 else:

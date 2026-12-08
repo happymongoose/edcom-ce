@@ -7157,6 +7157,8 @@ def _run_next_automation_enrolment(
 
             subject = remove_newlines(automation_email["subject"])
             recipient_email = enrolment["contact_email"]
+            from .delivery_policy_blocks import require_clear as require_policy_clear
+            require_policy_clear(db, cid, recipient_email)
             suppression_reason = _automation_send_suppression_reason(
                 db, cid, enrolment["contact_id"], recipient_email
             )
@@ -7168,6 +7170,9 @@ def _run_next_automation_enrolment(
                 if node.get('delivery_service')=='postmark':
                     sender_doc={**automation_email,'returnpath':automation_email.get('fromemail') or automation_email.get('returnpath')}
                 fromname, fromemail, returnpath, replyto = _automation_email_sender(sender_doc)
+                _patch_step_run(db,cid,run_id,{'fromname':fromname,'fromemail':fromemail,
+                    'subject':subject,'automation_email_id':automation_email_id,
+                    'automation_email_name':automation_email.get('name')})
 
                 route = None if node.get('delivery_service')=='postmark' else _automation_execution_route(db, cid)
                 route_id = route['id'] if route else None

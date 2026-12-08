@@ -74,6 +74,8 @@ func transportFixture(t *testing.T, mode string) (*smtp.Client, *smtpCapture) {
 			case strings.HasPrefix(line, "RCPT TO:"):
 				if mode == "rcpt-defer" {
 					fmt.Fprint(peer, "451 4.7.650 Temporarily rate limited (S775)\r\n")
+				} else if mode == "policy-rcpt" {
+					fmt.Fprint(peer, "550 permanent failure for one or more recipients (blocked)\r\n")
 				} else if mode == "rcpt-reject" {
 					fmt.Fprint(peer, "550 5.1.1 No such user\r\n")
 				} else {
@@ -100,6 +102,8 @@ func transportFixture(t *testing.T, mode string) (*smtp.Client, *smtpCapture) {
 				}
 				if mode == "data-reject" {
 					fmt.Fprint(peer, "550 5.7.1 Rejected\r\n")
+				} else if mode == "policy-data" {
+					fmt.Fprint(peer, "550 permanent failure for one or more recipients (blocked)\r\n")
 				} else {
 					fmt.Fprint(peer, "250 queued\r\n")
 				}

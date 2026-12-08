@@ -29,7 +29,7 @@ def owner(db,send_id):
     return None
 
 
-def blocked(db,cid,email):
+def blocked(db,cid,email,*,marketing=True):
     profiles=[row[0] for row in db.execute(
         f'select props from contacts."contacts_{cid}" where lower(email)=%s',email)]
     retained=db.row('select unsubscribed,complained,bounced from unsublogs where cid=%s and email=%s',cid,email)
@@ -43,6 +43,10 @@ def blocked(db,cid,email):
     domain=email.rsplit('@',1)[-1]
     if db.single('select true from exclusions where cid=%s and item in (%s,%s)',cid,email,domain):
         return 'excluded'
+    if marketing:
+        from .delivery_policy_blocks import blocked as policy_blocked
+        if policy_blocked(db,cid,email):
+            return 'recipient_server_policy'
     return None
 
 
@@ -96,15 +100,16 @@ class Admission:
             email=doc['recipient'].strip().lower()
             with db.transaction():
                 from .shared.contacts import lock_exit_rule_changes
-                lock_exit_rule_changes(db,cid)
                 recipient_lock(db,cid,email)
+                lock_exit_rule_changes(db,cid)
                 existing=db.row("""select cid,send_id,delivery_id,email,status
                     from delivery_admissions where sink_id=%s and attempt_id=%s for update""",
                     sink_id,doc['attempt_id'])
                 if existing and existing[:4]!=(cid,doc['send_id'],doc['delivery_id'],email):
                     raise falcon.HTTPConflict(title='Attempt identity conflicts with stored delivery')
                 from .funnel_participation import dispatch_block
-                reason=blocked(db,cid,email) or dispatch_block(db,cid,doc['send_id'],email,doc['delivery_id'])
+                from .delivery_policy_blocks import marketing_send
+                reason=blocked(db,cid,email,marketing=marketing_send(db,doc['send_id'])) or dispatch_block(db,cid,doc['send_id'],email,doc['delivery_id'])
                 if existing:
                     result={'allowed':False,'reason':'already_sent' if existing[4]=='sent' else 'prior_outcome_unknown'}
                 elif reason:

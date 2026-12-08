@@ -388,6 +388,9 @@ export default class MenuNavbar extends Component {
                           <FrontendDropdownMenuAutomationsIcon className="dropdown-icon"/>
                           Automations
                         </RouteNavItem>
+                        <RouteNavItem href="/broadcasts/log">Broadcast delivery log</RouteNavItem>
+                        <RouteNavItem href="/automations/log">Automation delivery log</RouteNavItem>
+                        <RouteNavItem href="/funnels/log">Funnel delivery log</RouteNavItem>
                         {
                           showAutomationDiagnostics && !showImpersonationAdminMenu &&
                           <RouteNavItem href="/debug-email-logs">

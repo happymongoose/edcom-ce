@@ -24,10 +24,15 @@ def statuses(db, cid, emails):
         result[email.lower()] = {name: value or prior.get(name, False) for name,value in values.items()}
     labels = [('complained','Complaint recorded'),('bounced','Hard bounce recorded'),
               ('unsubscribed','Unsubscribed'),('excluded','Excluded from sending'),('soft_bounced','Soft bounce recorded')]
-    for value in result.values():
+    holds = {email for email, in db.execute('''select email from delivery_policy_blocks
+        where cid=%s and email=any(%s)''', cid, list(result))}
+    for email,value in result.items():
+        value['policy_blocked'] = email in holds
         value['reasons'] = [label for key,label in labels if value[key]]
+        if value['policy_blocked']:
+            value['reasons'].insert(0,'Delivery blocked by receiving server — review required')
         value['label'] = value['reasons'][0] if value['reasons'] else 'No recorded restrictions'
-        value['delivery_blocked'] = value['complained'] or value['bounced'] or value['soft_bounced']
+        value['delivery_blocked'] = value['policy_blocked'] or value['complained'] or value['bounced'] or value['soft_bounced']
     return result
 
 

@@ -16,6 +16,18 @@ describe('compact transactional log and message details', () => {
   beforeEach(() => { host = document.createElement('div'); document.body.appendChild(host); });
   afterEach(() => { ReactDOM.unmountComponentAtNode(host); host.remove(); });
 
+  it('renders incomplete marketing history and hostile diagnostic text safely',()=>{
+    ReactDOM.render(<TransactionalLogMessages title="Funnel message details" records={[{...record,ts:null,
+      summary_status:'Historical send recorded',source_name:'Owned sequence',provider:'Velocity',
+      history_note:'Repeated historical sends are combined <script>test</script>'}]} />,host);
+    expect(host.textContent).toContain('Not recorded');
+    Simulate.click(host.querySelector('tbody tr'));
+    const modal=document.querySelector('.modal');
+    expect(modal.textContent).toContain('Funnel message details');expect(modal.textContent).toContain('Repeated historical sends');
+    expect(modal.querySelector('script')).toBe(null);
+    Simulate.click(modal.querySelector('.modal-footer button'));
+  });
+
   it('shows seven key columns and opens full escaped details on row click', () => {
     ReactDOM.render(<TransactionalLogMessages records={[record]} />, host);
     expect(Array.from(host.querySelectorAll('th')).map(x => x.textContent)).toEqual([

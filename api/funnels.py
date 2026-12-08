@@ -1271,6 +1271,8 @@ def send_message(
                                                 obj["id"], {"failed_update": False}
                                             )
 
+                                        from .message_logs import snapshot as log_snapshot
+                                        log_snapshot(db,cid,messageid,dispatch_id,subject,frm)
                                         r = requests.post(
                                             url + "/send-lists",
                                             json={

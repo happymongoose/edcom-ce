@@ -1084,6 +1084,9 @@ class Events(object):
                                 campcid = camp["cid"]
                             if camp is not None and camp.get("archived", False) and t not in ("unsub","complaint","hard"):
                                 camp = None
+                    if t == 'soft' and campcid and source_send_id != 'test':
+                        from .delivery_policy_blocks import record as record_policy_block
+                        record_policy_block(db,sendingsink,source_send_id,campcid,email or (unencrypt(u) if u else None),msg)
                     if t == "send" and camp is not None and is_camp:
                         owner = db.companies.get(campcid)
                         if owner and owner["cid"] == sendingsink["cid"]:

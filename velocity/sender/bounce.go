@@ -67,6 +67,12 @@ var bouncere = []*regexp.Regexp{
 	regexp.MustCompile(`^[45]\.1\.1`),
 }
 
+var policyBlockRE = regexp.MustCompile(`(?i)\b(5\.7\.[0-9]+|block(ed|list|listed)?|blacklist(ed)?|spam|policy|not authori[sz]ed|access denied|prohibited|spf|dkim|dmarc)\b`)
+
+func isPermanentPolicyBlock(code int, msg string) bool {
+	return code >= 500 && code < 600 && policyBlockRE.MatchString(msg)
+}
+
 func isHardBounce(id, email, ip, msg, msglower string) bool {
 	for _, r := range bouncere {
 		if r.FindString(msglower) != "" {

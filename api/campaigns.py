@@ -3482,6 +3482,8 @@ def send_queued_camp(
                 if os.environ.get("development"):
                     webroot = "http://proxy"
 
+                from .message_logs import snapshot as log_snapshot
+                log_snapshot(db,cid,campid,"%s-%s-%s" % (sendid,domain,offset),subject,frm)
                 r = requests.post(
                     url + "/send-lists",
                     json={

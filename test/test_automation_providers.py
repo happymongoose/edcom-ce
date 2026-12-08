@@ -29,6 +29,7 @@ class TestAutomationProviders(unittest.TestCase):
         self.db.execute('delete from customer_connections where owner_cid=%s',self.cid)
         self.db.execute('delete from customer_connection_audit where owner_cid=%s',self.cid)
         self.f.tearDown()
+        self.f.doCleanups()
     def publish(self,aid):
         review=self.f.user_get('/api/automations/'+aid+'/publish-impact')['review']
         result=self.f.simulate_post('/api/automations/'+aid+'/publish',json={'request_id':'owned-provider-'+shortuuid.uuid(),'review':review,'resolutions':{},'accept_exit_rules':True},headers=self.f.headers())
@@ -36,15 +37,76 @@ class TestAutomationProviders(unittest.TestCase):
     def workflow(self,provider='ntfy',body=None):
         if provider=='postmark':
             source=self.f.create_send_email_automation();node=source['draft']['nodes'][0]
+            self.f.addCleanup(self.f.cleanup,source['id'])
             node.update(type='send_postmark',delivery_service='postmark',provider_connection_id=self.ids['postmark'])
             self.f.user_patch('/api/automations/'+source['id'],json={'draft':{'nodes':[node]}})
             if body is not None:
                 response=self.f.simulate_patch('/api/automations/'+source['id']+'/emails/'+source['execution_email_id'],json={'rawText':body,'preheader':'Owned preheader'},headers=self.f.headers())
                 self.assertEqual(response.status_code,200,response.text)
             return self.publish(source['id'])
-        return self.f.create_automation(nodes=[{'id':'notify','type':'send_ntfy','label':'Owned notification','provider_connection_id':self.ids['ntfy'],'topic':'','title':'Hello {{First Name}}','message':'Contact {{Email}}','priority':3,'click_url':'https://example.com/login'}])
+        source=self.f.create_automation(nodes=[{'id':'notify','type':'send_ntfy','label':'Owned notification','provider_connection_id':self.ids['ntfy'],'topic':'','title':'Hello {{First Name}}','message':'Contact {{Email}}','priority':3,'click_url':'https://example.com/login'}])
+        self.f.addCleanup(self.f.cleanup,source['id'])
+        return source
     def enrol(self,source):
         email,_=self.f.create_contact();return email,self.f.enrol(source['id'],email)
+    def test_existing_contact_continues_after_republication(self):
+        for provider in ('ntfy','postmark'):
+            with self.subTest(provider=provider):
+                source=self.workflow(provider);email,enrol=self.enrol(source)
+                published=self.publish(source['id'])
+                self.assertGreater(published['published_revision'],enrol['published_revision'])
+                transport='ntfy_publish' if provider=='ntfy' else 'postmark_submit'
+                with patch('api.provider_transport.'+transport,return_value={'accepted':True}) as send:
+                    result=self.f.run_next(source['id'],enrol['id'])
+                self.assertEqual(result.status_code,200,result.text);send.assert_called_once()
+                self.assertEqual(result.json['enrolment']['status'],'completed')
+                self.assertEqual(result.json['step_run']['published_revision'],published['published_revision'])
+    def test_removed_node_resolution_continues_at_new_provider_node(self):
+        source=self.workflow('postmark');email,enrol=self.enrol(source)
+        node=dict(source['published']['nodes'][0]);old_id=node['id'];node['id']='replacement'
+        self.f.user_patch('/api/automations/'+source['id'],json={'draft':{'nodes':[node]}})
+        review=self.f.user_get('/api/automations/'+source['id']+'/publish-impact')['review']
+        published=self.f.simulate_post('/api/automations/'+source['id']+'/publish',json={
+            'request_id':'owned-provider-move-'+shortuuid.uuid(),'review':review,
+            'resolutions':{old_id:{'action':'move','destination_node_id':'replacement'}}},headers=self.f.headers())
+        self.assertEqual(published.status_code,200,published.text)
+        self.assertEqual(self.f.enrolment_data(enrol['id'])['current_node_id'],'replacement')
+        with patch('api.provider_transport.postmark_submit',return_value={'accepted':True}) as send:
+            result=self.f.run_next(source['id'],enrol['id'])
+        self.assertEqual(result.status_code,200,result.text);send.assert_called_once()
+        self.assertEqual(result.json['enrolment']['status'],'completed')
+    def test_change_after_step_preparation_still_prevents_submission(self):
+        source=self.workflow();email,enrol=self.enrol(source)
+        original=p.execute
+        def change(db,cid,aid,*args,**kwargs):
+            db.execute("update automations set data=data||%s where cid=%s and id=%s",
+                {'published_revision':source['published_revision']+1},cid,aid)
+            return original(db,cid,aid,*args,**kwargs)
+        with patch('api.automation_providers.execute',side_effect=change),patch('api.provider_transport.ntfy_publish') as send:
+            result=self.f.run_next(source['id'],enrol['id'])
+        self.assertEqual(result.status_code,400,result.text);send.assert_not_called()
+        self.assertEqual(result.json['title'],'Automation changed before provider submission')
+        self.assertEqual(self.f.enrolment_data(enrol['id'])['status'],'held')
+    def test_policy_hold_stops_native_and_postmark_before_reservation_or_transport(self):
+        for provider in ('edcom','postmark'):
+            with self.subTest(provider=provider):
+                if provider=='edcom':
+                    source=self.f.create_send_email_automation();self.f.addCleanup(self.f.cleanup,source['id'])
+                else:source=self.workflow('postmark')
+                email,enrol=self.enrol(source)
+                self.db.execute('''insert into delivery_policy_blocks(cid,email,reason,sink_id,send_id)
+                    values(%s,%s,'recipient_server_policy','owned-fixture','owned-fixture')''',self.cid,email)
+                try:
+                    with patch('api.automations.send_backend_mail') as native,patch('api.provider_transport.postmark_submit') as postmark:
+                        result=self.f.run_next(source['id'],enrol['id'])
+                    self.assertEqual(result.status_code,400,result.text)
+                    self.assertEqual(result.json['title'],'Delivery blocked by receiving server')
+                    native.assert_not_called();postmark.assert_not_called()
+                    self.assertEqual(self.f.enrolment_data(enrol['id'])['status'],'held')
+                    run=self.f.step_runs(source['id'],enrol['id'])[0][-1]
+                    self.assertNotIn('email_reserved_at',run)
+                    self.assertNotIn('provider_attempt_state',run)
+                finally:self.db.execute('delete from delivery_policy_blocks where cid=%s and email=%s',self.cid,email)
     def test_ntfy_real_executor_freezes_default_topic_personalizes_and_advances(self):
         source=self.workflow();self.assertEqual(source['published']['nodes'][0]['topic'],'owned-topic')
         email,enrol=self.enrol(source)

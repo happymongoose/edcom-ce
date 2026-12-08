@@ -4,7 +4,7 @@ import moment from 'moment';
 import TransactionalDeliveryStatus from './TransactionalDeliveryStatus';
 import { transactionalOpened, transactionalStatus } from '../utils/transactionalLog';
 
-const address = (name, email) => name ? name + ' <' + email + '>' : email;
+const address = (name, email) => email ? (name ? name + ' <' + email + '>' : email) : (name || 'Not recorded');
 const yesNo = value => value ? 'Yes' : 'No';
 
 export default class TransactionalLogMessages extends Component {
@@ -26,9 +26,9 @@ export default class TransactionalLogMessages extends Component {
 
   rowClass(record) {
     const status = transactionalStatus(record);
-    if (['Delivered', 'Opened', 'Clicked'].indexOf(status) !== -1) return 'table-success';
+    if (['Delivered', 'Opened', 'Clicked', 'Accepted by recipient server'].indexOf(status) !== -1) return 'table-success';
     if (['Injected', 'Sending', 'Sent', 'Submitting', 'Submitted', 'Simulated'].indexOf(status) !== -1) return 'table-info';
-    if (['Deferred', 'Soft bounced', 'Submission unconfirmed'].indexOf(status) !== -1) return 'table-warning';
+    if (['Deferred', 'Soft bounced', 'Submission unconfirmed', 'Held', 'Historical send recorded'].indexOf(status) !== -1) return 'table-warning';
     return 'table-danger';
   }
 
@@ -49,20 +49,24 @@ export default class TransactionalLogMessages extends Component {
           <td>{address(record.fromname, record.fromemail)}</td>
           <td>{address(record.toname, record.to)}</td>
           <td>{record.subject}</td>
-          <td><time dateTime={record.ts}>{moment(record.ts).format('l')}<br />{moment(record.ts).format('LTS')}</time></td>
+          <td>{record.ts ? <time dateTime={record.ts}>{moment(record.ts).format('l')}<br />{moment(record.ts).format('LTS')}</time> : 'Not recorded'}</td>
           <td className="text-center">{transactionalOpened(record) ? <i className="fa fa-check-square-o" role="img" aria-label="Opened" /> : <span className="sr-only">Not opened</span>}</td>
           <td className="text-center">{record.click ? <i className="fa fa-check-square-o" role="img" aria-label="Clicked" /> : <span className="sr-only">Not clicked</span>}</td>
         </tr>)}</tbody>
       </Table>
       <Modal className="log-message-modal" show={Boolean(selected)} onHide={this.close} bsSize="large" animation={false}>
-        <Modal.Header closeButton><Modal.Title>Transactional message details</Modal.Title></Modal.Header>
+        <Modal.Header closeButton><Modal.Title>{this.props.title || 'Transactional message details'}</Modal.Title></Modal.Header>
         <Modal.Body>{selected && <div><dl className="log-message-details">
           <dt>Status</dt><dd>{transactionalStatus(selected)}</dd>
           <dt>Event</dt><dd>{selected.event || 'Delivery'}</dd>
           <dt>From</dt><dd>{address(selected.fromname, selected.fromemail)}</dd>
           <dt>To</dt><dd>{address(selected.toname, selected.to)}</dd>
           <dt>Subject</dt><dd>{selected.subject}</dd>
-          <dt>Date and time</dt><dd>{moment(selected.ts).format('l LTS')}</dd>
+          <dt>Date and time</dt><dd>{selected.ts ? moment(selected.ts).format('l LTS') : 'Not recorded'}</dd>
+          {selected.source_name && <dt>Campaign or sequence</dt>}{selected.source_name && <dd>{selected.source_name}</dd>}
+          {selected.provider && <dt>Sending service</dt>}{selected.provider && <dd>{selected.provider}</dd>}
+          {selected.message_id && <dt>Message reference</dt>}{selected.message_id && <dd>{selected.message_id}</dd>}
+          {selected.history_note && <dt>History coverage</dt>}{selected.history_note && <dd>{selected.history_note}</dd>}
           {selected.last_event_at && <dt>Latest recorded event</dt>}
           {selected.last_event_at && <dd>{moment(selected.last_event_at).format('l LTS')}</dd>}
           <dt>Tag</dt><dd>{selected.tag || 'untagged'}</dd>
@@ -76,7 +80,7 @@ export default class TransactionalLogMessages extends Component {
         </dl>
           {selected.history && <div className="log-message-history">
             <h5>Recorded history</h5>
-            {selected.history_truncated && <p>Showing the latest {selected.history.length} of {selected.event_count} recorded events.</p>}
+            {selected.history_truncated && <p>{selected.history_count_unknown ? 'Showing the latest available events. Additional recorded history has been omitted.' : 'Showing the latest '+selected.history.length+' of '+selected.event_count+' recorded events.'}</p>}
             <Table responsive><thead><tr><th>Date and time</th><th>Event</th><th>Detail</th></tr></thead>
               <tbody>{selected.history.map(event => <tr key={event.id}>
                 <td>{moment(event.ts).format('l LTS')}</td><td>{event.event || 'Delivery'}</td>

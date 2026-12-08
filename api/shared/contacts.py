@@ -2148,7 +2148,7 @@ def write_rows(
     return count, domaincounts, stats
 
 
-@tasks.task(priority=LOW_PRIORITY)
+@tasks.task(priority=HIGH_PRIORITY)
 def write_block(
     cid: str,
     key: str,
@@ -2287,7 +2287,7 @@ def write_block(
 CONTACTS_PER_BLOCK = 500
 
 
-@tasks.task(priority=LOW_PRIORITY)
+@tasks.task(priority=HIGH_PRIORITY)
 def dedupe_blocks(
     cid: str,
     listid: str,

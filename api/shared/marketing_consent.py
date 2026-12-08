@@ -69,7 +69,8 @@ def restore(db, cid, email, doc):
             # No write or restart on retries, including a retry after a newer opt-out.
             return {"status":"already_recorded","operation_id":operation_id}
         log = db.row("select unsubscribed,complained,bounced from unsublogs where cid=%s and email=%s for update",cid,email)
-        if (_true(props,"Complained") or _true(props,"Bounced") or _true(props,"Soft Bounced")
+        from ..delivery_policy_blocks import blocked as policy_blocked
+        if (policy_blocked(db,cid,email) or _true(props,"Complained") or _true(props,"Bounced") or _true(props,"Soft Bounced")
             or (log and (log[1] or log[2]))
             or db.single("select true from exclusions where cid=%s and item in (%s,%s)",cid,email,email.rsplit("@",1)[-1])):
             raise falcon.HTTPConflict(title="Delivery suppression prevents reconsent")

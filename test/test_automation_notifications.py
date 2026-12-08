@@ -15,9 +15,23 @@ class TestAutomationNotifications(unittest.TestCase):
     def node(self,provider='edcom',**extra):
         return {'id':'notify','type':'notify_email','label':'Notify the team','recipient_email':'team@example.net','fromname':'Team alerts','fromemail':'alerts@example.com','replyto':'help@example.com','subject':'Scorecard {{Email}} ✓','message':'Completed by {{Email}}\nHello {{First Name,default=there}} <literal>','delivery_service':provider,**({'provider_connection_id':self.p.ids['postmark']} if provider=='postmark' else {}),**extra}
     def workflow(self,provider='edcom',nodes=None):
-        result=self.f.create_automation(nodes=nodes or [self.node(provider)]);self.assertIn('published',result,result);return result
+        result=self.f.create_automation(nodes=nodes or [self.node(provider)]);self.assertIn('published',result,result)
+        self.f.addCleanup(self.f.cleanup,result['id'])
+        return result
     def run_notification(self,source):
         email,enrol=self.p.enrol(source);return email,enrol,self.f.run_next(source['id'],enrol['id'])
+    def test_existing_contact_notification_continues_after_republication(self):
+        for provider in ('edcom','postmark'):
+            with self.subTest(provider=provider):
+                source=self.workflow(provider);email,enrol=self.p.enrol(source)
+                published=self.p.publish(source['id'])
+                transport=('api.automation_notifications.send_backend_mail' if provider=='edcom'
+                    else 'api.provider_transport.postmark_submit')
+                with patch(transport,return_value={'accepted':True}) as send:
+                    result=self.f.run_next(source['id'],enrol['id'])
+                self.assertEqual(result.status_code,200,result.text);send.assert_called_once()
+                self.assertEqual(result.json['enrolment']['status'],'completed')
+                self.assertEqual(result.json['step_run']['published_revision'],published['published_revision'])
     def test_velocity_real_executor_uses_fixed_recipient_personalization_and_untracked_handoff(self):
         source=self.workflow();email,enrol=self.p.enrol(source)
         with patch('api.automation_notifications.send_backend_mail',return_value=False) as send:
