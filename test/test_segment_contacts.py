@@ -205,6 +205,42 @@ class TestSegmentContacts(test_base.TestBase):
         # SQL wildcard characters are literal input, not a request for everyone.
         assert self.user_get("/api/contacts?search=" + quote("%" + suffix))["total"] == 0
 
+    def test_all_contacts_formats_array_names_without_changing_stored_fields(self):
+        contact_list = self.create_contact_list()
+        suffix = shortuuid.uuid().lower()
+        cases = [
+            ({'First Name': ['Emma']}, 'Emma'),
+            ({'First Name': ['Emma'], 'Last Name': ['Smith']}, 'Emma Smith'),
+            ({'First Name': [], 'Full Name': ['Taylor Jones']}, 'Taylor Jones'),
+            ({'First Name': [], 'Last Name': [], 'Full Name': [], 'Name': ['Alex']}, 'Alex'),
+            ({'First Name': 'Legacy', 'Last Name': 'Person'}, 'Legacy Person'),
+            ({'First Name': [], 'Last Name': [], 'Full Name': [], 'Name': []}, ''),
+        ]
+        for index, (props, expected) in enumerate(cases):
+            with self.subTest(props=props):
+                email = 'name-values-%s-%s@example.invalid' % (suffix, index)
+                self.add_contact(contact_list['id'], email)
+                self.db.execute(f'update contacts."contacts_{self.user_cookie["cid"]}" set props=%s where email=%s', props, email)
+                result = self.user_get('/api/contacts?include_unlisted=true&search=' + email)
+                self.assertEqual(result['total'], 1)
+                self.assertEqual(result['contacts'][0]['name'], expected)
+                self.assertEqual(self.db.single(f'select props from contacts."contacts_{self.user_cookie["cid"]}" where email=%s', email), props)
+
+    def test_all_contacts_searches_and_sorts_array_and_scalar_names_as_text(self):
+        from urllib.parse import quote
+        contact_list = self.create_contact_list()
+        suffix = shortuuid.uuid().lower()
+        emails = ['name-sort-%s-%s@example.invalid' % (suffix, index) for index in range(2)]
+        for email, props in zip(emails, [{'First Name': ['Zoe'], 'Last Name': ['O\'Neil_' + suffix]},
+                                         {'First Name': 'Alice', 'Last Name': 'Smith'}]):
+            self.add_contact(contact_list['id'], email)
+            self.db.execute(f'update contacts."contacts_{self.user_cookie["cid"]}" set props=%s where email=%s', props, email)
+        result = self.user_get('/api/contacts?include_unlisted=true&sort=name&search=name-sort-' + suffix)
+        self.assertEqual([row['email'] for row in result['contacts']], list(reversed(emails)))
+        result = self.user_get('/api/contacts?include_unlisted=true&search=' + quote("Zoe O'Neil_" + suffix))
+        self.assertEqual(result['total'], 1)
+        self.assertEqual(result['contacts'][0]['email'], emails[0])
+
     def test_contact_memberships_include_lists_and_matching_segments(self):
         suffix = shortuuid.uuid().lower()
         prefix = "segment-memberships-%s" % suffix

@@ -800,14 +800,18 @@ class ContactsAll(object):
 
         sort = req.get_param('sort') or 'email'
         restriction = req.get_param('restriction') or 'all'
-        orderings = {'email':'lower(email), contact_id','name':"lower(coalesce(nullif(concat_ws(' ',props->>'First Name',props->>'Last Name'),''),props->>'Full Name',props->>'Name','')), lower(email), contact_id",'added':'added desc nulls last, contact_id'}
+        # Contact properties normally contain arrays; older records can be scalars.
+        names = {field: "(case when jsonb_typeof(props->'%s')='array' then props->'%s'->>0 else props->>'%s' end)" % (field, field, field)
+                 for field in ('First Name', 'Last Name', 'Full Name', 'Name')}
+        name_sql = "coalesce(nullif(concat_ws(' ',nullif(%s,''),nullif(%s,'')),''),nullif(%s,''),%s,'')" % (
+            names['First Name'], names['Last Name'], names['Full Name'], names['Name'])
+        orderings = {'email':'lower(email), contact_id','name':f"lower({name_sql}), lower(email), contact_id",'added':'added desc nulls last, contact_id'}
         if sort not in orderings or restriction not in ('all','unsubscribed','complained','bounced','excluded'):
             raise falcon.HTTPBadRequest(title='Invalid people filters')
         params = []
         filters = []
         if search:
-            filters.append("""(lower(email) like %s or lower(concat_ws(' ',
-                props->>'First Name', props->>'Last Name', props->>'Name', props->>'Full Name')) like %s)""")
+            filters.append("(lower(email) like %s or lower(concat_ws(' '," + ','.join(names.values()) + ")) like %s)")
             pattern = "%%%s%%" % search.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_")
             params.extend([pattern, pattern])
         if restriction in ('unsubscribed','complained','bounced'):
@@ -845,8 +849,7 @@ class ContactsAll(object):
             for contact_id, email, added, name in db.execute(
                 f"""
                 select contact_id, email, added,
-                    coalesce(nullif(concat_ws(' ', nullif(props->>'First Name', ''),
-                        nullif(props->>'Last Name', '')), ''), props->>'Full Name', props->>'Name', '')
+                    {name_sql}
                 from contacts."contacts_{cid}" c
                 where {membership_clause}
                 {filter_clause}
