@@ -33,9 +33,11 @@ def verified_uid(db,send_id,token):
     if not key:return None
     if send_id!='test':
         from ..delivery_admission import owner
-        sink=db.sinks.get(parts[1]);cid=owner(db,send_id)
+        # A customer-scoped reader can verify its parent's sending sink without
+        # retrieving the sink configuration or weakening the ownership check.
+        sink_cid=db.single('select cid from sinks where id=%s',parts[1]);cid=owner(db,send_id)
         parent=db.single('select cid from companies where id=%s',cid) if cid else None
-        if not sink or not cid or sink['cid'] not in (cid,parent):return None
+        if not sink_cid or not cid or sink_cid not in (cid,parent):return None
     message=(send_id+':'+parts[1]+':'+parts[2]).encode()
     expected=hmac.new(bytes.fromhex(key),message,hashlib.sha256).hexdigest()
     return parts[2] if hmac.compare_digest(expected,parts[3]) else None

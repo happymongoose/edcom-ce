@@ -193,6 +193,7 @@ class TestMessageLogs(test_base.TestBase):
 
     def test_signed_native_receipt_matches_the_real_sender_protocol(self):
         sink=self.owned_sink()
+        self.db.execute('update sinks set cid=(select cid from companies where id=%s) where id=%s',self.cid,sink)
         for kind in ('automation','broadcast','funnel'):
             with self.subTest(kind=kind):
                 if kind=='automation':_,_,source,email,_=self.automation('succeeded')

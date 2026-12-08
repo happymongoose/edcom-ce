@@ -35,6 +35,17 @@ class NativeRecipientTokenSafety(test_base.TestBase):
     def test_valid_signature_cannot_cross_sink_tenant_scope(self):
         self.db.execute('update campaigns set cid=%s where id=%s','foreign-owner',self.send)
         self.assertIsNone(verified_uid(self.db,self.send,self.token()))
+    def test_customer_scoped_verification_accepts_its_parent_sink_only(self):
+        parent=self.db.single('select cid from companies where id=%s',self.cid)
+        self.assertTrue(parent);self.assertNotEqual(parent,self.cid)
+        self.db.execute('update sinks set cid=%s where id=%s',parent,self.sink)
+        before=self.db.get_cid();self.db.set_cid(self.cid)
+        try:
+            self.assertEqual(verified_uid(self.db,self.send,self.token()),self.uid)
+            self.assertEqual(self.db.get_cid(),self.cid)
+            self.db.execute('update sinks set cid=%s where id=%s','foreign-owner',self.sink)
+            self.assertIsNone(verified_uid(self.db,self.send,self.token()))
+        finally:self.db.set_cid(before)
     def test_legacy_tokens_remain_an_explicit_compatibility_path(self):
         self.assertEqual(verified_uid(self.db,self.send,self.uid),self.uid)
     def test_native_receiver_rejects_tampered_signed_token_before_suppression(self):
