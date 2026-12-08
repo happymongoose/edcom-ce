@@ -18,7 +18,7 @@ class TestMessageLogs(test_base.TestBase):
         self.addCleanup(self.cleanup)
 
     def cleanup(self):
-        for table,key in [('message_log_snapshots','send_id'),('delivery_admissions','send_id'),
+        for table,key in [('native_feedback_batches','batch_id'),('message_log_snapshots','send_id'),('delivery_admissions','send_id'),
                           ('camplogs','campid'),('automation_email_events','send_step_run_id'),
                           ('automation_step_runs','id'),('automation_enrolments','automation_id'),
                           ('automations','id'),('messages','id'),('funnels','id'),('campaigns','id')]:
@@ -145,6 +145,39 @@ class TestMessageLogs(test_base.TestBase):
         event=next(h for h in row['history'] if h['event']=='Open')
         self.assertEqual(event['ts'],'2026-12-08T10:00:00+00:00')
         self.assertIn('exact event time was not recorded',event['status'])
+
+    def feedback(self,send,event,sink='owned-sink',status='applied'):
+        ident=uuid.uuid4().hex;self.ids.append(ident)
+        self.db.execute('''insert into native_feedback_batches(sink_id,batch_id,payload_hash,payload,status,updated_at)
+            values(%s,%s,%s,%s,%s,'2026-12-08 11:32:17+00')''',sink,ident,'fixture',
+            {'events':[dict(event,c=send)],'statevents':[]},status)
+
+    def test_native_uid_only_unsubscribe_uses_owned_applied_receipt(self):
+        from api.shared.send import encrypt
+        for kind in ('automation','broadcast','funnel'):
+            with self.subTest(kind=kind):
+                if kind=='automation':_,_,source,email,_=self.automation('succeeded')
+                else:source=self.source(kind);email,_=self.contact()
+                self.admission(source,email)
+                token=encrypt(email)
+                self.feedback(source,{'t':'unsub','u':token,'ts':123456})
+                row=self.get(kind,search=email)['records'][0]
+                self.assertTrue(row['unsub']);self.assertEqual(row['summary_status'],'Unsubscribed')
+                event=next(h for h in row['history'] if h['event']=='Unsubscribed')
+                self.assertEqual(event['ts'],'2026-12-08T11:32:17+00:00')
+                self.assertEqual(event['status'],'Time recorded by EDCOM.')
+                self.assertNotIn('123456',str(row));self.assertNotIn(token,str(row))
+
+    def test_native_token_recipient_sink_and_applied_state_are_required(self):
+        from api.shared.send import encrypt
+        _,_,source,email,_=self.automation('succeeded');self.admission(source,email)
+        self.feedback(source,{'t':'unsub','u':encrypt('other@example.invalid')})
+        self.feedback(source,{'t':'unsub','u':'invalid-token'})
+        self.feedback(source,{'t':'unsub','e':email,'u':encrypt('other@example.invalid')})
+        self.feedback(source,{'t':'unsub','u':encrypt(email)},sink='foreign-sink')
+        self.feedback(source,{'t':'unsub','u':encrypt(email)},status='pending')
+        row=self.get('automation',search=email)['records'][0]
+        self.assertFalse(row['unsub']);self.assertEqual(row['summary_status'],'Accepted by recipient server')
 
     def test_automation_id_collision_cannot_misattributed_to_broadcast(self):
         a,e,r,email,c=self.automation('succeeded');self.admission(r,email)

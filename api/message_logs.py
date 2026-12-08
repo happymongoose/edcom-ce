@@ -1,5 +1,6 @@
 """Read-only, account-owned marketing message logs. No send/retry side effects."""
 import csv
+import json
 import os
 import zipfile
 from datetime import datetime
@@ -160,19 +161,26 @@ def message(db,cid,kind,send_id,email,ts,source_id,source_name,subject,data):
         record['click']|=bool(db.single(f'''select true from contacts."contact_click_logs_{cid}" l
             join contacts."contacts_{cid}" c on c.contact_id=l.contact_id
             where l.campid=%s and lower(c.email)=%s limit 1''',send_id,email))
-    feedback=list(db.execute('''select payload from native_feedback_batches where status='applied'
+    transport_types=('soft','hard','defer','err','unsub','complaint')
+    shapes=[json.dumps({bucket:[{'c':send_id,'t':event}]})
+        for bucket in ('events','statevents') for event in transport_types]
+    feedback=list(db.execute('''select payload,updated_at from native_feedback_batches where status='applied'
         and sink_id in (select sink_id from delivery_admissions where cid=%s and send_id=%s and email=%s)
-        and (payload @> %s or payload @> %s) order by created_at desc limit 30''',cid,send_id,email,
-        {'events':[{'c':send_id,'e':email}]},{'statevents':[{'c':send_id,'e':email}]}))
+        and payload @> any(%s::jsonb[]) order by created_at desc limit 30''',cid,send_id,email,shapes))
     transport=[]
-    for payload, in feedback:
+    from .shared.send import unencrypt
+    for payload,received_at in feedback:
         for bucket in ('events','statevents'):
             for ev in payload.get(bucket) or []:
-                if ev.get('c')==send_id and ev.get('e','').lower()==email and ev.get('t') in ('soft','hard','defer','err','unsub','complaint'):
-                    transport.append(ev)
+                if ev.get('c')!=send_id or ev.get('t') not in transport_types:continue
+                recipient=(ev.get('e') or '').lower()
+                decoded=unencrypt(ev['u']) if ev.get('u') else None
+                if ev.get('u') and (not decoded or decoded.lower()!=email):continue
+                if recipient and recipient!=email:continue
+                if not recipient and not decoded:continue
+                transport.append(dict(ev,_received_at=received_at))
     for i,ev in enumerate(transport[:100]):
-        when=datetime.utcfromtimestamp(ev['ts']) if ev.get('ts') else ts
-        history.append({'id':'transport:'+str(i),'ts':stamp(when),'event':{'soft':'Rejected','hard':'Bounced','defer':'Deferred','err':'Error','unsub':'Unsubscribed','complaint':'Complained'}[ev['t']], 'error':ev.get('m','')})
+        history.append({'id':'transport:'+str(i),'ts':stamp(ev['_received_at']),'event':{'soft':'Rejected','hard':'Bounced','defer':'Deferred','err':'Error','unsub':'Unsubscribed','complaint':'Complained'}[ev['t']], 'error':ev.get('m',''),'status':'Time recorded by EDCOM.'})
         record['unsub']|=ev['t']=='unsub';record['complaint']|=ev['t']=='complaint'
     statuses={a[2] for a in attempts}
     accepted='sent' in statuses or bool(data.get('delivery_confirmed'))
