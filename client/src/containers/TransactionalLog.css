@@ -93,6 +93,16 @@ section#table-sec.white-table-section {
   overflow-wrap: anywhere;
 }
 
+/* Keep the dialog visible after panning a wide table on a phone. */
+.log-message-modal {
+  width: 100vw;
+  max-width: 100vw;
+  height: 100vh;
+  height: 100dvh;
+  max-height: 100vh;
+  max-height: 100dvh;
+}
+
 .log-message-modal .modal-body {
   max-height: calc(100vh - 220px);
   overflow-y: auto;
