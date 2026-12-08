@@ -124,13 +124,25 @@ def message(db,cid,kind,send_id,email,ts,source_id,source_name,subject,data):
         status={'sent':'Accepted by recipient server','admitted':'Sending','rejected':'Rejected','unknown':'Submission unconfirmed','blocked':'Suppressed'}[a[2]]
         history.append({'id':'admission:'+str(i),'ts':stamp(a[5]),'event':status,'status':a[3] or ''})
     if kind=='automation':
-        events=list(db.execute('''select id,event_type,ts from automation_email_events
+        events=list(db.execute('''select id,event_type,ts,data from automation_email_events
             where cid=%s and send_step_run_id=%s and lower(contact_email)=%s
                 and contact_id=%s and automation_id=%s and automation_email_id=%s
             order by ts limit 101''',cid,send_id,email,data.get('_contact_id'),source_id,data.get('automation_email_id')))
-        for ident,event,when in events:
+        for ident,event,when,event_data in events:
             record['open']|=event=='open';record['click']|=event=='click'
-            history.append({'id':ident,'ts':stamp(when),'event':event.title()})
+            item={'id':ident,'ts':stamp(when),'event':event.title()}
+            if provider=='edcom':
+                # Native engagement reports retain the activity hour. Its receipt
+                # timestamp is exact and must not appear to precede this send.
+                created=(event_data or {}).get('created')
+                try:received=dateutil.parser.isoparse(created) if created else None
+                except (ValueError,TypeError,OverflowError):received=None
+                if received is not None:
+                    item.update(ts=stamp(received),event=event.title()+' recorded',
+                        status='Time recorded by EDCOM. Provider activity is grouped by hour.')
+                else:
+                    item['status']='Provider activity hour; the exact event time was not recorded.'
+            history.append(item)
         if data.get('status')=='failed' or data.get('status')=='deferred' or data.get('suppressed'):
             history.append({'id':'step:'+send_id,'ts':data.get('failed_at') or stamp(ts),
                 'event':'Held' if data.get('failure_status')=='held' else data.get('status','Suppressed').title(),

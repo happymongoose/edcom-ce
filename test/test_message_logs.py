@@ -123,6 +123,29 @@ class TestMessageLogs(test_base.TestBase):
             self.assertEqual(self.simulate_get('/api/message-logs/broadcast',params=params,headers=headers).status_code,400)
         self.assertEqual(self.simulate_get('/api/message-logs/unknown',headers=headers).status_code,404)
 
+    def test_native_hourly_engagement_uses_the_exact_receipt_time(self):
+        a,e,r,email,c=self.automation('succeeded');self.admission(r,email)
+        self.db.execute('''insert into automation_email_events(id,cid,contact_id,contact_email,automation_id,
+            automation_email_id,enrolment_id,send_node_id,send_step_run_id,event_type,ts,data)
+            values(%s,%s,%s,%s,%s,'fixture',%s,'send',%s,'click','2026-12-08 10:00:00',%s)''',
+            self.ident(),self.cid,c,email,a,e,r,{'created':'2026-12-08T10:57:23Z'})
+        row=self.get('automation',search=email)['records'][0]
+        click=next(h for h in row['history'] if h['event']=='Click recorded')
+        self.assertEqual(click['ts'],'2026-12-08T10:57:23+00:00')
+        self.assertIn('grouped by hour',click['status'])
+        self.assertTrue(row['click']);self.assertTrue(row['display_open'])
+
+    def test_missing_native_receipt_is_explicit_without_fabricating_time(self):
+        a,e,r,email,c=self.automation('succeeded')
+        self.db.execute('''insert into automation_email_events(id,cid,contact_id,contact_email,automation_id,
+            automation_email_id,enrolment_id,send_node_id,send_step_run_id,event_type,ts,data)
+            values(%s,%s,%s,%s,%s,'fixture',%s,'send',%s,'open','2026-12-08 10:00:00',%s)''',
+            self.ident(),self.cid,c,email,a,e,r,{'created':'malformed'})
+        row=self.get('automation',search=email)['records'][0]
+        event=next(h for h in row['history'] if h['event']=='Open')
+        self.assertEqual(event['ts'],'2026-12-08T10:00:00+00:00')
+        self.assertIn('exact event time was not recorded',event['status'])
+
     def test_automation_id_collision_cannot_misattributed_to_broadcast(self):
         a,e,r,email,c=self.automation('succeeded');self.admission(r,email)
         self.db.execute('insert into campaigns(id,cid,data) values(%s,%s,%s)',r,self.cid,{'name':'Collision'})
